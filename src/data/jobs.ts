@@ -46,7 +46,7 @@ export const SEED_JOBS: Job[] = [
     payBand: "$7.5k–$8.5k / mo",
     type: "internship",
     tags: ["product", "saas", "remote-friendly"],
-    matchWhy: "Matches your product + systems thinking interests.",
+    matchWhy: "you tagged product — this one’s basically writing specs and shipping with design/eng.",
     deadline: "Apps close Mar 15",
     snippet:
       "Partner with design and eng on a feature lane. Write specs, talk to users, and ship something people actually use.",
@@ -109,7 +109,7 @@ export const SEED_JOBS: Job[] = [
     payBand: "$8.5k–$9.8k / mo",
     type: "internship",
     tags: ["data", "analytics", "travel"],
-    matchWhy: "You mixed analytics with product curiosity — chef’s kiss.",
+    matchWhy: "you mixed analytics with product curiosity, so this isn’t a pure dashboard grind.",
     deadline: "Apps close Feb 28",
     snippet:
       "Own an analysis that informs a host or guest experience decision. SQL + Python daily; storytelling in reviews that get read.",
@@ -424,7 +424,7 @@ export const SEED_JOBS: Job[] = [
     payBand: "Competitive",
     type: "internship",
     tags: ["design", "content", "remote"],
-    matchWhy: "Words + UI craft — perfect if you sit between writing and design.",
+    matchWhy: "you sit between writing and design — this is literally that job.",
     deadline: "Feb 28",
     snippet:
       "Shape in-product copy and templates used by millions. Partner with product design; ship inclusive, clear language.",

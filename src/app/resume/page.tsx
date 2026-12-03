@@ -39,23 +39,23 @@ export default function ResumePage() {
   if (!hydrated || !state.profile) {
     return (
       <AppShell showNav={false}>
-        <p className="py-24 text-center text-[var(--muted)]">loading…</p>
+        <p className="py-24 text-[var(--muted)]">loading…</p>
       </AppShell>
     );
   }
 
   return (
     <AppShell showNav={false}>
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-8">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-8 sm:ml-0">
         <p className="eyebrow">hey {state.profile.name.split(" ")[0]}</p>
         <h1 className="page-title mt-3">dump your resume</h1>
-        <p className="page-lede mt-3">
-          paste the messy google doc version. we&apos;ll remix it per job — no upload drama in this demo.
+        <p className="page-lede mt-4">
+          paste the messy doc. we&apos;ll rewrite it per job — upload can wait.
         </p>
 
         <textarea
           className="field mt-8 min-h-[18rem] resize-y font-mono text-[0.9rem] leading-relaxed"
-          placeholder="paste resume text here…"
+          placeholder="paste resume text…"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -66,13 +66,10 @@ export default function ResumePage() {
             className="btn-ghost text-sm"
             onClick={() => setText(SAMPLE)}
           >
-            use sample resume
+            use sample
           </button>
-          <Link
-            href="/onboarding"
-            className="text-sm text-[var(--muted)] underline-offset-4 hover:text-[var(--cream)] hover:underline"
-          >
-            edit preferences
+          <Link href="/onboarding" className="btn-text text-sm">
+            edit prefs
           </Link>
         </div>
 
@@ -86,7 +83,7 @@ export default function ResumePage() {
               router.push("/stack");
             }}
           >
-            build my stack →
+            build my stack
           </button>
         </div>
       </div>

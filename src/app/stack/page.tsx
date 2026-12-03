@@ -62,7 +62,7 @@ export default function StackPage() {
   if (!hydrated) {
     return (
       <AppShell>
-        <p className="py-24 text-center text-[var(--muted)]">loading stack…</p>
+        <p className="py-24 text-[var(--muted)]">loading stack…</p>
       </AppShell>
     );
   }
@@ -70,16 +70,16 @@ export default function StackPage() {
   if (!state.profile?.resumeText) {
     return (
       <AppShell>
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <div className="flex flex-1 flex-col justify-center">
           <p className="page-title">finish setup first</p>
           <button
             type="button"
-            className="btn-primary mt-6"
+            className="btn-primary mt-6 w-fit"
             onClick={() =>
               router.push(state.profile ? "/resume" : "/onboarding")
             }
           >
-            continue onboarding
+            continue setup
           </button>
         </div>
       </AppShell>
@@ -88,13 +88,13 @@ export default function StackPage() {
 
   return (
     <AppShell>
-      <div className="mb-6 text-center sm:mb-8 sm:text-left">
-        <p className="eyebrow">
-          {queue.length} roles left · curated seed stack
-        </p>
-        <h1 className="page-title mt-2">swipe your weekend</h1>
-        <p className="mt-2 text-sm text-[var(--muted)] sm:hidden">
-          right = tailor docs · left = nah
+      <div className="mb-7 flex flex-col gap-6 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="eyebrow">{queue.length} left in the seed stack</p>
+          <h1 className="page-title mt-2">swipe the pile</h1>
+        </div>
+        <p className="max-w-[14rem] text-sm leading-relaxed text-[var(--muted)] sm:text-right">
+          right unlocks docs. left is a hard pass.
         </p>
       </div>
 
