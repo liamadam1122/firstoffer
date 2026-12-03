@@ -6,24 +6,24 @@ import { Suspense } from "react";
 import { BrandMark } from "./BrandMark";
 
 const NAV = [
-  { href: "/stack", label: "Swipe" },
-  { href: "/tracker", label: "Tracker" },
+  { href: "/stack", label: "swipe" },
+  { href: "/tracker", label: "tracker" },
 ];
 
-function NavPills() {
+function NavLinks() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--ink-soft)]/80 p-1 backdrop-blur-md">
+    <nav className="flex items-center gap-5">
       {NAV.map((item) => {
         const active = pathname.startsWith(item.href);
         return (
           <Link
             key={item.href}
             href={item.href}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`text-sm transition ${
               active
-                ? "bg-[var(--lime)] text-[var(--ink)]"
+                ? "text-[var(--lime)]"
                 : "text-[var(--muted)] hover:text-[var(--cream)]"
             }`}
           >
@@ -38,33 +38,36 @@ function NavPills() {
 export function AppShell({
   children,
   showNav = true,
+  bleed = false,
 }: {
   children: React.ReactNode;
   showNav?: boolean;
+  bleed?: boolean;
 }) {
   return (
     <div className="relative flex min-h-full flex-1 flex-col">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="atmosphere-blob atmosphere-blob-a" />
-        <div className="atmosphere-blob atmosphere-blob-b" />
-      </div>
+      <div className="wash" />
 
-      <header className="relative z-20 mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" className="group">
+      <header
+        className={`relative z-20 mx-auto flex w-full items-center justify-between px-5 py-5 sm:px-8 ${
+          bleed ? "max-w-none" : "max-w-5xl"
+        }`}
+      >
+        <Link href="/">
           <BrandMark size="sm" />
         </Link>
         {showNav && (
-          <Suspense
-            fallback={
-              <div className="h-9 w-36 rounded-full border border-[var(--line)] bg-[var(--ink-soft)]/80" />
-            }
-          >
-            <NavPills />
+          <Suspense fallback={<div className="h-5 w-28" />}>
+            <NavLinks />
           </Suspense>
         )}
       </header>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-12 sm:px-8">
+      <main
+        className={`relative z-10 mx-auto flex w-full flex-1 flex-col px-5 pb-12 sm:px-8 ${
+          bleed ? "max-w-none" : "max-w-5xl"
+        }`}
+      >
         {children}
       </main>
     </div>

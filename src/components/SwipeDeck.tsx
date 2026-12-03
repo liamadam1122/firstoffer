@@ -16,29 +16,27 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
 
   if (!current) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center rounded-[1.6rem] border border-dashed border-[var(--line-strong)] bg-[var(--panel)]/50 px-6 py-16 text-center">
+      <div className="flex flex-1 flex-col justify-center border border-dashed border-[var(--line-strong)] px-6 py-16">
         <p className="page-title">stack cleared</p>
-        <p className="page-lede mx-auto mt-3">
-          You burned through the seed roles. Check Tracker for anything you liked, or refresh prefs later.
+        <p className="page-lede mt-3">
+          that&apos;s the whole seed pile. check tracker for anything you liked.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[22rem] flex-1 flex-col sm:max-w-md">
-      <div className="relative min-h-[26rem] flex-1 sm:min-h-[28rem]">
-        {jobs.slice(0, 3).map((job, index) => (
+    <div className="relative mx-auto flex w-full max-w-[22rem] flex-1 flex-col sm:mx-0 sm:max-w-md">
+      <div className="relative min-h-[26rem] flex-1 sm:min-h-[29rem]">
+        {jobs.slice(0, 2).map((job, index) => (
           <div
             key={job.id}
             className="absolute inset-0"
             style={{
               zIndex: 10 - index,
               transform:
-                index === 0
-                  ? undefined
-                  : `scale(${1 - index * 0.035}) translateY(${index * 12}px)`,
-              opacity: index === 0 ? 1 : 0.5 - index * 0.12,
+                index === 0 ? undefined : `translate(10px, 10px)`,
+              opacity: index === 0 ? 1 : 0.35,
             }}
           >
             {index === 0 ? (
@@ -50,14 +48,14 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
                   window.setTimeout(() => {
                     onSkip(job);
                     setExitDir(null);
-                  }, 220);
+                  }, 200);
                 }}
                 onLike={() => {
                   setExitDir("right");
                   window.setTimeout(() => {
                     onLike(job);
                     setExitDir(null);
-                  }, 220);
+                  }, 200);
                 }}
               />
             ) : (
@@ -67,7 +65,7 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
         ))}
       </div>
 
-      <div className="mt-7 flex items-center justify-center gap-5">
+      <div className="mt-7 flex items-center gap-3">
         <button
           type="button"
           onClick={() => {
@@ -75,12 +73,12 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
             window.setTimeout(() => {
               onSkip(current);
               setExitDir(null);
-            }, 220);
+            }, 200);
           }}
-          className="flex h-14 w-14 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--panel)] text-lg text-[var(--coral)] transition hover:bg-[rgba(232,122,98,0.12)] active:scale-95"
+          className="h-12 flex-1 border border-[var(--line-strong)] bg-transparent text-sm text-[var(--coral)] transition hover:bg-[rgba(217,120,98,0.08)]"
           aria-label="Skip"
         >
-          ✕
+          skip
         </button>
         <button
           type="button"
@@ -89,16 +87,16 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
             window.setTimeout(() => {
               onLike(current);
               setExitDir(null);
-            }, 220);
+            }, 200);
           }}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--lime)] text-lg text-[var(--ink)] transition hover:brightness-105 active:scale-95"
+          className="h-12 flex-[1.35] bg-[var(--lime)] text-sm font-semibold text-[var(--ink)] transition hover:brightness-105"
           aria-label="Like and tailor docs"
         >
-          →
+          unlock docs →
         </button>
       </div>
-      <p className="mt-4 text-center text-sm text-[var(--muted)]">
-        drag · left skip · right unlock docs
+      <p className="mt-3 text-sm text-[var(--muted)]">
+        or drag the card left / right
       </p>
     </div>
   );
@@ -116,7 +114,7 @@ function SwipeCard({
   exitDir: "left" | "right" | null;
 }) {
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-200, 200], [-10, 10]);
+  const rotate = useTransform(x, [-200, 200], [-8, 8]);
   const likeOpacity = useTransform(x, [40, 120], [0, 1]);
   const nopeOpacity = useTransform(x, [-120, -40], [1, 0]);
 
@@ -127,32 +125,31 @@ function SwipeCard({
         style={{ x, rotate }}
         drag="x"
         dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.9}
+        dragElastic={0.85}
         onDragEnd={(_, info) => {
           if (info.offset.x > 120 || info.velocity.x > 700) onLike();
           else if (info.offset.x < -120 || info.velocity.x < -700) onSkip();
         }}
-        initial={{ scale: 0.97, opacity: 0.7 }}
         animate={
           exitDir === "left"
-            ? { x: -420, opacity: 0, rotate: -16 }
+            ? { x: -420, opacity: 0, rotate: -12 }
             : exitDir === "right"
-              ? { x: 420, opacity: 0, rotate: 16 }
-              : { scale: 1, opacity: 1, x: 0 }
+              ? { x: 420, opacity: 0, rotate: 12 }
+              : { x: 0, opacity: 1 }
         }
-        transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        transition={{ type: "spring", stiffness: 320, damping: 32 }}
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
       >
         <JobCardStatic job={job}>
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-5 top-5 rounded-lg border border-[var(--lime)] bg-[var(--ink)]/40 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--lime)] backdrop-blur-sm"
+            className="pointer-events-none absolute left-4 top-4 border border-[var(--lime)] bg-[var(--ink)]/50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--lime)]"
           >
             apply
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-5 top-5 rounded-lg border border-[var(--coral)] bg-[var(--ink)]/40 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--coral)] backdrop-blur-sm"
+            className="pointer-events-none absolute right-4 top-4 border border-[var(--coral)] bg-[var(--ink)]/50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--coral)]"
           >
             skip
           </motion.div>
@@ -170,26 +167,23 @@ function JobCardStatic({
   children?: React.ReactNode;
 }) {
   return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-[1.6rem] border border-[var(--line)] bg-[var(--panel)] shadow-[0_20px_50px_rgba(0,0,0,0.28)]">
+    <article className="relative flex h-full flex-col overflow-hidden border border-[var(--line-strong)] bg-[var(--panel)]">
       <div
-        className="relative h-32 shrink-0 sm:h-36"
+        className="relative h-28 shrink-0 sm:h-32"
         style={{
-          background: `linear-gradient(150deg, ${job.accent}99, var(--panel) 72%)`,
+          background: `linear-gradient(145deg, ${job.accent}88, var(--panel) 75%)`,
         }}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.16),transparent_48%)]" />
-        <div className="absolute bottom-4 left-5 right-5 sm:bottom-5 sm:left-6">
-          <p className="eyebrow uppercase tracking-[0.14em]">
-            {job.type.replace("-", " ")}
-          </p>
-          <h2 className="mt-1 font-display text-[1.65rem] font-bold text-[var(--cream)] sm:text-[1.85rem]">
+        <div className="absolute bottom-4 left-5 right-5">
+          <p className="eyebrow">{job.type.replace("-", " ")}</p>
+          <h2 className="mt-1 font-display text-[1.7rem] font-extrabold text-[var(--cream)] sm:text-[1.9rem]">
             {job.company}
           </h2>
         </div>
         {children}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3.5 p-5 sm:p-6">
+      <div className="flex flex-1 flex-col gap-3.5 p-5">
         <div>
           <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--cream)]">
             {job.title}
@@ -201,15 +195,15 @@ function JobCardStatic({
           </p>
         </div>
 
-        <p className="text-sm leading-relaxed text-[rgba(238,241,246,0.76)]">
+        <p className="text-sm leading-relaxed text-[rgba(236,238,242,0.76)]">
           {job.matchWhy}
         </p>
 
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
           {job.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--muted)]"
+              className="border border-[var(--line)] px-2 py-0.5 text-xs text-[var(--muted)]"
             >
               {tag}
             </span>

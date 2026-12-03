@@ -46,11 +46,11 @@ export default function OnboardingPage() {
 
   return (
     <AppShell showNav={false}>
-      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-8">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10 sm:ml-0 sm:mr-auto">
         <p className="eyebrow">
-          step {step + 1} of {STEPS.length}
+          {step + 1} / {STEPS.length}
         </p>
-        <div className="progress-track mt-3 max-w-[10rem]">
+        <div className="progress-track mt-3 max-w-[7.5rem]">
           <div
             className="progress-fill"
             style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
@@ -59,14 +59,14 @@ export default function OnboardingPage() {
 
         <div className="mt-10">
           {step === 0 && (
-            <div className="rise-in">
+            <div>
               <h2 className="page-title">what do we call you?</h2>
-              <p className="page-lede mt-3">
-                first name is fine. moms call you by full government name — we won&apos;t.
+              <p className="page-lede mt-4">
+                first name is chill. we&apos;re not your registrar.
               </p>
               <input
                 className="field mt-8"
-                placeholder="ex: liam"
+                placeholder="liam"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus
@@ -75,14 +75,14 @@ export default function OnboardingPage() {
           )}
 
           {step === 1 && (
-            <div className="rise-in">
+            <div>
               <h2 className="page-title">where do you wanna work?</h2>
-              <p className="page-lede mt-3">
-                city, metro, or “remote anywhere US.” we’ll bias the stack.
+              <p className="page-lede mt-4">
+                city, metro, or just “remote.” we&apos;ll tilt the stack that way.
               </p>
               <input
                 className="field mt-8"
-                placeholder="ex: NYC / remote / bay area"
+                placeholder="NYC / remote / bay"
                 value={locationPref}
                 onChange={(e) => setLocationPref(e.target.value)}
                 autoFocus
@@ -111,12 +111,12 @@ export default function OnboardingPage() {
           )}
 
           {step === 2 && (
-            <div className="rise-in">
+            <div>
               <h2 className="page-title">what are you into?</h2>
-              <p className="page-lede mt-3">
-                pick a few. we’ll surface roles that don’t feel random.
+              <p className="page-lede mt-4">
+                grab a few lanes. random roles are the whole problem we&apos;re trying to skip.
               </p>
-              <div className="mt-8 flex flex-wrap gap-2.5">
+              <div className="mt-8 flex flex-wrap gap-2">
                 {INTEREST_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -151,7 +151,7 @@ export default function OnboardingPage() {
               else finish();
             }}
           >
-            {step === STEPS.length - 1 ? "paste resume →" : "continue"}
+            {step === STEPS.length - 1 ? "paste resume" : "continue"}
           </button>
         </div>
       </div>
