@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
-import { BrandMark } from "@/components/BrandMark";
 import { setProfile } from "@/lib/store";
 import {
   INTEREST_OPTIONS,
@@ -47,21 +46,26 @@ export default function OnboardingPage() {
 
   return (
     <AppShell showNav={false}>
-      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-6">
-        <BrandMark size="md" />
-        <p className="mt-2 text-sm text-white/50">
-          step {step + 1} / {STEPS.length} · keep it casual
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-8">
+        <p className="eyebrow">
+          step {step + 1} of {STEPS.length}
         </p>
+        <div className="progress-track mt-3 max-w-[10rem]">
+          <div
+            className="progress-fill"
+            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+          />
+        </div>
 
-        <div className="mt-8">
+        <div className="mt-10">
           {step === 0 && (
             <div className="rise-in">
-              <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">
-                what do we call you?
-              </h2>
-              <p className="mt-2 text-white/60">first name is fine. moms call you by full government name — we won&apos;t.</p>
+              <h2 className="page-title">what do we call you?</h2>
+              <p className="page-lede mt-3">
+                first name is fine. moms call you by full government name — we won&apos;t.
+              </p>
               <input
-                className="field mt-6"
+                className="field mt-8"
                 placeholder="ex: liam"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -72,20 +76,18 @@ export default function OnboardingPage() {
 
           {step === 1 && (
             <div className="rise-in">
-              <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">
-                where do you wanna work?
-              </h2>
-              <p className="mt-2 text-white/60">
+              <h2 className="page-title">where do you wanna work?</h2>
+              <p className="page-lede mt-3">
                 city, metro, or “remote anywhere US.” we’ll bias the stack.
               </p>
               <input
-                className="field mt-6"
+                className="field mt-8"
                 placeholder="ex: NYC / remote / bay area"
                 value={locationPref}
                 onChange={(e) => setLocationPref(e.target.value)}
                 autoFocus
               />
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-5 flex flex-wrap gap-2">
                 {(
                   [
                     ["any", "flexible"],
@@ -110,11 +112,11 @@ export default function OnboardingPage() {
 
           {step === 2 && (
             <div className="rise-in">
-              <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">
-                what are you into?
-              </h2>
-              <p className="mt-2 text-white/60">pick a few. we’ll surface roles that don’t feel random.</p>
-              <div className="mt-6 flex flex-wrap gap-2">
+              <h2 className="page-title">what are you into?</h2>
+              <p className="page-lede mt-3">
+                pick a few. we’ll surface roles that don’t feel random.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-2.5">
                 {INTEREST_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -131,7 +133,7 @@ export default function OnboardingPage() {
           )}
         </div>
 
-        <div className="mt-10 flex items-center justify-between gap-3">
+        <div className="btn-row mt-12 flex items-center justify-between gap-3">
           <button
             type="button"
             className="btn-ghost"
@@ -142,7 +144,7 @@ export default function OnboardingPage() {
           </button>
           <button
             type="button"
-            className="btn-primary disabled:opacity-40"
+            className="btn-primary"
             disabled={!canContinue}
             onClick={() => {
               if (step < STEPS.length - 1) setStep((s) => s + 1);

@@ -6,10 +6,10 @@ export function BrandMark({
   as?: "div" | "span" | "h1";
 }) {
   const sizes = {
-    sm: "text-lg tracking-tight",
+    sm: "text-[1.05rem] tracking-tight",
     md: "text-2xl tracking-tight",
-    lg: "text-4xl tracking-tighter sm:text-5xl",
-    hero: "text-5xl tracking-tighter sm:text-7xl md:text-8xl",
+    lg: "text-4xl tracking-tight sm:text-5xl",
+    hero: "text-[2.75rem] tracking-tight sm:text-6xl md:text-7xl",
   };
 
   return (

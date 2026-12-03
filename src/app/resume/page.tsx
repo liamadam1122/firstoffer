@@ -39,30 +39,28 @@ export default function ResumePage() {
   if (!hydrated || !state.profile) {
     return (
       <AppShell showNav={false}>
-        <p className="py-20 text-center text-white/50">loading…</p>
+        <p className="py-24 text-center text-[var(--muted)]">loading…</p>
       </AppShell>
     );
   }
 
   return (
     <AppShell showNav={false}>
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-6">
-        <p className="text-sm text-white/50">hey {state.profile.name.split(" ")[0]}</p>
-        <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
-          dump your resume
-        </h1>
-        <p className="mt-2 max-w-xl text-white/60">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-8">
+        <p className="eyebrow">hey {state.profile.name.split(" ")[0]}</p>
+        <h1 className="page-title mt-3">dump your resume</h1>
+        <p className="page-lede mt-3">
           paste the messy google doc version. we&apos;ll remix it per job — no upload drama in this demo.
         </p>
 
         <textarea
-          className="field mt-6 min-h-[18rem] resize-y font-mono text-sm leading-relaxed"
+          className="field mt-8 min-h-[18rem] resize-y font-mono text-[0.9rem] leading-relaxed"
           placeholder="paste resume text here…"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-4">
           <button
             type="button"
             className="btn-ghost text-sm"
@@ -70,15 +68,18 @@ export default function ResumePage() {
           >
             use sample resume
           </button>
-          <Link href="/onboarding" className="text-sm text-white/45 underline-offset-2 hover:underline">
+          <Link
+            href="/onboarding"
+            className="text-sm text-[var(--muted)] underline-offset-4 hover:text-[var(--cream)] hover:underline"
+          >
             edit preferences
           </Link>
         </div>
 
-        <div className="mt-8 flex justify-end">
+        <div className="mt-10 flex justify-end">
           <button
             type="button"
-            className="btn-primary disabled:opacity-40"
+            className="btn-primary"
             disabled={text.trim().length < 40}
             onClick={() => {
               updateResume(text.trim());
