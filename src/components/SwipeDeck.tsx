@@ -16,9 +16,9 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
 
   if (!current) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center rounded-[2rem] border border-dashed border-white/15 bg-white/5 px-6 py-16 text-center">
-        <p className="font-display text-2xl text-white">stack cleared</p>
-        <p className="mt-2 max-w-sm text-white/60">
+      <div className="flex flex-1 flex-col items-center justify-center rounded-[1.6rem] border border-dashed border-[var(--line-strong)] bg-[var(--panel)]/50 px-6 py-16 text-center">
+        <p className="page-title">stack cleared</p>
+        <p className="page-lede mx-auto mt-3">
           You burned through the seed roles. Check Tracker for anything you liked, or refresh prefs later.
         </p>
       </div>
@@ -26,8 +26,8 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
   }
 
   return (
-    <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col">
-      <div className="relative min-h-[28rem] flex-1">
+    <div className="relative mx-auto flex w-full max-w-[22rem] flex-1 flex-col sm:max-w-md">
+      <div className="relative min-h-[26rem] flex-1 sm:min-h-[28rem]">
         {jobs.slice(0, 3).map((job, index) => (
           <div
             key={job.id}
@@ -37,8 +37,8 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
               transform:
                 index === 0
                   ? undefined
-                  : `scale(${1 - index * 0.04}) translateY(${index * 14}px)`,
-              opacity: index === 0 ? 1 : 0.55 - index * 0.1,
+                  : `scale(${1 - index * 0.035}) translateY(${index * 12}px)`,
+              opacity: index === 0 ? 1 : 0.5 - index * 0.12,
             }}
           >
             {index === 0 ? (
@@ -67,7 +67,7 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
         ))}
       </div>
 
-      <div className="mt-6 flex items-center justify-center gap-4">
+      <div className="mt-7 flex items-center justify-center gap-5">
         <button
           type="button"
           onClick={() => {
@@ -77,7 +77,7 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
               setExitDir(null);
             }, 220);
           }}
-          className="h-14 w-14 rounded-full border border-white/15 bg-[var(--coral)]/15 text-xl text-[var(--coral)] transition hover:bg-[var(--coral)]/25 active:scale-95"
+          className="flex h-14 w-14 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--panel)] text-lg text-[var(--coral)] transition hover:bg-[rgba(232,122,98,0.12)] active:scale-95"
           aria-label="Skip"
         >
           ✕
@@ -91,14 +91,14 @@ export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
               setExitDir(null);
             }, 220);
           }}
-          className="h-14 w-14 rounded-full border border-[var(--lime)]/30 bg-[var(--lime)] text-xl text-[var(--ink)] shadow-[0_0_40px_rgba(184,255,60,0.35)] transition hover:brightness-110 active:scale-95"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--lime)] text-lg text-[var(--ink)] transition hover:brightness-105 active:scale-95"
           aria-label="Like and tailor docs"
         >
           →
         </button>
       </div>
-      <p className="mt-3 text-center text-xs text-white/45">
-        drag the card · left skip · right unlock tailored docs
+      <p className="mt-4 text-center text-sm text-[var(--muted)]">
+        drag · left skip · right unlock docs
       </p>
     </div>
   );
@@ -116,7 +116,7 @@ function SwipeCard({
   exitDir: "left" | "right" | null;
 }) {
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-200, 200], [-12, 12]);
+  const rotate = useTransform(x, [-200, 200], [-10, 10]);
   const likeOpacity = useTransform(x, [40, 120], [0, 1]);
   const nopeOpacity = useTransform(x, [-120, -40], [1, 0]);
 
@@ -132,27 +132,27 @@ function SwipeCard({
           if (info.offset.x > 120 || info.velocity.x > 700) onLike();
           else if (info.offset.x < -120 || info.velocity.x < -700) onSkip();
         }}
-        initial={{ scale: 0.96, opacity: 0.6 }}
+        initial={{ scale: 0.97, opacity: 0.7 }}
         animate={
           exitDir === "left"
-            ? { x: -420, opacity: 0, rotate: -18 }
+            ? { x: -420, opacity: 0, rotate: -16 }
             : exitDir === "right"
-              ? { x: 420, opacity: 0, rotate: 18 }
+              ? { x: 420, opacity: 0, rotate: 16 }
               : { scale: 1, opacity: 1, x: 0 }
         }
-        transition={{ type: "spring", stiffness: 320, damping: 28 }}
+        transition={{ type: "spring", stiffness: 300, damping: 30 }}
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
       >
         <JobCardStatic job={job}>
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-5 top-5 rounded-md border-2 border-[var(--lime)] px-3 py-1 font-display text-sm font-bold uppercase tracking-widest text-[var(--lime)]"
+            className="pointer-events-none absolute left-5 top-5 rounded-lg border border-[var(--lime)] bg-[var(--ink)]/40 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--lime)] backdrop-blur-sm"
           >
             apply
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-5 top-5 rounded-md border-2 border-[var(--coral)] px-3 py-1 font-display text-sm font-bold uppercase tracking-widest text-[var(--coral)]"
+            className="pointer-events-none absolute right-5 top-5 rounded-lg border border-[var(--coral)] bg-[var(--ink)]/40 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.14em] text-[var(--coral)] backdrop-blur-sm"
           >
             skip
           </motion.div>
@@ -170,49 +170,53 @@ function JobCardStatic({
   children?: React.ReactNode;
 }) {
   return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-[var(--panel)] shadow-[0_30px_80px_rgba(0,0,0,0.45)]">
+    <article className="relative flex h-full flex-col overflow-hidden rounded-[1.6rem] border border-[var(--line)] bg-[var(--panel)] shadow-[0_20px_50px_rgba(0,0,0,0.28)]">
       <div
-        className="relative h-36 shrink-0"
+        className="relative h-32 shrink-0 sm:h-36"
         style={{
-          background: `linear-gradient(145deg, ${job.accent}cc, #0b0d12 70%)`,
+          background: `linear-gradient(150deg, ${job.accent}99, var(--panel) 72%)`,
         }}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.25),transparent_45%)]" />
-        <div className="absolute bottom-4 left-5 right-5">
-          <p className="text-xs uppercase tracking-[0.2em] text-white/70">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.16),transparent_48%)]" />
+        <div className="absolute bottom-4 left-5 right-5 sm:bottom-5 sm:left-6">
+          <p className="eyebrow uppercase tracking-[0.14em]">
             {job.type.replace("-", " ")}
           </p>
-          <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+          <h2 className="mt-1 font-display text-[1.65rem] font-bold text-[var(--cream)] sm:text-[1.85rem]">
             {job.company}
           </h2>
         </div>
         {children}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex flex-1 flex-col gap-3.5 p-5 sm:p-6">
         <div>
-          <h3 className="text-lg font-semibold text-white">{job.title}</h3>
-          <p className="mt-1 text-sm text-white/55">
+          <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--cream)]">
+            {job.title}
+          </h3>
+          <p className="mt-1.5 text-sm text-[var(--muted)]">
             {job.location}
             {job.remote ? " · remote ok" : ""}
             {job.payBand ? ` · ${job.payBand}` : ""}
           </p>
         </div>
 
-        <p className="text-sm leading-relaxed text-white/80">{job.matchWhy}</p>
+        <p className="text-sm leading-relaxed text-[rgba(238,241,246,0.76)]">
+          {job.matchWhy}
+        </p>
 
-        <div className="mt-auto flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           {job.tags.map((tag) => (
             <span
               key={tag}
-              className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white/70"
+              className="rounded-full border border-[var(--line)] px-2.5 py-1 text-xs text-[var(--muted)]"
             >
               {tag}
             </span>
           ))}
         </div>
 
-        <p className="text-xs text-white/40">{job.deadline}</p>
+        <p className="text-xs text-[var(--muted)]">{job.deadline}</p>
       </div>
     </article>
   );

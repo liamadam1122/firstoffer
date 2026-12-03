@@ -62,7 +62,7 @@ export default function StackPage() {
   if (!hydrated) {
     return (
       <AppShell>
-        <p className="py-20 text-center text-white/50">loading stack…</p>
+        <p className="py-24 text-center text-[var(--muted)]">loading stack…</p>
       </AppShell>
     );
   }
@@ -71,10 +71,10 @@ export default function StackPage() {
     return (
       <AppShell>
         <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <p className="font-display text-2xl">finish setup first</p>
+          <p className="page-title">finish setup first</p>
           <button
             type="button"
-            className="btn-primary mt-4"
+            className="btn-primary mt-6"
             onClick={() =>
               router.push(state.profile ? "/resume" : "/onboarding")
             }
@@ -88,19 +88,13 @@ export default function StackPage() {
 
   return (
     <AppShell>
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-white/45">
-            {queue.length} roles left · curated seed stack
-          </p>
-          <h1 className="font-display text-3xl font-bold text-white">
-            swipe your weekend
-          </h1>
-        </div>
-        <p className="hidden text-right text-xs text-white/40 sm:block">
-          right = tailor docs
-          <br />
-          left = nah
+      <div className="mb-6 text-center sm:mb-8 sm:text-left">
+        <p className="eyebrow">
+          {queue.length} roles left · curated seed stack
+        </p>
+        <h1 className="page-title mt-2">swipe your weekend</h1>
+        <p className="mt-2 text-sm text-[var(--muted)] sm:hidden">
+          right = tailor docs · left = nah
         </p>
       </div>
 

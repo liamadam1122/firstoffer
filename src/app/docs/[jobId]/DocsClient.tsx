@@ -30,7 +30,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
   if (!hydrated) {
     return (
       <AppShell>
-        <p className="py-20 text-center text-white/50">loading docs…</p>
+        <p className="py-24 text-center text-[var(--muted)]">loading docs…</p>
       </AppShell>
     );
   }
@@ -39,11 +39,11 @@ export function DocsClient({ jobId }: { jobId: string }) {
     return (
       <AppShell>
         <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <p className="font-display text-2xl">no docs for this role yet</p>
-          <p className="mt-2 text-white/55">right-swipe it on the stack first.</p>
+          <p className="page-title">no docs for this role yet</p>
+          <p className="page-lede mx-auto mt-3">right-swipe it on the stack first.</p>
           <button
             type="button"
-            className="btn-primary mt-5"
+            className="btn-primary mt-6"
             onClick={() => router.push("/stack")}
           >
             back to stack
@@ -68,12 +68,14 @@ export function DocsClient({ jobId }: { jobId: string }) {
 
   return (
     <AppShell>
-      <div className="mb-5">
-        <p className="text-sm text-[var(--cyan)]">tailored for</p>
-        <h1 className="font-display text-3xl font-bold text-white sm:text-4xl">
-          {job.company} · {job.title}
+      <div className="mb-7 max-w-3xl">
+        <p className="eyebrow">tailored for</p>
+        <h1 className="page-title mt-2">
+          {job.company}
+          <span className="text-[var(--muted)]"> · </span>
+          {job.title}
         </h1>
-        <p className="mt-2 text-sm text-white/55">
+        <p className="page-lede mt-3">
           mock rewrite from your pasted resume + this JD. edit anything that sounds off — then apply on their site.
         </p>
       </div>
@@ -98,14 +100,14 @@ export function DocsClient({ jobId }: { jobId: string }) {
         ))}
       </div>
 
-      <div className="mt-5 grid flex-1 gap-5 lg:grid-cols-[1.4fr_0.8fr]">
-        <div className="rounded-[1.5rem] border border-white/10 bg-[var(--panel)] p-4 sm:p-5">
+      <div className="mt-6 grid flex-1 gap-6 lg:grid-cols-[1.45fr_0.85fr]">
+        <div className="surface p-5 sm:p-6">
           {tab === "checklist" ? (
             <ol className="space-y-3">
               {application.docs.checklist.map((step, index) => (
                 <li
                   key={step}
-                  className="flex gap-3 rounded-2xl border border-white/8 bg-black/20 p-3 text-sm leading-relaxed text-white/80"
+                  className="flex gap-3 rounded-2xl border border-[var(--line)] bg-[var(--ink-soft)]/60 p-4 text-sm leading-relaxed text-[rgba(238,241,246,0.8)]"
                 >
                   <span className="font-display text-[var(--lime)]">{index + 1}</span>
                   <span>{step}</span>
@@ -114,7 +116,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
             </ol>
           ) : (
             <textarea
-              className="field min-h-[22rem] resize-y font-mono text-sm leading-relaxed"
+              className="field min-h-[22rem] resize-y font-mono text-[0.9rem] leading-relaxed"
               value={
                 tab === "resume"
                   ? application.docs.resume
@@ -130,7 +132,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
             />
           )}
 
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="btn-row mt-5 flex flex-wrap gap-3">
             <button type="button" className="btn-ghost" onClick={copyActive}>
               {copied ? "copied ✓" : "copy"}
             </button>
@@ -151,13 +153,15 @@ export function DocsClient({ jobId }: { jobId: string }) {
         </div>
 
         <aside className="space-y-4">
-          <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.03] p-5">
-            <p className="font-display text-lg text-white">why this match</p>
-            <p className="mt-2 text-sm leading-relaxed text-white/65">{job.matchWhy}</p>
-            <p className="mt-3 text-sm text-white/50">{job.snippet}</p>
-            <ul className="mt-4 space-y-2 text-sm text-white/70">
+          <div className="surface p-5 sm:p-6">
+            <p className="font-display text-lg text-[var(--cream)]">why this match</p>
+            <p className="mt-3 text-sm leading-relaxed text-[rgba(238,241,246,0.72)]">
+              {job.matchWhy}
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{job.snippet}</p>
+            <ul className="mt-5 space-y-2.5 text-sm text-[rgba(238,241,246,0.75)]">
               {job.requirements.map((req) => (
-                <li key={req} className="flex gap-2">
+                <li key={req} className="flex gap-2.5">
                   <span className="text-[var(--lime)]">•</span>
                   {req}
                 </li>
@@ -165,12 +169,12 @@ export function DocsClient({ jobId }: { jobId: string }) {
             </ul>
           </div>
 
-          <div className="rounded-[1.5rem] border border-[var(--lime)]/20 bg-[var(--lime)]/5 p-5">
+          <div className="rounded-[1.35rem] border border-[var(--lime)]/18 bg-[var(--lime-soft)] p-5 sm:p-6">
             <p className="text-sm font-semibold text-[var(--lime)]">human apply only</p>
-            <p className="mt-2 text-sm leading-relaxed text-white/65">
+            <p className="mt-2 text-sm leading-relaxed text-[rgba(238,241,246,0.72)]">
               FirstOffer never auto-submits or bots LinkedIn Easy Apply. You hit send on {job.company}&apos;s careers page.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               <Link href="/stack" className="btn-ghost text-sm">
                 keep swiping
               </Link>

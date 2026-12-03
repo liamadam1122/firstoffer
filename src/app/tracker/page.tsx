@@ -29,23 +29,21 @@ export default function TrackerPage() {
   if (!hydrated) {
     return (
       <AppShell>
-        <p className="py-20 text-center text-white/50">loading tracker…</p>
+        <p className="py-24 text-center text-[var(--muted)]">loading tracker…</p>
       </AppShell>
     );
   }
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold text-white sm:text-4xl">
-            tracker
-          </h1>
-          <p className="mt-2 text-white/55">
+          <h1 className="page-title">tracker</h1>
+          <p className="page-lede mt-3">
             everything you right-swiped. update status when you actually hit submit.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="btn-row flex gap-2">
           <Link href="/stack" className="btn-primary text-sm">
             swipe more
           </Link>
@@ -64,42 +62,42 @@ export default function TrackerPage() {
       </div>
 
       {state.applications.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center rounded-[1.75rem] border border-dashed border-white/15 bg-white/[0.03] px-6 py-16 text-center">
-          <p className="font-display text-2xl text-white">nothing tracked yet</p>
-          <p className="mt-2 max-w-sm text-white/55">
+        <div className="flex flex-1 flex-col items-center justify-center rounded-[1.6rem] border border-dashed border-[var(--line-strong)] bg-[var(--panel)]/40 px-6 py-16 text-center">
+          <p className="page-title">nothing tracked yet</p>
+          <p className="page-lede mx-auto mt-3">
             right-swipe a role to generate docs — it shows up here automatically.
           </p>
-          <Link href={state.profile?.resumeText ? "/stack" : "/onboarding"} className="btn-primary mt-6">
+          <Link
+            href={state.profile?.resumeText ? "/stack" : "/onboarding"}
+            className="btn-primary mt-7"
+          >
             {state.profile?.resumeText ? "open stack" : "get started"}
           </Link>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {state.applications.map((app) => {
             const job = getJobById(app.jobId);
             if (!job) return null;
             return (
-              <li
-                key={app.jobId}
-                className="rounded-[1.4rem] border border-white/10 bg-[var(--panel)] p-4 sm:p-5"
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <li key={app.jobId} className="surface p-5 sm:p-6">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <p className="text-xs uppercase tracking-[0.18em] text-white/40">
+                    <p className="eyebrow uppercase tracking-[0.14em]">
                       {job.type.replace("-", " ")}
                     </p>
-                    <h2 className="mt-1 font-display text-xl text-white">
+                    <h2 className="mt-2 font-display text-xl text-[var(--cream)]">
                       {job.company}
                     </h2>
-                    <p className="text-sm text-white/60">{job.title}</p>
-                    <p className="mt-2 text-xs text-white/40">
+                    <p className="mt-1 text-sm text-[var(--muted)]">{job.title}</p>
+                    <p className="mt-3 text-xs text-[var(--muted)]">
                       swiped {new Date(app.swipedAt).toLocaleString()}
                     </p>
                   </div>
 
-                  <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                  <div className="flex w-full flex-col items-stretch gap-2.5 sm:w-auto sm:items-end">
                     <select
-                      className="field w-full sm:w-48 py-2 text-sm"
+                      className="field w-full py-2.5 text-sm sm:w-52"
                       value={app.status}
                       onChange={(e) =>
                         updateApplicationStatus(
@@ -117,7 +115,7 @@ export default function TrackerPage() {
                     <div className="flex gap-2">
                       <Link
                         href={`/docs/${app.jobId}`}
-                        className="btn-ghost text-sm"
+                        className="btn-ghost flex-1 text-sm sm:flex-none"
                       >
                         docs
                       </Link>
@@ -125,7 +123,7 @@ export default function TrackerPage() {
                         href={job.applyUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="btn-ghost text-sm"
+                        className="btn-ghost flex-1 text-sm sm:flex-none"
                       >
                         apply page
                       </a>
