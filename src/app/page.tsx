@@ -26,7 +26,8 @@ export default function HomePage() {
             <BrandMark size="hero" as="h1" />
             <p className="mt-6 max-w-[26rem] text-[1.08rem] leading-7 text-[rgba(236,238,242,0.74)] sm:text-[1.12rem] sm:leading-8">
               too lazy to start searching, and your mom won&apos;t shut up about it?
-              swipe internships and first jobs. right-swipe builds your docs so you can apply on the company site.
+              swipe real openings — internships, first jobs, nearby places that actually
+              asked for help. we don&apos;t invent jobs or pay.
             </p>
             <div className="btn-row mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
               <Link href="/onboarding" className="btn-primary">
@@ -36,19 +37,29 @@ export default function HomePage() {
                 already tracking apps?
               </Link>
             </div>
+            <p className="mt-8 max-w-sm text-xs leading-relaxed text-[var(--muted)]">
+              free: browse a few real cards + a tiny nearby preview. paid weekly / monthly
+              unlocks the full nearby scan, more applies, and your tracker when you&apos;re
+              already hooked — not on first paint.
+            </p>
 
-            <div className="mt-12 border border-[var(--line-strong)] bg-[var(--panel)] lg:hidden">
+            <div className="mt-10 border border-[var(--line-strong)] bg-[var(--panel)] lg:hidden">
               <div className="border-b border-[var(--line)] bg-[#24352c] px-5 py-5">
-                <p className="eyebrow">new grad</p>
+                <p className="eyebrow">real posting</p>
                 <p className="mt-1 font-display text-3xl font-extrabold text-[var(--cream)]">
-                  Shopify
+                  Figma
                 </p>
               </div>
               <div className="space-y-2 px-5 py-5">
-                <p className="font-medium text-[var(--cream)]">Software Engineer, New Grad</p>
-                <p className="text-sm text-[var(--muted)]">Remote · $110k–$140k</p>
+                <p className="font-medium text-[var(--cream)]">
+                  Software Engineer Intern (Summer 2027)
+                </p>
+                <p className="text-sm text-[var(--muted)]">
+                  SF / NYC · $55 USD (as posted)
+                </p>
                 <p className="text-sm leading-relaxed text-[rgba(236,238,242,0.72)]">
-                  the kind of role the stack is built for — swipe, get docs, apply on their site.
+                  pulled from Figma&apos;s Greenhouse board. if pay isn&apos;t on the JD, we
+                  leave it blank.
                 </p>
               </div>
             </div>
@@ -60,22 +71,25 @@ export default function HomePage() {
           >
             <div className="absolute inset-6 border border-[var(--line-strong)] bg-[var(--panel)] xl:inset-10">
               <div className="h-[34%] bg-[linear-gradient(140deg,#355244_0%,#1a212e_78%)] px-7 pt-8">
-                <p className="eyebrow">new grad</p>
+                <p className="eyebrow">real posting · Greenhouse</p>
                 <p className="mt-2 font-display text-4xl font-extrabold text-[var(--cream)]">
-                  Shopify
+                  Figma
                 </p>
               </div>
               <div className="space-y-3 px-7 py-6">
                 <p className="text-lg font-medium text-[var(--cream)]">
-                  Software Engineer, New Grad
+                  Software Engineer Intern (Summer 2027)
                 </p>
-                <p className="text-sm text-[var(--muted)]">Remote · $110k–$140k</p>
+                <p className="text-sm text-[var(--muted)]">
+                  San Francisco / New York · $55 USD (as posted)
+                </p>
                 <p className="max-w-sm text-sm leading-relaxed text-[rgba(236,238,242,0.72)]">
-                  remote-first commerce stuff if you want big systems, not another campus club project.
+                  one of the live cards in the stack. source URL on every card. no fantasy
+                  Shopify $140k filler.
                 </p>
                 <div className="flex gap-2 pt-2 text-xs text-[var(--muted)]">
                   <span className="border border-[var(--line)] px-2 py-0.5">engineering</span>
-                  <span className="border border-[var(--line)] px-2 py-0.5">remote</span>
+                  <span className="border border-[var(--line)] px-2 py-0.5">internship</span>
                 </div>
               </div>
             </div>
@@ -85,32 +99,35 @@ export default function HomePage() {
 
       <section className="relative z-10 mx-auto w-full max-w-5xl border-t border-[var(--line)] py-16 sm:py-20">
         <div className="max-w-lg">
-          <h2 className="page-title">weekend mode</h2>
+          <h2 className="page-title">what you actually get</h2>
           <p className="page-lede mt-4">
-            dump a resume once, burn through a stack, leave with tailored docs and a checklist. you still hit submit yourself — no LinkedIn bots.
+            dump a resume once, swipe real boards, leave with docs + a checklist, apply on
+            their site yourself. nearby help uses your location for places that asked
+            openly — not scraped LinkedIn bots.
           </p>
         </div>
 
         <div className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-12">
           <div className="sm:col-span-4">
             <p className="font-display text-sm text-[var(--lime)]">01</p>
-            <p className="mt-3 font-display text-2xl text-[var(--cream)]">the vibe check</p>
+            <p className="mt-3 font-display text-2xl text-[var(--cream)]">honesty first</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              name, where you wanna work, what you’re into. about a minute.
+              every card has a source link. pay only when the posting states it.
             </p>
           </div>
           <div className="sm:col-span-4 sm:mt-8">
             <p className="font-display text-sm text-[var(--lime)]">02</p>
-            <p className="mt-3 font-display text-2xl text-[var(--cream)]">paste the mess</p>
+            <p className="mt-3 font-display text-2xl text-[var(--cream)]">nearby help</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              google-doc resume is fine. we remix it per role in this demo.
+              share location → see local open asks. free gets a peek; paid opens the radius.
             </p>
           </div>
           <div className="sm:col-span-4 sm:mt-16">
             <p className="font-display text-sm text-[var(--lime)]">03</p>
-            <p className="mt-3 font-display text-2xl text-[var(--cream)]">swipe, then apply</p>
+            <p className="mt-3 font-display text-2xl text-[var(--cream)]">pay when hooked</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              right unlocks resume + cover + checklist. left is gone.
+              $4/week or $12/month after you hit free limits — for more unlocks, full
+              nearby, and tracker.
             </p>
           </div>
         </div>

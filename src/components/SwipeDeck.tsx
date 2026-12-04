@@ -2,40 +2,45 @@
 
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import { useState } from "react";
-import type { Job } from "@/data/jobs";
+import type { Job } from "@/lib/job";
 
 type Props = {
   jobs: Job[];
   onSkip: (job: Job) => void;
   onLike: (job: Job) => void;
+  emptyTitle?: string;
+  emptyBody?: string;
 };
 
-export function SwipeDeck({ jobs, onSkip, onLike }: Props) {
+export function SwipeDeck({
+  jobs,
+  onSkip,
+  onLike,
+  emptyTitle = "stack cleared",
+  emptyBody = "that’s the pile for now. check tracker for anything you unlocked.",
+}: Props) {
   const [exitDir, setExitDir] = useState<"left" | "right" | null>(null);
   const current = jobs[0];
 
   if (!current) {
     return (
       <div className="flex flex-1 flex-col justify-center border border-dashed border-[var(--line-strong)] px-6 py-16">
-        <p className="page-title">stack cleared</p>
-        <p className="page-lede mt-3">
-          that&apos;s the whole seed pile. check tracker for anything you liked.
-        </p>
+        <p className="page-title">{emptyTitle}</p>
+        <p className="page-lede mt-3">{emptyBody}</p>
       </div>
     );
   }
 
   return (
     <div className="relative mx-auto flex w-full max-w-[22rem] flex-1 flex-col sm:mx-0 sm:max-w-md">
-      <div className="relative min-h-[26rem] flex-1 sm:min-h-[29rem]">
+      <div className="relative min-h-[28rem] flex-1 sm:min-h-[31rem]">
         {jobs.slice(0, 2).map((job, index) => (
           <div
             key={job.id}
             className="absolute inset-0"
             style={{
               zIndex: 10 - index,
-              transform:
-                index === 0 ? undefined : `translate(10px, 10px)`,
+              transform: index === 0 ? undefined : `translate(10px, 10px)`,
               opacity: index === 0 ? 1 : 0.35,
             }}
           >
@@ -159,12 +164,14 @@ function SwipeCard({
   );
 }
 
-function JobCardStatic({
+export function JobCardStatic({
   job,
   children,
+  locked,
 }: {
   job: Job;
   children?: React.ReactNode;
+  locked?: boolean;
 }) {
   return (
     <article className="relative flex h-full flex-col overflow-hidden border border-[var(--line-strong)] bg-[var(--panel)]">
@@ -175,7 +182,10 @@ function JobCardStatic({
         }}
       >
         <div className="absolute bottom-4 left-5 right-5">
-          <p className="eyebrow">{job.type.replace("-", " ")}</p>
+          <p className="eyebrow">
+            {job.kind === "role" ? job.type.replace("-", " ") : job.kind.replace("-", " ")}
+            {job.demoOnly ? " · demo sample" : ""}
+          </p>
           <h2 className="mt-1 font-display text-[1.7rem] font-extrabold text-[var(--cream)] sm:text-[1.9rem]">
             {job.company}
           </h2>
@@ -183,7 +193,9 @@ function JobCardStatic({
         {children}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3.5 p-5">
+      <div
+        className={`flex flex-1 flex-col gap-3.5 p-5 ${locked ? "select-none blur-[2.5px]" : ""}`}
+      >
         <div>
           <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--cream)]">
             {job.title}
@@ -191,7 +203,8 @@ function JobCardStatic({
           <p className="mt-1.5 text-sm text-[var(--muted)]">
             {job.location}
             {job.remote ? " · remote ok" : ""}
-            {job.payBand ? ` · ${job.payBand}` : ""}
+            {job.distanceKm != null ? ` · ~${job.distanceKm} km` : ""}
+            {job.payBand ? ` · ${job.payBand}` : " · pay not stated"}
           </p>
         </div>
 
@@ -210,8 +223,19 @@ function JobCardStatic({
           ))}
         </div>
 
-        <p className="text-xs text-[var(--muted)]">{job.deadline}</p>
+        <p className="text-xs text-[var(--muted)]">
+          source: {job.sourceName}
+          {job.deadline ? ` · ${job.deadline}` : ""}
+        </p>
       </div>
+
+      {locked && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-28 flex items-end bg-[linear-gradient(180deg,transparent,rgba(18,24,32,0.92))] p-5">
+          <p className="text-sm text-[var(--cream)]">
+            more nearby unlocks with weekly / monthly
+          </p>
+        </div>
+      )}
     </article>
   );
 }

@@ -1,21 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { Job } from "@/lib/job";
 import type {
   AppState,
   ApplicationStatus,
+  BillingState,
   Profile,
   TailoredDocs,
   TrackedApplication,
 } from "./types";
 
-const STORAGE_KEY = "firstoffer-state-v1";
+const STORAGE_KEY = "firstoffer-state-v2";
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function newClientRef() {
+  return `fo_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 const EMPTY_STATE: AppState = {
   profile: null,
   skippedIds: [],
   applications: [],
   freeRightSwipesUsed: 0,
+  jobCatalog: {},
+  billing: { plan: "free", active: false },
+  unlockDay: todayKey(),
+  unlocksToday: 0,
+  clientRef: "",
 };
 
 let memoryState: AppState = EMPTY_STATE;
@@ -26,20 +41,38 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
+function normalize(parsed: Partial<AppState>): AppState {
+  const day = todayKey();
+  const unlockDay = parsed.unlockDay || day;
+  return {
+    ...EMPTY_STATE,
+    ...parsed,
+    applications: parsed.applications ?? [],
+    skippedIds: parsed.skippedIds ?? [],
+    jobCatalog: parsed.jobCatalog ?? {},
+    billing: parsed.billing ?? { plan: "free", active: false },
+    unlockDay,
+    unlocksToday: unlockDay === day ? parsed.unlocksToday ?? 0 : 0,
+    clientRef: parsed.clientRef || newClientRef(),
+  };
+}
+
 function readFromStorage(): AppState {
   if (typeof window === "undefined") return EMPTY_STATE;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return EMPTY_STATE;
-    const parsed = JSON.parse(raw) as AppState;
-    return {
-      ...EMPTY_STATE,
-      ...parsed,
-      applications: parsed.applications ?? [],
-      skippedIds: parsed.skippedIds ?? [],
-    };
+    if (!raw) {
+      // one-time migrate from v1 if present
+      const legacy = window.localStorage.getItem("firstoffer-state-v1");
+      if (legacy) {
+        const parsed = JSON.parse(legacy) as Partial<AppState>;
+        return normalize(parsed);
+      }
+      return normalize({ clientRef: newClientRef() });
+    }
+    return normalize(JSON.parse(raw) as Partial<AppState>);
   } catch {
-    return EMPTY_STATE;
+    return normalize({ clientRef: newClientRef() });
   }
 }
 
@@ -98,18 +131,45 @@ export function updateResume(resumeText: string) {
   });
 }
 
-export function skipJob(jobId: string) {
+export function setGeo(geo: NonNullable<Profile["geo"]>) {
   const current = getSnapshot();
-  if (current.skippedIds.includes(jobId)) return;
+  if (!current.profile) return;
   persist({
     ...current,
-    skippedIds: [...current.skippedIds, jobId],
+    profile: { ...current.profile, geo },
   });
 }
 
-export function rightSwipeJob(jobId: string, docs: TailoredDocs) {
+export function rememberJobs(jobs: Job[]) {
+  const current = getSnapshot();
+  const jobCatalog = { ...current.jobCatalog };
+  for (const job of jobs) jobCatalog[job.id] = job;
+  persist({ ...current, jobCatalog });
+}
+
+export function getCachedJob(jobId: string): Job | undefined {
+  return getSnapshot().jobCatalog[jobId];
+}
+
+export function skipJob(jobId: string, job?: Job) {
+  const current = getSnapshot();
+  if (current.skippedIds.includes(jobId)) return;
+  const jobCatalog = { ...current.jobCatalog };
+  if (job) jobCatalog[job.id] = job;
+  persist({
+    ...current,
+    skippedIds: [...current.skippedIds, jobId],
+    jobCatalog,
+  });
+}
+
+export function rightSwipeJob(jobId: string, docs: TailoredDocs, job?: Job) {
   const current = getSnapshot();
   if (current.applications.some((app) => app.jobId === jobId)) return;
+
+  const day = todayKey();
+  const unlocksToday =
+    current.unlockDay === day ? current.unlocksToday + 1 : 1;
 
   const application: TrackedApplication = {
     jobId,
@@ -118,11 +178,17 @@ export function rightSwipeJob(jobId: string, docs: TailoredDocs) {
     docs,
   };
 
+  const jobCatalog = { ...current.jobCatalog };
+  if (job) jobCatalog[job.id] = job;
+
   persist({
     ...current,
     skippedIds: current.skippedIds.filter((id) => id !== jobId),
     applications: [application, ...current.applications],
     freeRightSwipesUsed: current.freeRightSwipesUsed + 1,
+    unlockDay: day,
+    unlocksToday,
+    jobCatalog,
   });
 }
 
@@ -149,8 +215,20 @@ export function updateApplicationDocs(jobId: string, docs: TailoredDocs) {
   });
 }
 
+export function setBilling(billing: BillingState) {
+  const current = getSnapshot();
+  persist({
+    ...current,
+    billing: { ...billing, updatedAt: new Date().toISOString() },
+  });
+}
+
 export function resetAppState() {
-  persist(EMPTY_STATE);
+  persist({
+    ...EMPTY_STATE,
+    clientRef: newClientRef(),
+    unlockDay: todayKey(),
+  });
 }
 
 export function useAppActions() {
@@ -162,5 +240,7 @@ export function useAppActions() {
     updateApplicationStatus: useCallback(updateApplicationStatus, []),
     updateApplicationDocs: useCallback(updateApplicationDocs, []),
     resetAppState: useCallback(resetAppState, []),
+    setBilling: useCallback(setBilling, []),
+    setGeo: useCallback(setGeo, []),
   };
 }
