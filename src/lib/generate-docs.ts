@@ -1,4 +1,4 @@
-import type { Job } from "@/data/jobs";
+import type { Job } from "@/lib/job";
 import type { Profile, TailoredDocs } from "./types";
 
 function firstName(fullName: string) {
@@ -49,7 +49,9 @@ function bulletsForJob(job: Job, skills: string[], resume: string): string[] {
       ? "intern"
       : job.type === "new-grad"
         ? "new grad"
-        : "early-career";
+        : job.type === "help"
+          ? "local help / volunteer"
+          : "early-career";
 
   return [
     `Tailored for ${job.company} ${job.title}: emphasize ${skills.slice(0, 3).join(", ")} against their stack.`,

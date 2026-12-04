@@ -12,6 +12,7 @@ import {
   useHasHydrated,
 } from "@/lib/store";
 
+
 type Tab = "resume" | "cover" | "checklist";
 
 export function DocsClient({ jobId }: { jobId: string }) {
@@ -21,7 +22,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
   const [tab, setTab] = useState<Tab>("resume");
   const [copied, setCopied] = useState(false);
 
-  const job = getJobById(jobId);
+  const job = state.jobCatalog[jobId] || getJobById(jobId);
   const application = useMemo(
     () => state.applications.find((a) => a.jobId === jobId),
     [state.applications, jobId],
@@ -80,6 +81,19 @@ export function DocsClient({ jobId }: { jobId: string }) {
         </div>
         <p className="page-lede lg:justify-self-end lg:text-right">
           rough rewrite from your resume + this posting. fix anything weird, then apply on their site.
+          {job?.sourceUrl ? (
+            <>
+              {" "}
+              <a
+                href={job.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--lime)] underline-offset-2 hover:underline"
+              >
+                source
+              </a>
+            </>
+          ) : null}
         </p>
       </div>
 

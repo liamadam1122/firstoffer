@@ -1,3 +1,5 @@
+import type { Job } from "@/lib/job";
+
 export type Interest =
   | "engineering"
   | "product"
@@ -24,6 +26,13 @@ export type Profile = {
   interests: Interest[];
   resumeText: string;
   createdAt: string;
+  /** Browser geolocation when the user shares it */
+  geo?: {
+    lat: number;
+    lng: number;
+    label?: string;
+    updatedAt: string;
+  };
 };
 
 export type TailoredDocs = {
@@ -41,11 +50,24 @@ export type TrackedApplication = {
   notes?: string;
 };
 
+export type BillingState = {
+  plan: "free" | "weekly" | "monthly";
+  active: boolean;
+  sessionId?: string;
+  updatedAt?: string;
+};
+
 export type AppState = {
   profile: Profile | null;
   skippedIds: string[];
   applications: TrackedApplication[];
   freeRightSwipesUsed: number;
+  /** Snapshot of jobs the user interacted with (survives live-feed churn). */
+  jobCatalog: Record<string, Job>;
+  billing: BillingState;
+  unlockDay: string;
+  unlocksToday: number;
+  clientRef: string;
 };
 
 export const INTEREST_OPTIONS: { id: Interest; label: string }[] = [

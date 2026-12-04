@@ -8,6 +8,7 @@ import { BrandMark } from "./BrandMark";
 const NAV = [
   { href: "/stack", label: "swipe" },
   { href: "/tracker", label: "tracker" },
+  { href: "/billing", label: "upgrade" },
 ];
 
 function NavLinks() {
