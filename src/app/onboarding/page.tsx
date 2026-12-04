@@ -19,12 +19,18 @@ export default function OnboardingPage() {
   const [locationPref, setLocationPref] = useState("");
   const [workStyle, setWorkStyle] = useState<WorkStyle>("any");
   const [interests, setInterests] = useState<Interest[]>([]);
+  const [geo, setGeoLocal] = useState<{
+    lat: number;
+    lng: number;
+    label?: string;
+  } | null>(null);
+  const [geoStatus, setGeoStatus] = useState<string | null>(null);
 
   const canContinue = useMemo(() => {
     if (step === 0) return name.trim().length > 1;
-    if (step === 1) return locationPref.trim().length > 1;
+    if (step === 1) return locationPref.trim().length > 1 || Boolean(geo);
     return interests.length > 0;
-  }, [step, name, locationPref, interests]);
+  }, [step, name, locationPref, interests, geo]);
 
   function toggleInterest(id: Interest) {
     setInterests((prev) =>
@@ -32,14 +38,46 @@ export default function OnboardingPage() {
     );
   }
 
+  function requestLocation() {
+    setGeoStatus("asking…");
+    if (!navigator.geolocation) {
+      setGeoStatus("this browser won’t share location — type a city instead.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoLocal({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setGeoStatus("got it — we’ll use this for nearby help asks.");
+        if (!locationPref.trim()) {
+          setLocationPref("near me");
+        }
+      },
+      () => {
+        setGeoStatus("nope — blocked or timed out. city / remote is fine.");
+      },
+      { enableHighAccuracy: false, timeout: 10000 },
+    );
+  }
+
   function finish() {
     setProfile({
       name: name.trim(),
-      locationPref: locationPref.trim(),
+      locationPref: locationPref.trim() || "near me",
       workStyle,
       interests,
       resumeText: "",
       createdAt: new Date().toISOString(),
+      geo: geo
+        ? {
+            lat: geo.lat,
+            lng: geo.lng,
+            label: geo.label,
+            updatedAt: new Date().toISOString(),
+          }
+        : undefined,
     });
     router.push("/resume");
   }
@@ -76,17 +114,28 @@ export default function OnboardingPage() {
 
           {step === 1 && (
             <div>
-              <h2 className="page-title">where do you wanna work?</h2>
+              <h2 className="page-title">where are you trying to work?</h2>
               <p className="page-lede mt-4">
-                city, metro, or just “remote.” we&apos;ll tilt the stack that way.
+                city is enough. share location if you want nearby places that
+                openly asked for help — volunteer boards, local opens, that kind of thing.
               </p>
               <input
                 className="field mt-8"
-                placeholder="NYC / remote / bay"
+                placeholder="NYC / bay / remote"
                 value={locationPref}
                 onChange={(e) => setLocationPref(e.target.value)}
                 autoFocus
               />
+              <button
+                type="button"
+                className="btn-ghost mt-4"
+                onClick={requestLocation}
+              >
+                use my location
+              </button>
+              {geoStatus && (
+                <p className="mt-3 text-sm text-[var(--muted)]">{geoStatus}</p>
+              )}
               <div className="mt-5 flex flex-wrap gap-2">
                 {(
                   [
@@ -107,6 +156,10 @@ export default function OnboardingPage() {
                   </button>
                 ))}
               </div>
+              <p className="mt-6 text-xs leading-relaxed text-[var(--muted)]">
+                promise: we don’t invent jobs or pay. if a posting doesn’t state
+                compensation, the card won’t either.
+              </p>
             </div>
           )}
 

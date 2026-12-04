@@ -1,0 +1,116 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { AppShell } from "@/components/AppShell";
+import { setBilling, useHasHydrated } from "@/lib/store";
+
+function SuccessInner() {
+  const hydrated = useHasHydrated();
+  const params = useSearchParams();
+  const router = useRouter();
+  const sessionId = params.get("session_id");
+  const [status, setStatus] = useState<"checking" | "ok" | "fail">("checking");
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!sessionId) {
+      setStatus("fail");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/billing/status?session_id=${encodeURIComponent(sessionId)}`,
+        );
+        const data = (await res.json()) as {
+          active?: boolean;
+          plan?: "weekly" | "monthly" | null;
+          configured?: boolean;
+        };
+        if (cancelled) return;
+        if (data.active && data.plan) {
+          setBilling({
+            plan: data.plan,
+            active: true,
+            sessionId,
+          });
+          setStatus("ok");
+          return;
+        }
+        setStatus("fail");
+      } catch {
+        if (!cancelled) setStatus("fail");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, sessionId]);
+
+  if (!hydrated) {
+    return (
+      <AppShell>
+        <p className="py-24 text-[var(--muted)]">confirming…</p>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+        {status === "checking" && (
+          <>
+            <h1 className="page-title">checking with Stripe…</h1>
+            <p className="page-lede mt-4">
+              waiting on the real checkout session — not a local fake.
+            </p>
+          </>
+        )}
+        {status === "ok" && (
+          <>
+            <h1 className="page-title">you’re upgraded</h1>
+            <p className="page-lede mt-4">
+              nearby scan, unlocks, and full tracker are open on this browser.
+            </p>
+            <button
+              type="button"
+              className="btn-primary mt-8 w-fit"
+              onClick={() => router.push("/stack")}
+            >
+              open stack
+            </button>
+          </>
+        )}
+        {status === "fail" && (
+          <>
+            <h1 className="page-title">couldn’t confirm payment</h1>
+            <p className="page-lede mt-4">
+              Stripe didn’t report a paid session. if you were charged, refresh this page
+              or open billing — we won’t mark you paid without Stripe saying so.
+            </p>
+            <Link href="/billing" className="btn-primary mt-8 w-fit">
+              billing
+            </Link>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function BillingSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <p className="py-24 text-[var(--muted)]">confirming…</p>
+        </AppShell>
+      }
+    >
+      <SuccessInner />
+    </Suspense>
+  );
+}
