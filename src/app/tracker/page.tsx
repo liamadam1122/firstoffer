@@ -98,10 +98,10 @@ export default function TrackerPage() {
                         first job
                         {job.payBand ? ` · ${job.payBand}` : ""}
                       </p>
-                      <h2 className="mt-1 font-display text-2xl font-semibold text-[var(--ink)]">
+                      <h2 className="break-anywhere mt-1 font-display text-2xl font-semibold text-[var(--ink)]">
                         {job.company}
                       </h2>
-                      <p className="mt-1 text-sm text-[var(--muted)]">{job.title}</p>
+                      <p className="break-anywhere mt-1 text-sm text-[var(--muted)]">{job.title}</p>
                       <p className="mt-3 text-xs text-[var(--muted)]">
                         {new Date(app.swipedAt).toLocaleDateString(undefined, {
                           month: "short",

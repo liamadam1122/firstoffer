@@ -1,21 +1,58 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
 import type {
   AppState,
   ApplicationStatus,
   BillingState,
+  HoursWanted,
+  Interest,
+  Lane,
   Profile,
   TailoredDocs,
   TrackedApplication,
   WantedEmail,
+  WorkStyle,
 } from "./types";
+import { tidyEmail } from "@/lib/email";
 
 const STORAGE_KEY = "firstoffer-state-v2";
 
+const LANES = new Set<Lane>([
+  "food",
+  "bikes",
+  "shops",
+  "design",
+  "code",
+  "numbers",
+  "people",
+  "outdoors",
+]);
+const HOURS = new Set<HoursWanted>(["few", "shifts", "part"]);
+const MINUTES = new Set([10, 15, 20]);
+const INTERESTS = new Set<Interest>([
+  "engineering",
+  "product",
+  "design",
+  "marketing",
+  "data",
+  "business",
+  "ai",
+  "ops",
+]);
+const WORK = new Set<WorkStyle>(["remote", "hybrid", "onsite", "any"]);
+const STATUSES = new Set<ApplicationStatus>([
+  "ready",
+  "submitted",
+  "interview",
+  "offer",
+  "closed",
+]);
+
 function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  return serverNowISO().slice(0, 10);
 }
 
 function newClientRef() {
@@ -43,20 +80,147 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+export function sanitizeProfile(input: unknown): Profile | null {
+  if (!input || typeof input !== "object") return null;
+  const profile = input as Partial<Profile>;
+  const likes = Array.isArray(profile.likes)
+    ? profile.likes.filter((id): id is Lane => typeof id === "string" && LANES.has(id as Lane))
+    : undefined;
+  const willDo = Array.isArray(profile.willDo)
+    ? profile.willDo.filter((id): id is Lane => typeof id === "string" && LANES.has(id as Lane))
+    : undefined;
+  const interests = Array.isArray(profile.interests)
+    ? profile.interests.filter(
+        (id): id is Interest => typeof id === "string" && INTERESTS.has(id as Interest),
+      )
+    : [];
+  const hoursWanted =
+    typeof profile.hoursWanted === "string" && HOURS.has(profile.hoursWanted)
+      ? profile.hoursWanted
+      : undefined;
+  const maxMinutes =
+    typeof profile.maxMinutes === "number" && MINUTES.has(profile.maxMinutes)
+      ? profile.maxMinutes
+      : undefined;
+  let geo: Profile["geo"];
+  if (
+    profile.geo &&
+    typeof profile.geo === "object" &&
+    Number.isFinite(profile.geo.lat) &&
+    Number.isFinite(profile.geo.lng) &&
+    Math.abs(profile.geo.lat) <= 90 &&
+    Math.abs(profile.geo.lng) <= 180
+  ) {
+    geo = {
+      lat: profile.geo.lat,
+      lng: profile.geo.lng,
+      label: typeof profile.geo.label === "string" ? profile.geo.label : undefined,
+      updatedAt: asString(profile.geo.updatedAt) || serverNowISO(),
+    };
+  }
+  const workStyle =
+    typeof profile.workStyle === "string" && WORK.has(profile.workStyle)
+      ? profile.workStyle
+      : "any";
+  return {
+    name: asString(profile.name),
+    locationPref: asString(profile.locationPref),
+    workStyle,
+    interests,
+    likes,
+    willDo,
+    hoursWanted,
+    maxMinutes: maxMinutes as Profile["maxMinutes"],
+    resumeText: asString(profile.resumeText),
+    createdAt: asString(profile.createdAt) || serverNowISO(),
+    geo,
+  };
+}
+
+function sanitizeApps(value: unknown): TrackedApplication[] {
+  if (!Array.isArray(value)) return [];
+  const apps: TrackedApplication[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const app = item as Partial<TrackedApplication>;
+    if (typeof app.jobId !== "string" || !app.jobId) continue;
+    const docs = app.docs;
+    const checklist = Array.isArray(docs?.checklist)
+      ? docs.checklist.filter((line): line is string => typeof line === "string")
+      : [];
+    apps.push({
+      jobId: app.jobId,
+      status: STATUSES.has(app.status as ApplicationStatus)
+        ? (app.status as ApplicationStatus)
+        : "ready",
+      swipedAt: asString(app.swipedAt),
+      docs: {
+        resume: asString(docs?.resume),
+        coverLetter: asString(docs?.coverLetter),
+        checklist,
+        generatedAt: asString(docs?.generatedAt),
+      },
+      notes: typeof app.notes === "string" ? app.notes : undefined,
+    });
+  }
+  return apps;
+}
+
+function sanitizeWanted(value: unknown): WantedEmail[] {
+  if (!Array.isArray(value)) return [];
+  const emails: WantedEmail[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Partial<WantedEmail>;
+    if (typeof entry.jobId !== "string" || !entry.jobId) continue;
+    emails.push({
+      jobId: entry.jobId,
+      to: asString(entry.to),
+      subject: asString(entry.subject),
+      body: asString(entry.body),
+    });
+  }
+  return emails;
+}
+
 function normalize(parsed: Partial<AppState>): AppState {
   const day = todayKey();
-  const unlockDay = parsed.unlockDay || day;
+  const unlockDay = typeof parsed.unlockDay === "string" ? parsed.unlockDay : day;
+  const billing = parsed.billing;
+  const plan =
+    billing?.plan === "weekly" || billing?.plan === "monthly" || billing?.plan === "free"
+      ? billing.plan
+      : "free";
+  const active = Boolean(billing?.active) && (plan === "weekly" || plan === "monthly");
   return {
     ...EMPTY_STATE,
     ...parsed,
-    applications: parsed.applications ?? [],
-    skippedIds: parsed.skippedIds ?? [],
-    jobCatalog: parsed.jobCatalog ?? {},
-    wanted: Array.isArray(parsed.wanted) ? parsed.wanted : [],
-    billing: parsed.billing ?? { plan: "free", active: false },
+    profile: sanitizeProfile(parsed.profile),
+    applications: sanitizeApps(parsed.applications),
+    skippedIds: Array.isArray(parsed.skippedIds)
+      ? parsed.skippedIds.filter((id): id is string => typeof id === "string")
+      : [],
+    jobCatalog:
+      parsed.jobCatalog && typeof parsed.jobCatalog === "object" ? parsed.jobCatalog : {},
+    wanted: sanitizeWanted(parsed.wanted),
+    billing: {
+      plan: active ? plan : "free",
+      active,
+      sessionId: typeof billing?.sessionId === "string" ? billing.sessionId : undefined,
+      updatedAt: typeof billing?.updatedAt === "string" ? billing.updatedAt : undefined,
+    },
+    freeRightSwipesUsed:
+      typeof parsed.freeRightSwipesUsed === "number" && parsed.freeRightSwipesUsed > 0
+        ? parsed.freeRightSwipesUsed
+        : 0,
     unlockDay,
-    unlocksToday: unlockDay === day ? parsed.unlocksToday ?? 0 : 0,
-    clientRef: parsed.clientRef || newClientRef(),
+    unlocksToday:
+      unlockDay === day && typeof parsed.unlocksToday === "number" ? parsed.unlocksToday : 0,
+    clientRef: typeof parsed.clientRef === "string" && parsed.clientRef ? parsed.clientRef : newClientRef(),
   };
 }
 
@@ -65,32 +229,55 @@ function readFromStorage(): AppState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      // one-time migrate from v1 if present
       const legacy = window.localStorage.getItem("firstoffer-state-v1");
-      if (legacy) {
-        const parsed = JSON.parse(legacy) as Partial<AppState>;
-        return normalize(parsed);
-      }
+      if (legacy) return normalize(JSON.parse(legacy) as Partial<AppState>);
       return normalize({ clientRef: newClientRef() });
     }
     return normalize(JSON.parse(raw) as Partial<AppState>);
   } catch {
-    return normalize({ clientRef: newClientRef() });
+    return memoryState.clientRef ? memoryState : normalize({ clientRef: newClientRef() });
   }
 }
 
-function persist(next: AppState) {
-  memoryState = next;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+function commit(recipe: (latest: AppState) => AppState): boolean {
+  if (typeof window === "undefined") return false;
+  ensureHydrated();
+  const latest = readFromStorage();
+  let next: AppState;
+  try {
+    next = normalize(recipe(latest));
+  } catch {
+    return false;
   }
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(next);
+    JSON.parse(serialized);
+  } catch {
+    return false;
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+  } catch {
+    memoryState = latest;
+    emit();
+    return false;
+  }
+  memoryState = next;
   emit();
+  return true;
 }
 
 function ensureHydrated() {
-  if (hydrated || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
+  if (hydrated) return;
   memoryState = readFromStorage();
   hydrated = true;
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY) return;
+    memoryState = readFromStorage();
+    emit();
+  });
 }
 
 function getSnapshot(): AppState {
@@ -107,6 +294,10 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+export function readAppState(): AppState {
+  return getSnapshot();
+}
+
 export function useAppState(): AppState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
@@ -120,34 +311,58 @@ export function useHasHydrated() {
   return ready;
 }
 
-export function setProfile(profile: Profile) {
-  const current = getSnapshot();
-  persist({ ...current, profile });
+export function setProfile(profile: Profile): boolean {
+  const clean = sanitizeProfile(profile);
+  if (!clean) return false;
+  const city = clean.locationPref.trim();
+  const pinned = Boolean(clean.geo && Number.isFinite(clean.geo.lat));
+  const lanes = Boolean(clean.willDo?.length || clean.likes?.length || clean.interests.length);
+  if (!lanes) return false;
+  if (!city && !pinned) return false;
+  return commit((latest) => ({
+    ...latest,
+    profile: {
+      ...clean,
+      locationPref: city,
+      createdAt: clean.createdAt || serverNowISO(),
+    },
+  }));
 }
 
-export function updateResume(resumeText: string) {
-  const current = getSnapshot();
-  if (!current.profile) return;
-  persist({
-    ...current,
-    profile: { ...current.profile, resumeText },
+export function updateResume(resumeText: string): boolean {
+  if (typeof resumeText !== "string" || resumeText.trim().length < 40) return false;
+  let wrote = false;
+  const ok = commit((latest) => {
+    if (!latest.profile) return latest;
+    wrote = true;
+    return {
+      ...latest,
+      profile: { ...latest.profile, resumeText },
+    };
   });
+  return ok && wrote;
 }
 
-export function setGeo(geo: NonNullable<Profile["geo"]>) {
-  const current = getSnapshot();
-  if (!current.profile) return;
-  persist({
-    ...current,
-    profile: { ...current.profile, geo },
+export function setGeo(geo: NonNullable<Profile["geo"]>): boolean {
+  if (!Number.isFinite(geo.lat) || !Number.isFinite(geo.lng)) return false;
+  return commit((latest) => {
+    if (!latest.profile) return latest;
+    return {
+      ...latest,
+      profile: {
+        ...latest.profile,
+        geo: { ...geo, updatedAt: serverNowISO() },
+      },
+    };
   });
 }
 
 export function rememberJobs(jobs: Job[]) {
-  const current = getSnapshot();
-  const jobCatalog = { ...current.jobCatalog };
-  for (const job of jobs) jobCatalog[job.id] = job;
-  persist({ ...current, jobCatalog });
+  commit((latest) => {
+    const jobCatalog = { ...latest.jobCatalog };
+    for (const job of jobs) jobCatalog[job.id] = job;
+    return { ...latest, jobCatalog };
+  });
 }
 
 export function getCachedJob(jobId: string): Job | undefined {
@@ -155,97 +370,104 @@ export function getCachedJob(jobId: string): Job | undefined {
 }
 
 export function skipJob(jobId: string, job?: Job) {
-  const current = getSnapshot();
-  if (current.skippedIds.includes(jobId)) return;
-  const jobCatalog = { ...current.jobCatalog };
-  if (job) jobCatalog[job.id] = job;
-  persist({
-    ...current,
-    skippedIds: [...current.skippedIds, jobId],
-    jobCatalog,
+  commit((latest) => {
+    if (latest.skippedIds.includes(jobId)) return latest;
+    const jobCatalog = { ...latest.jobCatalog };
+    if (job) jobCatalog[job.id] = job;
+    return {
+      ...latest,
+      skippedIds: [...latest.skippedIds, jobId],
+      jobCatalog,
+    };
   });
 }
 
 export function rightSwipeJob(jobId: string, docs: TailoredDocs, job?: Job) {
-  const current = getSnapshot();
-  if (current.applications.some((app) => app.jobId === jobId)) return;
-
-  const day = todayKey();
-  const unlocksToday =
-    current.unlockDay === day ? current.unlocksToday + 1 : 1;
-
-  const application: TrackedApplication = {
-    jobId,
-    status: "ready",
-    swipedAt: new Date().toISOString(),
-    docs,
-  };
-
-  const jobCatalog = { ...current.jobCatalog };
-  if (job) jobCatalog[job.id] = job;
-
-  persist({
-    ...current,
-    skippedIds: current.skippedIds.filter((id) => id !== jobId),
-    applications: [application, ...current.applications],
-    freeRightSwipesUsed: current.freeRightSwipesUsed + 1,
-    unlockDay: day,
-    unlocksToday,
-    jobCatalog,
+  commit((latest) => {
+    if (latest.applications.some((app) => app.jobId === jobId)) return latest;
+    const day = todayKey();
+    const unlocksToday = latest.unlockDay === day ? latest.unlocksToday + 1 : 1;
+    const application: TrackedApplication = {
+      jobId,
+      status: "ready",
+      swipedAt: serverNowISO(),
+      docs,
+    };
+    const jobCatalog = { ...latest.jobCatalog };
+    if (job) jobCatalog[job.id] = job;
+    return {
+      ...latest,
+      skippedIds: latest.skippedIds.filter((id) => id !== jobId),
+      applications: [application, ...latest.applications],
+      freeRightSwipesUsed: latest.freeRightSwipesUsed + 1,
+      unlockDay: day,
+      unlocksToday,
+      jobCatalog,
+    };
   });
 }
 
 export function saveWantedEmail(entry: WantedEmail, job?: Job) {
-  const current = getSnapshot();
-  const jobCatalog = { ...current.jobCatalog };
-  if (job) jobCatalog[job.id] = job;
-  persist({
-    ...current,
-    wanted: [
-      entry,
-      ...current.wanted.filter((item) => item.jobId !== entry.jobId),
-    ],
-    jobCatalog,
+  const to = tidyEmail(asString(entry.to));
+  commit((latest) => {
+    const jobCatalog = { ...latest.jobCatalog };
+    if (job) jobCatalog[job.id] = job;
+    const next: WantedEmail = {
+      jobId: entry.jobId,
+      to,
+      subject: asString(entry.subject),
+      body: asString(entry.body),
+    };
+    return {
+      ...latest,
+      wanted: [next, ...latest.wanted.filter((item) => item.jobId !== entry.jobId)],
+      jobCatalog,
+    };
   });
 }
 
-export function updateApplicationStatus(
-  jobId: string,
-  status: ApplicationStatus,
-) {
-  const current = getSnapshot();
-  persist({
-    ...current,
-    applications: current.applications.map((app) =>
+export function updateApplicationStatus(jobId: string, status: ApplicationStatus) {
+  if (!STATUSES.has(status)) return;
+  commit((latest) => ({
+    ...latest,
+    applications: latest.applications.map((app) =>
       app.jobId === jobId ? { ...app, status } : app,
     ),
-  });
+  }));
 }
 
 export function updateApplicationDocs(jobId: string, docs: TailoredDocs) {
-  const current = getSnapshot();
-  persist({
-    ...current,
-    applications: current.applications.map((app) =>
+  commit((latest) => ({
+    ...latest,
+    applications: latest.applications.map((app) =>
       app.jobId === jobId ? { ...app, docs } : app,
     ),
-  });
+  }));
 }
 
-export function setBilling(billing: BillingState) {
-  const current = getSnapshot();
-  persist({
-    ...current,
-    billing: { ...billing, updatedAt: new Date().toISOString() },
-  });
+export function setBilling(billing: BillingState): boolean {
+  const plan =
+    billing.plan === "weekly" || billing.plan === "monthly" || billing.plan === "free"
+      ? billing.plan
+      : "free";
+  const active = Boolean(billing.active) && (plan === "weekly" || plan === "monthly");
+  return commit((latest) => ({
+    ...latest,
+    billing: {
+      plan: active ? plan : "free",
+      active,
+      sessionId: active && typeof billing.sessionId === "string" ? billing.sessionId : undefined,
+      updatedAt: serverNowISO(),
+    },
+  }));
 }
 
 export function resetAppState() {
-  persist({
+  commit(() => ({
     ...EMPTY_STATE,
     clientRef: newClientRef(),
     unlockDay: todayKey(),
-  });
+  }));
 }
 
 export function useAppActions() {

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PLAN_COPY } from "@/lib/entitlements";
+import { fetchRetry } from "@/lib/net";
 
 type Props = {
   title: string;
@@ -26,12 +27,16 @@ export function Paywall({
 }: Props) {
   const [busy, setBusy] = useState<"weekly" | "monthly" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const lock = useRef(false);
 
   async function checkout(plan: "weekly" | "monthly") {
+    if (lock.current) return;
+    lock.current = true;
     setBusy(plan);
     setMessage(null);
+    let leaving = false;
     try {
-      const res = await fetch("/api/billing/checkout", {
+      const res = await fetchRetry("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ plan, clientRef }),
@@ -42,7 +47,8 @@ export function Paywall({
         url?: string;
         error?: string;
       };
-      if (data.url) {
+      if (data.url && data.ok !== false) {
+        leaving = true;
         window.location.href = data.url;
         return;
       }
@@ -50,7 +56,10 @@ export function Paywall({
     } catch {
       setMessage("Couldn’t reach billing. Try again in a second.");
     } finally {
-      setBusy(null);
+      if (!leaving) {
+        lock.current = false;
+        setBusy(null);
+      }
     }
   }
 

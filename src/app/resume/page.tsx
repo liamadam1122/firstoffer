@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { clearResumeDraft, readResumeDraft, writeResumeDraft } from "@/lib/draft";
 import { updateResume, useAppState, useHasHydrated } from "@/lib/store";
 
 const SAMPLE = `Liam A.
@@ -29,12 +30,24 @@ export default function ResumePage() {
   const hydrated = useHasHydrated();
   const state = useAppState();
   const [text, setText] = useState("");
+  const [seeded, setSeeded] = useState(false);
+  const lock = useRef(false);
 
   useEffect(() => {
-    if (!hydrated) return;
-    if (!state.profile) router.replace("/onboarding");
-    else setText(state.profile.resumeText || "");
-  }, [hydrated, state.profile, router]);
+    if (!hydrated || seeded) return;
+    if (!state.profile) {
+      router.replace("/onboarding");
+      return;
+    }
+    const draft = readResumeDraft();
+    setText(draft != null ? draft : state.profile.resumeText || "");
+    setSeeded(true);
+  }, [hydrated, seeded, state.profile, router]);
+
+  useEffect(() => {
+    if (!seeded) return;
+    writeResumeDraft(text);
+  }, [seeded, text]);
 
   if (!hydrated || !state.profile) {
     return (
@@ -80,7 +93,15 @@ export default function ResumePage() {
             className="btn-primary"
             disabled={text.trim().length < 40}
             onClick={() => {
-              updateResume(text.trim());
+              if (lock.current) return;
+              if (text.trim().length < 40) return;
+              lock.current = true;
+              const saved = updateResume(text);
+              if (!saved) {
+                lock.current = false;
+                return;
+              }
+              clearResumeDraft();
               router.push("/stack");
             }}
           >
