@@ -61,8 +61,12 @@ export type Profile = {
   willDo?: Lane[];
   /** How much work they want. */
   hoursWanted?: HoursWanted;
-  /** Longest trip they'll take, in minutes. */
-  maxMinutes?: (typeof MINUTE_OPTIONS)[number];
+  /** Longest trip they'll take, in minutes. Typed, not a chip. */
+  maxMinutes?: number;
+  /** Hobbies they said relate to the job. */
+  hobbies?: string;
+  /** Small data URL. Absent when they skipped the photo. */
+  photo?: string;
   resumeText: string;
   createdAt: string;
   /** Browser geolocation when the user shares it */
@@ -131,12 +135,11 @@ export const INTEREST_OPTIONS: { id: Interest; label: string }[] = [
 
 export function profileReady(profile: Profile | null | undefined): boolean {
   if (!profile) return false;
-  const lanes = profile.willDo?.length || profile.interests.length;
   const city = profile.locationPref?.trim() ?? "";
   const named =
     city.length > 1 && !/^(near me|remote|anywhere)$/i.test(city);
   const pinned = Boolean(profile.geo && Number.isFinite(profile.geo.lat));
-  return Boolean(lanes && profile.maxMinutes && (named || pinned));
+  return named || pinned;
 }
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
