@@ -22,27 +22,41 @@ import {
 } from "@/lib/store";
 import { tidyEmail } from "@/lib/email";
 import {
-  HOUR_OPTIONS,
-  LANE_OPTIONS,
   profileReady,
   type Profile,
   type TailoredDocs,
   type WantedEmail,
 } from "@/lib/types";
 
+function sentence(text: string): string {
+  const value = text.trim();
+  if (!value) return "";
+  const first = value.charAt(0);
+  const lead = first >= "a" && first <= "z" ? first.toUpperCase() + value.slice(1) : value;
+  return /[.!?]$/.test(lead) ? lead : `${lead}.`;
+}
+
+function emptyFields(profile: Profile): string[] {
+  const missing: string[] = [];
+  if (!profile.name.trim()) missing.push("name");
+  if (!profile.photo) missing.push("photo");
+  if (!profile.hobbies?.trim()) missing.push("hobbies");
+  if (!profile.resumeText.trim()) missing.push("what you’ve done");
+  if (!profile.maxMinutes) missing.push("how far");
+  if (!profile.locationPref.trim() && !profile.geo) missing.push("city");
+  return missing;
+}
+
 function writeEmail(profile: Profile, job: Job): WantedEmail {
-  const likes = (profile.likes ?? [])
-    .map((id) => LANE_OPTIONS.find((opt) => opt.id === id)?.label)
-    .filter((label): label is string => Boolean(label));
-  const hours = HOUR_OPTIONS.find((opt) => opt.id === profile.hoursWanted)?.label;
-  const address = job.snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  const lines = [
-    likes.length ? `I like ${likes.join(", ")}.` : "",
-    hours ? `I can work ${hours}.` : "",
-    profile.maxMinutes ? `I can travel about ${profile.maxMinutes} minutes.` : "",
-    profile.locationPref ? `I'm in ${profile.locationPref}.` : "",
-  ].filter(Boolean);
   const name = profile.name.trim();
+  const lines = [
+    name ? `I'm ${name}.` : "",
+    sentence(profile.hobbies || ""),
+    sentence(profile.resumeText || ""),
+    profile.maxMinutes ? `I can travel about ${profile.maxMinutes} minutes.` : "",
+    profile.locationPref.trim() ? `I'm in ${profile.locationPref.trim()}.` : "",
+  ].filter(Boolean);
+  const address = job.snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   return {
     jobId: job.id,
     to: tidyEmail(address?.[0] ?? ""),
@@ -52,7 +66,7 @@ function writeEmail(profile: Profile, job: Job): WantedEmail {
       "",
       `I want the ${job.title} job at ${job.company}.`,
       "",
-      lines.join(" "),
+      lines.join("\n\n"),
       "",
       job.sourceUrl,
       name,
@@ -65,9 +79,11 @@ function writeEmail(profile: Profile, job: Job): WantedEmail {
 
 function EmailForm({
   draft,
+  profile,
   onChange,
 }: {
   draft: WantedEmail | null;
+  profile: Profile | null;
   onChange: (next: WantedEmail) => void;
 }) {
   if (!draft) {
@@ -79,11 +95,23 @@ function EmailForm({
     );
   }
 
+  const missing = profile ? emptyFields(profile) : [];
+
   return (
     <form
       className="mx-auto flex w-full max-w-md flex-col gap-4"
       onSubmit={(event) => event.preventDefault()}
     >
+      {missing.length > 0 && (
+        <p className="notice">Still empty: {missing.join(", ")}.</p>
+      )}
+      {profile?.photo ? (
+        <img
+          src={profile.photo}
+          alt={profile.name.trim() ? `${profile.name.trim()} photo` : "photo"}
+          className="h-28 w-28 border-2 border-[var(--ink)] object-cover"
+        />
+      ) : null}
       <div>
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
           to
@@ -114,6 +142,9 @@ function EmailForm({
         <textarea
           id="email-body"
           className="field mt-2 min-h-64"
+          style={{
+            height: `${Math.max(16, draft.body.split("\n").length * 1.75 + 2)}rem`,
+          }}
           value={draft.body}
           onChange={(event) => onChange({ ...draft, body: event.target.value })}
         />
@@ -152,12 +183,9 @@ export function StackScreen() {
   const profileKey = profile
     ? [
         profile.locationPref,
-        profile.maxMinutes,
+        profile.maxMinutes ?? "",
         profile.geo?.lat ?? "",
         profile.geo?.lng ?? "",
-        (profile.likes || []).join(","),
-        (profile.willDo || []).join(","),
-        profile.hoursWanted || "",
       ].join("|")
     : "";
 
@@ -178,7 +206,7 @@ export function StackScreen() {
       params.set("lat", String(profile.geo.lat));
       params.set("lng", String(profile.geo.lng));
     }
-    params.set("maxMinutes", String(profile.maxMinutes || 15));
+    if (profile.maxMinutes) params.set("maxMinutes", String(profile.maxMinutes));
     setReady(false);
     setError(null);
     setNote("pulling jobs…");
@@ -293,11 +321,6 @@ export function StackScreen() {
           <h1 className="page-title break-anywhere mt-1">
             {profile?.locationPref || "swipe"}
           </h1>
-          {tab === "swipe" && (
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
-              right, more like this. left, nothing like this.
-            </p>
-          )}
         </div>
         {!entitlements.active && (
           <Link href="/billing" className="btn-text text-sm">
@@ -332,6 +355,7 @@ export function StackScreen() {
       {tab === "email" && (
         <EmailForm
           draft={openDraft}
+          profile={profile}
           onChange={(next) => saveWantedEmail(next)}
         />
       )}
