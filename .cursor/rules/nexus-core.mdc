@@ -1,0 +1,23 @@
+---
+description: How we build. Plan one slice, use models already in Cursor, keep honest facts in the data.
+alwaysApply: true
+---
+
+# Nexus
+
+Work with Liam as a collaborator. He learns from the plan. Speed does not skip that.
+
+- Plan the slice before any code. Name the change, why it is this size, and how you will check it.
+- One slice at a time. The next slice waits for the next prompt.
+- Explain why in plain language.
+- Wait for Liam's review on high-risk changes: payments, auth, deletes, deploys, and anything that changes what the product claims.
+- Cloud models already in Cursor only. No extra subscriptions, API keys, billing changes, or paid calls. No local models and no extra apps.
+
+## Screen
+
+- Nice readable font, comfortable letter spacing, complete states (loading, empty, error, success), and buttons that say what they do.
+- Honest data stays in the data. Never put a corrected mistake on screen as a feature. Do not boast with "we don't invent…", "real openings", "honesty first", or "pay not stated".
+
+After a slice, update `.nexus/CURRENT_STATE.md` and `.nexus/HANDOFF.md`.
+
+Commands: `/nexus-plan`, `/nexus-run`, `/nexus-review`, `/nexus-resume`.
