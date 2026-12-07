@@ -1,20 +1,12 @@
 import { NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
 
-/**
- * Stripe webhook stub — verifies signatures when STRIPE_WEBHOOK_SECRET is set.
- * Subscription state for this demo is confirmed client-side via /api/billing/status
- * after Checkout success (session_id). Wire a DB here when you add accounts.
- */
 export async function POST(req: Request) {
   const stripe = getStripe();
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!stripe || !secret) {
     return NextResponse.json(
-      {
-        ok: false,
-        note: "Webhook received but STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET missing.",
-      },
+      { ok: false, active: false, error: "Stripe isn’t connected." },
       { status: 503 },
     );
   }
@@ -22,22 +14,40 @@ export async function POST(req: Request) {
   const body = await req.text();
   const sig = req.headers.get("stripe-signature");
   if (!sig) {
-    return NextResponse.json({ ok: false, error: "no signature" }, { status: 400 });
+    return NextResponse.json({ ok: false, active: false }, { status: 400 });
   }
 
   try {
     const event = stripe.webhooks.constructEvent(body, sig, secret);
-    // Acknowledge. Persist to your DB when auth lands.
-    if (
-      event.type === "checkout.session.completed" ||
-      event.type === "customer.subscription.updated" ||
-      event.type === "customer.subscription.deleted"
-    ) {
-      // no-op storage in local demo
+
+    if (event.type === "checkout.session.completed") {
+      const session = event.data.object;
+      const paid = session.payment_status === "paid" && session.status === "complete";
+      return NextResponse.json({ ok: true, active: paid });
     }
-    return NextResponse.json({ ok: true, type: event.type });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "verify failed";
-    return NextResponse.json({ ok: false, error: message }, { status: 400 });
+
+    if (
+      event.type === "checkout.session.expired" ||
+      event.type === "checkout.session.async_payment_failed"
+    ) {
+      return NextResponse.json({ ok: true, active: false });
+    }
+
+    if (
+      event.type === "customer.subscription.deleted" ||
+      event.type === "customer.subscription.updated"
+    ) {
+      const sub = event.data.object;
+      const ended =
+        sub.status === "canceled" ||
+        sub.status === "unpaid" ||
+        sub.status === "incomplete_expired";
+      const active = !ended && (sub.status === "active" || sub.status === "trialing");
+      return NextResponse.json({ ok: true, active });
+    }
+
+    return NextResponse.json({ ok: true, active: false });
+  } catch {
+    return NextResponse.json({ ok: false, active: false }, { status: 400 });
   }
 }

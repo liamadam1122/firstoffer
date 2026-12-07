@@ -6,8 +6,12 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { Paywall } from "@/components/Paywall";
+import { useStripeBilling } from "@/lib/billing-sync";
+import { serverNowISO } from "@/lib/clock";
 import { entitlementsFor } from "@/lib/entitlements";
 import type { Job } from "@/lib/job";
+import { fetchRetry } from "@/lib/net";
+import { cardScore } from "@/lib/score";
 import {
   rememberJobs,
   rightSwipeJob,
@@ -16,66 +20,15 @@ import {
   useAppState,
   useHasHydrated,
 } from "@/lib/store";
+import { tidyEmail } from "@/lib/email";
 import {
   HOUR_OPTIONS,
   LANE_OPTIONS,
   profileReady,
-  type HoursWanted,
-  type Lane,
   type Profile,
   type TailoredDocs,
   type WantedEmail,
 } from "@/lib/types";
-
-function hoursScore(job: Job, wanted: HoursWanted | undefined) {
-  const hours = job.statedHoursMax;
-  const effort = job.effort || "";
-  if (wanted === "few") {
-    if (/side job|15–25|3 days/.test(effort)) return 4;
-    if (hours != null && hours <= 20) return 4;
-    if (hours != null && hours >= 32) return -2;
-    if (/internship/i.test(effort)) return 1;
-  }
-  if (wanted === "shifts") {
-    if (hours != null && hours <= 25) return 3;
-    if (/side job|internship/i.test(effort)) return 2;
-    if (hours != null && hours >= 40) return -1;
-  }
-  if (wanted === "part") {
-    if (hours != null && hours <= 32) return 2;
-    if (hours != null && hours >= 40) return -1;
-  }
-  return 0;
-}
-
-function statedMinutes(job: Job): number | null {
-  const match = job.travelLabel?.match(/~(\d+)\s*min/);
-  if (!match) return null;
-  const minutes = Number(match[1]);
-  return Number.isFinite(minutes) ? minutes : null;
-}
-
-/** Sort on this device from the form: likes, hours, and max minutes. */
-function scoreJob(
-  job: Job,
-  profile: Profile,
-  liked: Set<string>,
-  skipped: Set<string>,
-) {
-  let score = hoursScore(job, profile.hoursWanted);
-  const likes = profile.likes ?? [];
-  for (const tag of job.tags) {
-    if (likes.includes(tag as Lane)) score += 6;
-    if (liked.has(tag)) score += 2;
-    if (skipped.has(tag)) score -= 2;
-  }
-  const minutes = statedMinutes(job);
-  const max = profile.maxMinutes;
-  if (minutes != null && max) {
-    score += minutes <= max ? max - minutes + 1 : -30;
-  }
-  return score;
-}
 
 function writeEmail(profile: Profile, job: Job): WantedEmail {
   const likes = (profile.likes ?? [])
@@ -92,7 +45,7 @@ function writeEmail(profile: Profile, job: Job): WantedEmail {
   const name = profile.name.trim();
   return {
     jobId: job.id,
-    to: address?.[0] ?? "",
+    to: tidyEmail(address?.[0] ?? ""),
     subject: `${job.title} at ${job.company}`,
     body: [
       "Hi,",
@@ -169,12 +122,12 @@ function EmailForm({
   );
 }
 
-function likeDocs(job: Job): TailoredDocs {
+function likeDocs(): TailoredDocs {
   return {
     resume: "",
     coverLetter: "",
     checklist: ["Open the posting.", "Apply on their site."],
-    generatedAt: new Date().toISOString(),
+    generatedAt: serverNowISO(),
   };
 }
 
@@ -182,7 +135,11 @@ export function StackScreen() {
   const router = useRouter();
   const hydrated = useHasHydrated();
   const state = useAppState();
-  const entitlements = entitlementsFor(state.billing.plan, state.billing.active);
+  const billingReady = useStripeBilling();
+  const entitlements = entitlementsFor(
+    billingReady && state.billing.active ? state.billing.plan : "free",
+    billingReady && state.billing.active,
+  );
   const [jobs, setJobs] = useState<Job[]>([]);
   const [note, setNote] = useState("pulling jobs…");
   const [ready, setReady] = useState(false);
@@ -192,6 +149,17 @@ export function StackScreen() {
   const [emailJobId, setEmailJobId] = useState<string | null>(null);
 
   const profile = state.profile;
+  const profileKey = profile
+    ? [
+        profile.locationPref,
+        profile.maxMinutes,
+        profile.geo?.lat ?? "",
+        profile.geo?.lng ?? "",
+        (profile.likes || []).join(","),
+        (profile.willDo || []).join(","),
+        profile.hoursWanted || "",
+      ].join("|")
+    : "";
 
   useEffect(() => {
     if (!hydrated) return;
@@ -204,7 +172,6 @@ export function StackScreen() {
     if (!hydrated || !profileReady(profile) || !profile) return;
     let cancelled = false;
     const ac = new AbortController();
-    const killer = window.setTimeout(() => ac.abort(), 22000);
     const params = new URLSearchParams();
     if (profile.locationPref) params.set("city", profile.locationPref);
     if (profile.geo) {
@@ -217,7 +184,7 @@ export function StackScreen() {
     setNote("pulling jobs…");
     (async () => {
       try {
-        const res = await fetch(`/api/jobs?${params}`, { signal: ac.signal });
+        const res = await fetchRetry(`/api/jobs?${params}`, { signal: ac.signal }, 10000);
         const data = (await res.json()) as {
           jobs?: Job[];
           note?: string;
@@ -237,16 +204,14 @@ export function StackScreen() {
         setJobs([]);
         setError("couldn’t load jobs.");
       } finally {
-        window.clearTimeout(killer);
         if (!cancelled) setReady(true);
       }
     })();
     return () => {
       cancelled = true;
       ac.abort();
-      window.clearTimeout(killer);
     };
-  }, [hydrated, profile, reloadKey]);
+  }, [hydrated, profileKey, reloadKey]);
 
   const seen = useMemo(
     () =>
@@ -279,11 +244,13 @@ export function StackScreen() {
     if (!profile) return [];
     return [...jobs]
       .filter((job) => !seen.has(job.id))
-      .sort(
-        (a, b) =>
-          scoreJob(b, profile, likedTags, skippedTags) -
-          scoreJob(a, profile, likedTags, skippedTags),
-      );
+      .sort((a, b) => {
+        const diff =
+          cardScore(b, profile, likedTags, skippedTags).total -
+          cardScore(a, profile, likedTags, skippedTags).total;
+        if (diff) return diff;
+        return a.id < b.id ? -1 : 1;
+      });
   }, [jobs, seen, profile, likedTags, skippedTags]);
 
   const freeLeft = entitlements.active
@@ -310,7 +277,7 @@ export function StackScreen() {
     setTab("email");
   }
 
-  if (!hydrated || !profileReady(profile)) {
+  if (!hydrated || !profile || !profileReady(profile)) {
     return (
       <AppShell>
         <p className="py-24 text-[var(--muted)]">loading…</p>
@@ -323,7 +290,9 @@ export function StackScreen() {
       <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">first jobs</p>
-          <h1 className="page-title mt-1">{profile?.locationPref || "swipe"}</h1>
+          <h1 className="page-title break-anywhere mt-1">
+            {profile?.locationPref || "swipe"}
+          </h1>
           {tab === "swipe" && (
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
               right, more like this. left, nothing like this.
@@ -410,9 +379,10 @@ export function StackScreen() {
         <SwipeDeck
           jobs={queue}
           wantedIds={wantedIds}
+          scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
           onWant={openWant}
           onSkip={(job) => skipJob(job.id, job)}
-          onLike={(job) => rightSwipeJob(job.id, likeDocs(job), job)}
+          onLike={(job) => rightSwipeJob(job.id, likeDocs(), job)}
           emptyTitle="caught up"
           emptyBody="that’s the pile for now."
         />

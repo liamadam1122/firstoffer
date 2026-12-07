@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { stripeConfigured, getStripe } from "@/lib/stripe";
+import type Stripe from "stripe";
+import { getStripe, stripeConfigured } from "@/lib/stripe";
+
+function paidSession(session: Stripe.Checkout.Session): boolean {
+  if (session.status === "expired") return false;
+  if (session.payment_status !== "paid") return false;
+  return session.status === "complete";
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -10,7 +17,6 @@ export async function GET(req: Request) {
       configured: false,
       active: false,
       plan: null,
-      note: "Stripe keys not set — paywall UI works, charges do not.",
     });
   }
 
@@ -19,7 +25,6 @@ export async function GET(req: Request) {
       configured: true,
       active: false,
       plan: null,
-      note: "No checkout session yet.",
     });
   }
 
@@ -30,20 +35,17 @@ export async function GET(req: Request) {
 
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    const paid =
-      session.payment_status === "paid" ||
-      session.status === "complete";
-    const plan =
-      (session.metadata?.plan as "weekly" | "monthly" | undefined) || null;
+    const paid = paidSession(session);
+    const plan = session.metadata?.plan;
+    const known = plan === "weekly" || plan === "monthly" ? plan : null;
     return NextResponse.json({
       configured: true,
-      active: paid,
-      plan: paid ? plan : null,
-      customerEmail: session.customer_details?.email || null,
+      active: paid && known != null,
+      plan: paid ? known : null,
     });
   } catch {
     return NextResponse.json(
-      { configured: true, active: false, plan: null, error: "session lookup failed" },
+      { configured: true, active: false, plan: null },
       { status: 400 },
     );
   }

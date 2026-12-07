@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchRetry } from "@/lib/net";
 import { reverseGeocode } from "@/lib/nearby";
 import { knownCity } from "@/lib/places";
 
@@ -61,10 +62,14 @@ export async function GET(req: Request) {
     const url =
       "https://geocoding-api.open-meteo.com/v1/search" +
       `?name=${encodeURIComponent(q)}&count=5&language=en&format=json`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": "FirstOffer/0.1" },
-      next: { revalidate: 86400 },
-    });
+    const res = await fetchRetry(
+      url,
+      {
+        headers: { "User-Agent": "FirstOffer/0.1" },
+        next: { revalidate: 86400 },
+      },
+      10000,
+    );
     if (!res.ok) {
       return NextResponse.json(
         { error: "Couldn’t look up that city just now." },
