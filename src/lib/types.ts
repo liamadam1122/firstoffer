@@ -89,6 +89,13 @@ export type TrackedApplication = {
   notes?: string;
 };
 
+export type WantedEmail = {
+  jobId: string;
+  to: string;
+  subject: string;
+  body: string;
+};
+
 export type BillingState = {
   plan: "free" | "weekly" | "monthly";
   active: boolean;
@@ -103,6 +110,8 @@ export type AppState = {
   freeRightSwipesUsed: number;
   /** Snapshot of jobs the user interacted with (survives live-feed churn). */
   jobCatalog: Record<string, Job>;
+  /** Emails they opened with “Want this one?”. Stays in this browser. */
+  wanted: WantedEmail[];
   billing: BillingState;
   unlockDay: string;
   unlocksToday: number;

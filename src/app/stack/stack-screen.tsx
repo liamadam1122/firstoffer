@@ -11,16 +11,20 @@ import type { Job } from "@/lib/job";
 import {
   rememberJobs,
   rightSwipeJob,
+  saveWantedEmail,
   skipJob,
   useAppState,
   useHasHydrated,
 } from "@/lib/store";
 import {
+  HOUR_OPTIONS,
+  LANE_OPTIONS,
   profileReady,
   type HoursWanted,
   type Lane,
   type Profile,
   type TailoredDocs,
+  type WantedEmail,
 } from "@/lib/types";
 
 function hoursScore(job: Job, wanted: HoursWanted | undefined) {
@@ -44,6 +48,14 @@ function hoursScore(job: Job, wanted: HoursWanted | undefined) {
   return 0;
 }
 
+function statedMinutes(job: Job): number | null {
+  const match = job.travelLabel?.match(/~(\d+)\s*min/);
+  if (!match) return null;
+  const minutes = Number(match[1]);
+  return Number.isFinite(minutes) ? minutes : null;
+}
+
+/** Sort on this device from the form: likes, hours, and max minutes. */
 function scoreJob(
   job: Job,
   profile: Profile,
@@ -51,14 +63,110 @@ function scoreJob(
   skipped: Set<string>,
 ) {
   let score = hoursScore(job, profile.hoursWanted);
-  if (job.payBand) score += 1;
+  const likes = profile.likes ?? [];
   for (const tag of job.tags) {
-    if (profile.willDo?.includes(tag as Lane)) score += 5;
-    else if (profile.likes?.includes(tag as Lane)) score += 2;
-    if (liked.has(tag)) score += 4;
-    if (skipped.has(tag)) score -= 3;
+    if (likes.includes(tag as Lane)) score += 6;
+    if (liked.has(tag)) score += 2;
+    if (skipped.has(tag)) score -= 2;
+  }
+  const minutes = statedMinutes(job);
+  const max = profile.maxMinutes;
+  if (minutes != null && max) {
+    score += minutes <= max ? max - minutes + 1 : -30;
   }
   return score;
+}
+
+function writeEmail(profile: Profile, job: Job): WantedEmail {
+  const likes = (profile.likes ?? [])
+    .map((id) => LANE_OPTIONS.find((opt) => opt.id === id)?.label)
+    .filter((label): label is string => Boolean(label));
+  const hours = HOUR_OPTIONS.find((opt) => opt.id === profile.hoursWanted)?.label;
+  const address = job.snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const lines = [
+    likes.length ? `I like ${likes.join(", ")}.` : "",
+    hours ? `I can work ${hours}.` : "",
+    profile.maxMinutes ? `I can travel about ${profile.maxMinutes} minutes.` : "",
+    profile.locationPref ? `I'm in ${profile.locationPref}.` : "",
+  ].filter(Boolean);
+  const name = profile.name.trim();
+  return {
+    jobId: job.id,
+    to: address?.[0] ?? "",
+    subject: `${job.title} at ${job.company}`,
+    body: [
+      "Hi,",
+      "",
+      `I want the ${job.title} job at ${job.company}.`,
+      "",
+      lines.join(" "),
+      "",
+      job.sourceUrl,
+      name,
+    ]
+      .filter((line, index, all) => line !== "" || all[index - 1] !== "")
+      .join("\n")
+      .trim(),
+  };
+}
+
+function EmailForm({
+  draft,
+  onChange,
+}: {
+  draft: WantedEmail | null;
+  onChange: (next: WantedEmail) => void;
+}) {
+  if (!draft) {
+    return (
+      <div className="empty-state">
+        <p className="page-title">email</p>
+        <p className="page-lede mt-3">Use Want this one? on a card.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="mx-auto flex w-full max-w-md flex-col gap-4"
+      onSubmit={(event) => event.preventDefault()}
+    >
+      <div>
+        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
+          to
+        </label>
+        <input
+          id="email-to"
+          className="field mt-2"
+          value={draft.to}
+          autoComplete="email"
+          onChange={(event) => onChange({ ...draft, to: event.target.value })}
+        />
+      </div>
+      <div>
+        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-subject">
+          subject
+        </label>
+        <input
+          id="email-subject"
+          className="field mt-2"
+          value={draft.subject}
+          onChange={(event) => onChange({ ...draft, subject: event.target.value })}
+        />
+      </div>
+      <div>
+        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-body">
+          email
+        </label>
+        <textarea
+          id="email-body"
+          className="field mt-2 min-h-64"
+          value={draft.body}
+          onChange={(event) => onChange({ ...draft, body: event.target.value })}
+        />
+      </div>
+    </form>
+  );
 }
 
 function likeDocs(job: Job): TailoredDocs {
@@ -80,6 +188,8 @@ export function StackScreen() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [tab, setTab] = useState<"swipe" | "email">("swipe");
+  const [emailJobId, setEmailJobId] = useState<string | null>(null);
 
   const profile = state.profile;
 
@@ -183,6 +293,23 @@ export function StackScreen() {
   const browsedPastFree =
     !entitlements.active && freeLeft === 0 && ranked.length > 0;
 
+  const wantedIds = useMemo(
+    () => state.wanted.map((item) => item.jobId),
+    [state.wanted],
+  );
+  const openDraft =
+    state.wanted.find((item) => item.jobId === emailJobId) ??
+    state.wanted[0] ??
+    null;
+
+  function openWant(job: Job) {
+    const existing = state.wanted.find((item) => item.jobId === job.id);
+    if (!existing && profile) saveWantedEmail(writeEmail(profile, job), job);
+    else if (existing) saveWantedEmail(existing, job);
+    setEmailJobId(job.id);
+    setTab("email");
+  }
+
   if (!hydrated || !profileReady(profile)) {
     return (
       <AppShell>
@@ -197,9 +324,11 @@ export function StackScreen() {
         <div>
           <p className="eyebrow">first jobs</p>
           <h1 className="page-title mt-1">{profile?.locationPref || "swipe"}</h1>
-          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
-            right, more like this. left, nothing like this.
-          </p>
+          {tab === "swipe" && (
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
+              right, more like this. left, nothing like this.
+            </p>
+          )}
         </div>
         {!entitlements.active && (
           <Link href="/billing" className="btn-text text-sm">
@@ -208,9 +337,41 @@ export function StackScreen() {
         )}
       </div>
 
-      {!ready && <p className="text-[var(--muted)]">{note || "pulling jobs…"}</p>}
+      <div className="mb-5 flex gap-2" role="tablist" aria-label="Swipe or email">
+        <button
+          type="button"
+          className="chip"
+          role="tab"
+          aria-selected={tab === "swipe"}
+          data-active={tab === "swipe"}
+          onClick={() => setTab("swipe")}
+        >
+          swipe
+        </button>
+        <button
+          type="button"
+          className="chip"
+          role="tab"
+          aria-selected={tab === "email"}
+          data-active={tab === "email"}
+          onClick={() => setTab("email")}
+        >
+          email
+        </button>
+      </div>
 
-      {ready && error && (
+      {tab === "email" && (
+        <EmailForm
+          draft={openDraft}
+          onChange={(next) => saveWantedEmail(next)}
+        />
+      )}
+
+      {tab === "swipe" && !ready && (
+        <p className="text-[var(--muted)]">{note || "pulling jobs…"}</p>
+      )}
+
+      {tab === "swipe" && ready && error && (
         <div className="empty-state">
           <p className="page-title">couldn’t load jobs</p>
           <p className="page-lede mt-3">{error}</p>
@@ -224,7 +385,7 @@ export function StackScreen() {
         </div>
       )}
 
-      {ready && !error && browsedPastFree && (
+      {tab === "swipe" && ready && !error && browsedPastFree && (
         <Paywall
           clientRef={state.clientRef}
           hook="you already know which ones feel like a first job."
@@ -233,7 +394,7 @@ export function StackScreen() {
         />
       )}
 
-      {ready && !error && !browsedPastFree && queue.length === 0 && (
+      {tab === "swipe" && ready && !error && !browsedPastFree && queue.length === 0 && (
         <div className="empty-state">
           <p className="page-title">nothing in range</p>
           <p className="page-lede mt-3">
@@ -245,9 +406,11 @@ export function StackScreen() {
         </div>
       )}
 
-      {ready && !error && !browsedPastFree && queue.length > 0 && (
+      {tab === "swipe" && ready && !error && !browsedPastFree && queue.length > 0 && (
         <SwipeDeck
           jobs={queue}
+          wantedIds={wantedIds}
+          onWant={openWant}
           onSkip={(job) => skipJob(job.id, job)}
           onLike={(job) => rightSwipeJob(job.id, likeDocs(job), job)}
           emptyTitle="caught up"

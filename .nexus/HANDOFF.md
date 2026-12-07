@@ -4,36 +4,30 @@ Updated: 7 Dec 2026, Europe/Madrid
 
 ## Objective
 
-One slice: rebuild FirstOffer as a first-job swipe. Teens want paid work, not volunteer boards.
+One slice: a Want button, an email written in the app from the form, and in-person jobs only. The swipe stays.
 
 ## Why this size
 
-The instruction, the form, the deck, and the card contents are one product. Stripe prices stay $4 / $12. No new account system and no fake charge.
+The deck, the form, and New York / Amsterdam already work. This pass adds the button and the email tab, sorts on the device from likes, hours, and minutes, and drops remote or online-only roles. No new account, no paid job API, no outside model.
 
 ## Done this pass
 
-- First screen tells them right is more like this and left is nothing like this.
-- The form asks likes, what they’ll do, how much, how far, and a city or shared location. New York and Amsterdam resolve even if the geocoder is down.
-- The deck loads first jobs and internships from Greenhouse, Lever, Ashby, and Coolblue’s public board. Saved copies fill in if a board is thin.
-- Dropped NYC Parks, Vrijwilligers Centrale, Regenboog, Red Cross, and the other volunteer samples.
-- Pay, hours, and minutes are copied from the posting or from two real coordinates. No invented wage.
-- After the free cards, weekly $4 and monthly $12 open the rest. Checkout still refuses when Stripe isn’t connected.
-- The screen is paper, ink, and a highlighter. The card is the main thing.
+- Want this one? sits on the card. After that job has an email, the button reads Already want this one?.
+- The email tab is on the same screen. The draft uses their likes, hours, minutes, and city, plus the posting link. To, subject, and the email can be edited. It stays in this browser.
+- The deck sorts on the device from likes, hours, and how close the job is when both coordinates exist. Right still pulls similar cards forward. Left pushes them back.
+- Remote and online-only roles are left out. Cards still come from the free public boards (Greenhouse, Lever, Ashby, Coolblue). Pay is still only what the posting states.
 
 ## Check
 
 Against the dev server on http://127.0.0.1:3000:
 
-- The form takes a city and opens the deck.
-- New York shows Blank Street barista cards with the posted $17–$18 / hr and 15–25 hours.
-- Left moves to the next card. Right keeps it and the next card follows.
-- Amsterdam shows Coolblue’s bike courier at the posted €14,71 / hr, plus the store job and Databricks internships. No volunteer board.
-- The weekly button says Stripe isn’t connected.
-- Phone width still shows the card, both buttons, and the bottom nav.
+- New York shows a card with Want this one?, pay only when the posting states it, and the swipe buttons.
+- Want this one? opens the email tab with a draft from the form. Editing the email keeps the new text. Back on the card, the button says Already want this one?.
+- Amsterdam still loads in-person jobs. No remote card.
 
 ## Left as-is
 
-Stripe keys still belong in `.env.local` when Liam wants a live charge.
+Stripe keys still belong in `.env.local` when Liam wants a live charge. Reddit and Facebook did not return public posts from this host without a login, so those sources are not called.
 
 ## Next
 
