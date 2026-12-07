@@ -9,6 +9,7 @@ import type {
   Profile,
   TailoredDocs,
   TrackedApplication,
+  WantedEmail,
 } from "./types";
 
 const STORAGE_KEY = "firstoffer-state-v2";
@@ -27,6 +28,7 @@ const EMPTY_STATE: AppState = {
   applications: [],
   freeRightSwipesUsed: 0,
   jobCatalog: {},
+  wanted: [],
   billing: { plan: "free", active: false },
   unlockDay: todayKey(),
   unlocksToday: 0,
@@ -50,6 +52,7 @@ function normalize(parsed: Partial<AppState>): AppState {
     applications: parsed.applications ?? [],
     skippedIds: parsed.skippedIds ?? [],
     jobCatalog: parsed.jobCatalog ?? {},
+    wanted: Array.isArray(parsed.wanted) ? parsed.wanted : [],
     billing: parsed.billing ?? { plan: "free", active: false },
     unlockDay,
     unlocksToday: unlockDay === day ? parsed.unlocksToday ?? 0 : 0,
@@ -188,6 +191,20 @@ export function rightSwipeJob(jobId: string, docs: TailoredDocs, job?: Job) {
     freeRightSwipesUsed: current.freeRightSwipesUsed + 1,
     unlockDay: day,
     unlocksToday,
+    jobCatalog,
+  });
+}
+
+export function saveWantedEmail(entry: WantedEmail, job?: Job) {
+  const current = getSnapshot();
+  const jobCatalog = { ...current.jobCatalog };
+  if (job) jobCatalog[job.id] = job;
+  persist({
+    ...current,
+    wanted: [
+      entry,
+      ...current.wanted.filter((item) => item.jobId !== entry.jobId),
+    ],
     jobCatalog,
   });
 }
