@@ -8,6 +8,8 @@ type Props = {
   jobs: Job[];
   onSkip: (job: Job) => void;
   onLike: (job: Job) => void;
+  wantedIds?: string[];
+  onWant?: (job: Job) => void;
   emptyTitle?: string;
   emptyBody?: string;
 };
@@ -16,6 +18,8 @@ export function SwipeDeck({
   jobs,
   onSkip,
   onLike,
+  wantedIds = [],
+  onWant,
   emptyTitle = "stack cleared",
   emptyBody = "that’s the pile for now. check tracker for anything you unlocked.",
 }: Props) {
@@ -51,9 +55,11 @@ export function SwipeDeck({
       <div className="relative">
         <SwipeCard
           job={current}
+          wanted={wantedIds.includes(current.id)}
           exitDir={exit?.id === current.id ? exit.dir : null}
           onSkip={() => go(current, "left")}
           onLike={() => go(current, "right")}
+          onWant={() => onWant?.(current)}
         />
       </div>
 
@@ -92,13 +98,17 @@ export function SwipeDeck({
 
 function SwipeCard({
   job,
+  wanted,
   onSkip,
   onLike,
+  onWant,
   exitDir,
 }: {
   job: Job;
+  wanted: boolean;
   onSkip: () => void;
   onLike: () => void;
+  onWant: () => void;
   exitDir: "left" | "right" | null;
 }) {
   const x = useMotionValue(0);
@@ -128,7 +138,11 @@ function SwipeCard({
         transition={{ type: "spring", stiffness: 320, damping: 32 }}
         className="relative cursor-grab active:cursor-grabbing"
       >
-        <JobCardStatic job={job}>
+        <JobCardStatic
+          job={job}
+          wanted={wanted}
+          onWant={onWant}
+        >
           <motion.div
             style={{ opacity: likeOpacity }}
             className="pointer-events-none absolute left-3 top-3 border-2 border-[var(--ink)] bg-[var(--pop)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
@@ -151,10 +165,14 @@ export function JobCardStatic({
   job,
   children,
   locked,
+  wanted = false,
+  onWant,
 }: {
   job: Job;
   children?: React.ReactNode;
   locked?: boolean;
+  wanted?: boolean;
+  onWant?: () => void;
 }) {
   return (
     <article className="sample-card relative flex h-full min-h-[22rem] flex-col">
@@ -186,6 +204,19 @@ export function JobCardStatic({
             </p>
           )}
         </div>
+        {onWant && (
+          <button
+            type="button"
+            className="btn-primary mt-auto w-full"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onWant();
+            }}
+          >
+            {wanted ? "Already want this one?" : "Want this one?"}
+          </button>
+        )}
       </div>
       {locked && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">

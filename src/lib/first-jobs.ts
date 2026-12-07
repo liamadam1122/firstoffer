@@ -362,6 +362,17 @@ function annotate(
   return { ...job, distanceKm, travelLabel };
 }
 
+const ONLINE_ONLY =
+  /\b(fully remote|100% remote|remote[- ]only|online[- ]only|work from home|telecommut)/i;
+
+function inPerson(job: Job): boolean {
+  if (job.remote) return false;
+  if (/\bremote\b/i.test(job.title) || /\bremote\b/i.test(job.location)) return false;
+  return !ONLINE_ONLY.test(
+    `${job.title}\n${job.location}\n${job.snippet.slice(0, 500)}`,
+  );
+}
+
 function dedupe(jobs: Job[]): Job[] {
   const seen = new Set<string>();
   const out: Job[] = [];
@@ -449,6 +460,7 @@ export async function loadFirstJobs(opts: {
   ]).filter((job) => jobMatchesPlace(job.location, key, label));
 
   const jobs = merged
+    .filter(inPerson)
     .map((job) => annotate(job, origin, key, maxMinutes))
     .filter((job): job is Job => Boolean(job))
     .slice(0, 24);
