@@ -41,7 +41,7 @@ export default function OnboardingPage() {
   function requestLocation() {
     setGeoStatus("asking…");
     if (!navigator.geolocation) {
-      setGeoStatus("this browser won’t share location — type a city instead.");
+      setGeoStatus("this browser won’t share location. type a city instead.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -50,13 +50,13 @@ export default function OnboardingPage() {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         });
-        setGeoStatus("got it — we’ll use this for nearby help asks.");
+        setGeoStatus("got it. nearby can use this.");
         if (!locationPref.trim()) {
           setLocationPref("near me");
         }
       },
       () => {
-        setGeoStatus("nope — blocked or timed out. city / remote is fine.");
+        setGeoStatus("blocked or timed out. a city works too.");
       },
       { enableHighAccuracy: false, timeout: 10000 },
     );
@@ -116,12 +116,11 @@ export default function OnboardingPage() {
             <div>
               <h2 className="page-title">where are you trying to work?</h2>
               <p className="page-lede mt-4">
-                city is enough. share location if you want nearby places that
-                openly asked for help — volunteer boards, local opens, that kind of thing.
+                type a city, or share location for places around you.
               </p>
               <input
                 className="field mt-8"
-                placeholder="NYC / bay / remote"
+                placeholder="New York, Amsterdam, remote"
                 value={locationPref}
                 onChange={(e) => setLocationPref(e.target.value)}
                 autoFocus
@@ -131,7 +130,7 @@ export default function OnboardingPage() {
                 className="btn-ghost mt-4"
                 onClick={requestLocation}
               >
-                use my location
+                share location
               </button>
               {geoStatus && (
                 <p className="mt-3 text-sm text-[var(--muted)]">{geoStatus}</p>

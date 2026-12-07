@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Job } from "@/lib/job";
 
 type Props = {
@@ -20,7 +20,24 @@ export function SwipeDeck({
   emptyBody = "that’s the pile for now. check tracker for anything you unlocked.",
 }: Props) {
   const [exitDir, setExitDir] = useState<"left" | "right" | null>(null);
+  const leaving = useRef(false);
   const current = jobs[0];
+
+  function skip(job: Job) {
+    if (leaving.current) return;
+    leaving.current = true;
+    setExitDir("left");
+    window.setTimeout(() => {
+      onSkip(job);
+      setExitDir(null);
+      leaving.current = false;
+    }, 180);
+  }
+
+  function like(job: Job) {
+    if (leaving.current) return;
+    onLike(job);
+  }
 
   if (!current) {
     return (
@@ -34,51 +51,18 @@ export function SwipeDeck({
   return (
     <div className="relative mx-auto flex w-full max-w-[22rem] flex-col sm:mx-0 sm:max-w-md">
       <div className="relative">
-        {jobs.slice(0, 2).map((job, index) => (
-          <div
-            key={job.id}
-            className={index === 0 ? "relative z-10" : "absolute inset-0 z-0"}
-            style={{
-              transform: index === 0 ? undefined : "translate(10px, 10px)",
-              opacity: index === 0 ? 1 : 0.35,
-            }}
-          >
-            {index === 0 ? (
-              <SwipeCard
-                job={job}
-                exitDir={exitDir}
-                onSkip={() => {
-                  setExitDir("left");
-                  window.setTimeout(() => {
-                    onSkip(job);
-                    setExitDir(null);
-                  }, 200);
-                }}
-                onLike={() => {
-                  setExitDir("right");
-                  window.setTimeout(() => {
-                    onLike(job);
-                    setExitDir(null);
-                  }, 200);
-                }}
-              />
-            ) : (
-              <JobCardStatic job={job} />
-            )}
-          </div>
-        ))}
+        <SwipeCard
+          job={current}
+          exitDir={exitDir}
+          onSkip={() => skip(current)}
+          onLike={() => like(current)}
+        />
       </div>
 
-      <div className="btn-pair mt-7 flex items-center gap-3">
+      <div className="btn-pair mt-4 flex items-center gap-3 sm:mt-7">
         <button
           type="button"
-          onClick={() => {
-            setExitDir("left");
-            window.setTimeout(() => {
-              onSkip(current);
-              setExitDir(null);
-            }, 200);
-          }}
+          onClick={() => skip(current)}
           className="btn-ghost h-12 flex-1"
           aria-label="Skip"
         >
@@ -86,22 +70,24 @@ export function SwipeDeck({
         </button>
         <button
           type="button"
-          onClick={() => {
-            setExitDir("right");
-            window.setTimeout(() => {
-              onLike(current);
-              setExitDir(null);
-            }, 200);
-          }}
+          onClick={() => like(current)}
           className="btn-primary h-12 flex-[1.35]"
-          aria-label="Like and tailor docs"
+          aria-label="Unlock docs"
         >
-          unlock docs →
+          unlock docs
         </button>
       </div>
-      <p className="mt-3 text-sm text-[var(--muted)]">
-        or drag the card left / right
-      </p>
+      <div className="mt-4 flex items-center justify-between gap-4">
+        <a
+          href={current.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-text text-sm"
+        >
+          open posting
+        </a>
+        <p className="text-sm text-[var(--muted)]">or drag the card</p>
+      </div>
     </div>
   );
 }
@@ -147,13 +133,13 @@ function SwipeCard({
         <JobCardStatic job={job}>
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-4 top-4 rounded-[0.4rem] border border-[var(--pop)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--pop)]"
+            className="pointer-events-none absolute left-3 top-3 rounded-[0.4rem] border border-[var(--pop)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--pop)]"
           >
             apply
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-4 top-4 rounded-[0.4rem] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--ink)]"
+            className="pointer-events-none absolute right-3 top-3 rounded-[0.4rem] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--ink)]"
           >
             skip
           </motion.div>
@@ -174,21 +160,19 @@ export function JobCardStatic({
 }) {
   return (
     <article className="sample-card relative flex h-full flex-col">
-      <div className="sample-card-top relative h-28 shrink-0 sm:h-32">
-        <div className="absolute bottom-4 left-5 right-5">
-          <p className="eyebrow">
-            {job.kind === "role" ? job.type.replace("-", " ") : job.kind.replace("-", " ")}
-            {job.demoOnly ? " · sample" : ""}
-          </p>
-          <h2 className="mt-1 font-display text-[1.7rem] font-semibold text-[var(--ink)] sm:text-[1.9rem]">
-            {job.company}
-          </h2>
-        </div>
+      <div className="sample-card-top relative shrink-0">
+        <p className="eyebrow">
+          {job.kind === "role" ? job.type.replace("-", " ") : job.kind.replace("-", " ")}
+          {job.demoOnly ? " · sample" : ""}
+        </p>
+        <h2 className="mt-1 font-display text-[1.55rem] font-semibold text-[var(--ink)] sm:text-[1.9rem]">
+          {job.company}
+        </h2>
         {children}
       </div>
 
       <div
-        className={`flex flex-1 flex-col gap-3.5 p-5 ${locked ? "select-none blur-[2.5px]" : ""}`}
+        className={`flex flex-1 flex-col gap-2.5 p-4 sm:gap-3.5 sm:p-5 ${locked ? "select-none blur-[2.5px]" : ""}`}
       >
         <div>
           <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
@@ -226,7 +210,7 @@ export function JobCardStatic({
       {locked && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 top-28 flex items-end bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
           <p className="text-sm font-semibold text-[var(--ink)]">
-            more nearby unlocks with weekly / monthly
+            weekly or monthly opens this card
           </p>
         </div>
       )}

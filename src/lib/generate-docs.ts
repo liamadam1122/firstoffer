@@ -96,7 +96,7 @@ Rewritten for ${job.company}'s ${job.title} (${locationLine}).`;
 
   const coverLetter = `Hi ${job.company} team —
 
-I'm ${firstName(name)}, and I'm applying for the ${job.title} role (${locationLine}). ${profile.interests.length ? `I've been leaning into ${profile.interests.slice(0, 2).join(" + ")},` : "I've been hunting for a first role that doesn't feel like homework,"} and ${job.company} is one of the places that actually matches.
+I'm ${firstName(name)}, and I'm applying for the ${job.title} role (${locationLine}). ${profile.interests.length ? `I've been leaning into ${profile.interests.slice(0, 2).join(" + ")},` : "I've been hunting for a first role that doesn't feel like homework,"} and ${job.company} is one of the places I'm writing to.
 
 ${job.snippet}
 

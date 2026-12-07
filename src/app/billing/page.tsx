@@ -81,8 +81,10 @@ function BillingInner() {
 
             <Paywall
               clientRef={state.clientRef}
-              title="weekly or monthly"
-              body="Checkout is on Stripe."
+              title="checkout"
+              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and this browser stays on the free plan."
+              perks={false}
+              showBillingLink={false}
             />
           </div>
         )}

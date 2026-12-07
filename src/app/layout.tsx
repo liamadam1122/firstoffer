@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
@@ -17,7 +17,13 @@ const body = Source_Sans_3({
 export const metadata: Metadata = {
   title: "firstoffer",
   description:
-    "too lazy to start searching for a job, and your mom is up your ass about it? i built firstoffer — enter your name, where you wanna work, and it does the rest.",
+    "Internships, first jobs, and nearby places that asked for help. Swipe them, then apply on their site.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#F4F1EA",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

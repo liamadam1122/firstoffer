@@ -11,9 +11,19 @@ type Props = {
   compact?: boolean;
   /** What just hooked them — keep it concrete */
   hook?: string;
+  perks?: boolean;
+  showBillingLink?: boolean;
 };
 
-export function Paywall({ title, body, clientRef, compact, hook }: Props) {
+export function Paywall({
+  title,
+  body,
+  clientRef,
+  compact,
+  hook,
+  perks = true,
+  showBillingLink = true,
+}: Props) {
   const [busy, setBusy] = useState<"weekly" | "monthly" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -63,11 +73,13 @@ export function Paywall({ title, body, clientRef, compact, hook }: Props) {
       )}
       <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{body}</p>
 
-      <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
-        <li>nearby places that actually asked for help (with your location)</li>
-        <li>more doc unlocks / day so you can finish real applications</li>
-        <li>full tracker + checklist so you don’t lose the thread</li>
-      </ul>
+      {perks && (
+        <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
+          <li>nearby scan that uses your location</li>
+          <li>more doc unlocks each day</li>
+          <li>the full tracker</li>
+        </ul>
+      )}
 
       <div className={`mt-6 grid gap-3 ${compact ? "" : "sm:grid-cols-2"}`}>
         {(["weekly", "monthly"] as const).map((plan) => (
@@ -95,11 +107,13 @@ export function Paywall({ title, body, clientRef, compact, hook }: Props) {
         <p className="notice mt-4">{message}</p>
       )}
 
-      <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
-        <Link href="/billing" className="btn-text text-sm">
-          what’s included
-        </Link>
-      </p>
+      {showBillingLink && (
+        <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
+          <Link href="/billing" className="btn-text text-sm">
+            what’s included
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

@@ -1,37 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { BrandMark } from "./BrandMark";
 
-const NAV = [
-  { href: "/stack", label: "swipe" },
-  { href: "/tracker", label: "tracker" },
-  { href: "/billing", label: "upgrade" },
-];
-
-function NavLinks() {
+function useNavItems() {
   const pathname = usePathname();
+  const params = useSearchParams();
+  const onStack = pathname === "/stack";
+  const nearby = onStack && params.get("view") === "nearby";
+
+  return [
+    { href: "/stack", label: "swipe", active: onStack && !nearby },
+    { href: "/stack?view=nearby", label: "nearby", active: nearby },
+    { href: "/tracker", label: "tracker", active: pathname.startsWith("/tracker") },
+    { href: "/billing", label: "upgrade", active: pathname.startsWith("/billing") },
+  ];
+}
+
+function HeaderNav() {
+  const items = useNavItems();
 
   return (
-    <nav className="flex items-center gap-5">
-      {NAV.map((item) => {
-        const active = pathname.startsWith(item.href);
-        return (
+    <nav className="hidden items-center gap-5 sm:flex" aria-label="Main">
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.active ? "page" : undefined}
+          className={`nav-link text-sm font-semibold ${
+            item.active
+              ? "text-[var(--pop)]"
+              : "text-[var(--muted)] hover:text-[var(--ink)]"
+          }`}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function BottomNav() {
+  const items = useNavItems();
+
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[var(--paper)] sm:hidden"
+      aria-label="Main"
+      style={{ paddingBottom: "max(0.45rem, env(safe-area-inset-bottom))" }}
+    >
+      <div className="mx-auto grid max-w-lg grid-cols-4">
+        {items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className={`text-sm font-semibold tracking-[0.01em] transition ${
-              active
-                ? "text-[var(--pop)]"
-                : "text-[var(--muted)] hover:text-[var(--ink)]"
+            aria-current={item.active ? "page" : undefined}
+            className={`nav-link px-1 py-3 text-center text-[0.92rem] font-semibold ${
+              item.active ? "text-[var(--pop)]" : "text-[var(--muted)]"
             }`}
           >
             {item.label}
           </Link>
-        );
-      })}
+        ))}
+      </div>
     </nav>
   );
 }
@@ -59,20 +92,28 @@ export function AppShell({
             <BrandMark size="sm" />
           </Link>
           {showNav && (
-            <Suspense fallback={<div className="h-5 w-28" />}>
-              <NavLinks />
+            <Suspense fallback={<div className="hidden h-5 w-52 sm:block" />}>
+              <HeaderNav />
             </Suspense>
           )}
         </div>
       </header>
 
       <main
-        className={`relative z-10 mx-auto flex w-full flex-1 flex-col px-5 py-8 sm:px-8 sm:py-10 ${
-          bleed ? "max-w-6xl" : "max-w-5xl"
-        }`}
+        className={`relative z-10 mx-auto flex w-full flex-1 flex-col ${
+          showNav
+            ? "px-5 pb-28 pt-8 sm:px-8 sm:py-10"
+            : "px-5 py-8 sm:px-8 sm:py-10"
+        } ${bleed ? "max-w-6xl" : "max-w-5xl"}`}
       >
         {children}
       </main>
+
+      {showNav && (
+        <Suspense fallback={null}>
+          <BottomNav />
+        </Suspense>
+      )}
     </div>
   );
 }
