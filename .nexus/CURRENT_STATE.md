@@ -4,21 +4,22 @@ Updated: 7 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer is the Next.js app on `main`: landing, onboarding, resume, swipe stack, nearby help, docs, tracker, and a Stripe paywall screen.
+FirstOffer is a first-job swipe app on `main`.
 
-- Cards come from Greenhouse, Lever, and Remotive, with saved postings when a board is thin.
-- Nearby takes a typed city or the browser location permission. Without Adzuna keys, saved boards show when they fall inside the radius: New York, Amsterdam, and the Bay Area. Pay is omitted unless the posting states it.
-- Profile, tracker, and the billing flag live in localStorage. There is no account database.
-- Stripe Checkout is wired. Without keys, the paywall says Stripe isn’t connected and does not mark a charge as paid.
-- The screen uses three colors: paper `#F4F1EA`, ink `#1C1917`, pop `#2F6B58`. Source Serif 4 for titles, Source Sans 3 for the rest. Phone uses a bottom menu.
+- First open is the swipe instruction: right means more like this, left means nothing like this.
+- The form before the deck asks what they like, what they’ll do, how much, how far (10, 15, or 20 minutes), and a city or live location.
+- The deck is paid first jobs and internships. New York and Amsterdam both return cards. Volunteer boards are gone.
+- A card shows the pay figure only when the posting states one, the hours or length the posting states, and how far (minutes only when both coordinates exist).
+- Stripe weekly is $4 and monthly is $12 after the free cards. With no keys, checkout says Stripe isn’t connected and does not mark a charge paid.
+- Look is newsprint, black ink, and a highlighter stamp. Swipe is the main screen.
 
 ## Nexus
 
-Cursor-only setup is in place: `.cursor/rules/nexus-core.mdc`, four commands, this file, and `HANDOFF.md`. Prompts to another model must carry the full task and the words “no follow-up questions.”
+Cursor-only setup is in place. This pass did not call another model and did not install DeepAI.
 
 ## Pending
 
-Stripe and Adzuna still need Liam’s own keys in `.env.local` for live checkout and a live nearby scan beyond the saved boards.
+Stripe still needs Liam’s keys in `.env.local` before a real charge can happen.
 
 ## Blocked
 

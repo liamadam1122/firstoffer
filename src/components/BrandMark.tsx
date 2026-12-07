@@ -13,9 +13,9 @@ export function BrandMark({
   };
 
   return (
-    <Tag className={`font-display font-semibold lowercase tracking-[-0.03em] ${sizes[size]}`}>
+    <Tag className={`font-display font-bold lowercase tracking-[-0.04em] ${sizes[size]}`}>
       <span className="text-[var(--ink)]">first</span>
-      <span className="text-[var(--pop)]">offer</span>
+      <span className="bg-[var(--pop)] px-1 text-[var(--ink)]">offer</span>
     </Tag>
   );
 }

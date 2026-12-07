@@ -6,10 +6,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
 import {
-  FREE_DAILY_UNLOCKS,
-  FREE_NEARBY_PREVIEW,
   FREE_TRACKER_VISIBLE,
-  PAID_NEARBY_RADIUS_KM,
   PLAN_COPY,
 } from "@/lib/entitlements";
 import { useAppState, useHasHydrated } from "@/lib/store";
@@ -36,8 +33,8 @@ function BillingInner() {
         <p className="eyebrow">upgrade</p>
         <h1 className="page-title mt-2">weekly or monthly</h1>
         <p className="page-lede mt-4">
-          a few cards, a short nearby preview, and three doc unlocks a day are free.
-          weekly or monthly opens a wider nearby scan, more applies, and the full tracker.
+          the first cards are free. weekly is $4. monthly is $12. Stripe takes the
+          payment.
         </p>
 
         {canceled && (
@@ -51,10 +48,10 @@ function BillingInner() {
               {state.billing.plan} plan active
             </p>
             <p className="mt-3 text-sm text-[var(--muted)]">
-              nearby up to {PAID_NEARBY_RADIUS_KM} km · unlocks uncapped here · full tracker
+              the rest of the deck is open, and the saved list stays with you.
             </p>
             <Link href="/stack" className="btn-primary mt-6 inline-flex">
-              back to stack
+              back to swipe
             </Link>
           </div>
         ) : (
@@ -62,16 +59,13 @@ function BillingInner() {
             <div className="surface px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
               <p className="font-semibold text-[var(--ink)]">free includes</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>Greenhouse, Lever, and Remotive cards</li>
-                <li>{FREE_DAILY_UNLOCKS} doc unlocks / day</li>
-                <li>{FREE_NEARBY_PREVIEW} nearby preview cards</li>
-                <li>{FREE_TRACKER_VISIBLE} tracker rows</li>
+                <li>the first cards in your city</li>
+                <li>{FREE_TRACKER_VISIBLE} saved jobs</li>
               </ul>
               <p className="mt-4 font-semibold text-[var(--ink)]">paid adds</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>full nearby scan with your location</li>
-                <li>more daily applies and doc unlocks</li>
-                <li>full tracker and checklists</li>
+                <li>the rest of the deck</li>
+                <li>the full saved list</li>
               </ul>
               <p className="mt-4 text-xs">
                 {PLAN_COPY.weekly.amountLabel} if this week’s tight · {PLAN_COPY.monthly.amountLabel}{" "}

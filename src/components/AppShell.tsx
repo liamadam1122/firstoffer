@@ -1,21 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { BrandMark } from "./BrandMark";
 
 function useNavItems() {
   const pathname = usePathname();
-  const params = useSearchParams();
-  const onStack = pathname === "/stack";
-  const nearby = onStack && params.get("view") === "nearby";
-
   return [
-    { href: "/stack", label: "swipe", active: onStack && !nearby },
-    { href: "/stack?view=nearby", label: "nearby", active: nearby },
-    { href: "/tracker", label: "tracker", active: pathname.startsWith("/tracker") },
-    { href: "/billing", label: "upgrade", active: pathname.startsWith("/billing") },
+    { href: "/stack", label: "swipe", active: pathname.startsWith("/stack") },
+    { href: "/tracker", label: "saved", active: pathname.startsWith("/tracker") },
+    { href: "/billing", label: "$4/wk", active: pathname.startsWith("/billing") },
   ];
 }
 
@@ -29,11 +24,9 @@ function HeaderNav() {
           key={item.href}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
-          className={`nav-link text-sm font-semibold ${
-            item.active
-              ? "text-[var(--pop)]"
-              : "text-[var(--muted)] hover:text-[var(--ink)]"
-          }`}
+            className={`nav-link text-sm font-semibold ${
+              item.active ? "is-active" : "text-[var(--muted)] hover:text-[var(--ink)]"
+            }`}
         >
           {item.label}
         </Link>
@@ -51,14 +44,14 @@ function BottomNav() {
       aria-label="Main"
       style={{ paddingBottom: "max(0.45rem, env(safe-area-inset-bottom))" }}
     >
-      <div className="mx-auto grid max-w-lg grid-cols-4">
+      <div className="mx-auto grid max-w-lg grid-cols-3">
         {items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
             aria-current={item.active ? "page" : undefined}
             className={`nav-link px-1 py-3 text-center text-[0.92rem] font-semibold ${
-              item.active ? "text-[var(--pop)]" : "text-[var(--muted)]"
+              item.active ? "is-active" : "text-[var(--muted)]"
             }`}
           >
             {item.label}

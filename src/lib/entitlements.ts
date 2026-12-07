@@ -58,14 +58,14 @@ export function entitlementsFor(
 export const PLAN_COPY = {
   weekly: {
     label: "weekly",
-    blurb: "broke this week? unlock nearby + more applies for 7 days",
+    blurb: "the rest of the deck for 7 days",
     amountLabel: "$4 / week",
-    outcome: "scan help near you + unlock more docs this week",
+    outcome: "more first jobs this week, and the full saved list",
   },
   monthly: {
     label: "monthly",
-    blurb: "same stuff, cheaper if you’re in it for a bit",
+    blurb: "same deck, cheaper for the month",
     amountLabel: "$12 / month",
-    outcome: "nearby scan + unlocks + full tracker all month",
+    outcome: "the rest of the deck and the full saved list",
   },
 } as const;

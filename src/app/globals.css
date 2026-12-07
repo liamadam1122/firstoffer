@@ -2,21 +2,21 @@
 
 /* Exactly three colors. Muted type, lines, and washes are ink or pop at lower opacity. */
 :root {
-  --paper: #f4f1ea;
-  --ink: #1c1917;
-  --pop: #2f6b58;
+  --paper: #efe4cf;
+  --ink: #1a140e;
+  --pop: #dff25a;
   --background: var(--paper);
   --foreground: var(--ink);
   --panel: var(--paper);
   --cream: var(--ink);
   --lime: var(--pop);
   --coral: var(--ink);
-  --muted: color-mix(in srgb, var(--ink) 68%, transparent);
-  --ink-soft: color-mix(in srgb, var(--ink) 78%, transparent);
-  --line: color-mix(in srgb, var(--ink) 12%, transparent);
-  --line-strong: color-mix(in srgb, var(--ink) 22%, transparent);
-  --pop-wash: color-mix(in srgb, var(--pop) 14%, var(--paper));
-  --radius: 0.7rem;
+  --muted: color-mix(in srgb, var(--ink) 72%, transparent);
+  --ink-soft: color-mix(in srgb, var(--ink) 86%, transparent);
+  --line: color-mix(in srgb, var(--ink) 22%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 70%, transparent);
+  --pop-wash: var(--pop);
+  --radius: 3px;
 }
 
 @theme inline {
@@ -46,10 +46,10 @@ body {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-body), "Source Sans 3", "Segoe UI", sans-serif;
+  font-family: var(--font-body), Archivo, "Segoe UI", sans-serif;
   font-size: 1.05rem;
-  line-height: 1.6;
-  letter-spacing: 0.012em;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -59,9 +59,14 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-display), "Source Serif 4", Palatino, serif;
+  font-family: var(--font-body), Archivo, "Segoe UI", sans-serif;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
   letter-spacing: -0.02em;
-  line-height: 1.08;
 }
 
 .eyebrow {
@@ -74,11 +79,11 @@ body {
 
 .page-title {
   color: var(--ink);
-  font-family: var(--font-display), "Source Serif 4", Palatino, serif;
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.14;
+  font-family: var(--font-body), Archivo, "Segoe UI", sans-serif;
+  font-size: clamp(1.85rem, 4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
 }
 
 .page-lede {
@@ -99,13 +104,8 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(
-      70% 42% at 100% 0%,
-      color-mix(in srgb, var(--pop) 11%, transparent),
-      transparent 58%
-    ),
-    var(--paper);
+  background-image: radial-gradient(rgba(26, 20, 14, 0.08) 0.7px, transparent 0.75px);
+  background-size: 5px 5px;
 }
 
 .btn-primary,
@@ -121,9 +121,9 @@ body {
   align-items: center;
   justify-content: center;
   min-height: 2.85rem;
-  border: 1px solid var(--pop);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
-  background: var(--pop);
+  background: var(--ink);
   color: var(--paper);
   font-weight: 600;
   font-size: 0.98rem;
@@ -170,22 +170,24 @@ body {
 }
 
 .btn-text {
-  color: var(--pop);
+  color: var(--ink);
   font-size: 0.95rem;
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--pop) 35%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--ink) 45%, transparent);
   text-underline-offset: 0.22em;
-  transition: text-decoration-color 0.15s ease;
 }
 
 .btn-text:hover {
   text-decoration-color: var(--pop);
 }
 
-.nav-link {
-  letter-spacing: 0.012em;
-  transition: color 0.15s ease;
+.nav-link.is-active {
+  color: var(--ink);
+  background-image: linear-gradient(var(--pop), var(--pop));
+  background-repeat: no-repeat;
+  background-size: 100% 0.45rem;
+  background-position: 0 92%;
 }
 
 .btn-primary:focus-visible,
@@ -195,7 +197,7 @@ body {
 .field:focus-visible,
 .plan-choice:focus-visible,
 .nav-link:focus-visible {
-  outline: 2px solid var(--pop);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 
@@ -236,10 +238,10 @@ body {
 }
 
 .chip[data-active="true"] {
-  border-color: var(--pop);
-  background: var(--pop-wash);
-  color: var(--pop);
-  font-weight: 600;
+  border-color: var(--ink);
+  background: var(--pop);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .progress-track {
@@ -291,10 +293,23 @@ body {
 
 .sample-card {
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 0.95rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
   background: var(--paper);
-  box-shadow: 0 16px 40px color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.pay-stamp {
+  display: inline-block;
+  max-width: 100%;
+  background: var(--pop);
+  color: var(--ink);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 600;
+  font-size: clamp(1.15rem, 4vw, 1.5rem);
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  padding: 0.2rem 0.4rem;
 }
 
 .sample-card-top {
@@ -318,8 +333,8 @@ body {
 }
 
 .plan-choice:hover {
-  border-color: var(--pop);
-  background: var(--pop-wash);
+  border-color: var(--ink);
+  background: var(--pop);
 }
 
 .plan-choice:disabled {

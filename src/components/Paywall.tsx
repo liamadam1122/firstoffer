@@ -75,9 +75,8 @@ export function Paywall({
 
       {perks && (
         <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
-          <li>nearby scan that uses your location</li>
-          <li>more doc unlocks each day</li>
-          <li>the full tracker</li>
+          <li>the rest of the first jobs in your city</li>
+          <li>the full list of ones you liked</li>
         </ul>
       )}
 
