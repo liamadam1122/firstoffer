@@ -6,7 +6,9 @@ import {
   type Job,
 } from "@/lib/job";
 import { haversineKm, reverseGeocode } from "@/lib/nearby";
+import { fetchRetry } from "@/lib/net";
 import { extractListItems, extractStatedPay, stripHtml } from "@/lib/pay";
+import { isHelpPosting } from "@/lib/score";
 import {
   jobMatchesPlace,
   knownCity,
@@ -113,7 +115,7 @@ async function fetchJson<T>(
     };
     if (opts?.cache === false) init.cache = "no-store";
     else init.next = { revalidate: 60 * 60 * 6 };
-    const res = await fetch(url, init);
+    const res = await fetchRetry(url, init, 10000);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -136,6 +138,7 @@ function asJob(input: {
   if (VOLUNTEER.test(input.title) || VOLUNTEER.test(input.location)) return null;
   const plain = stripHtml(input.html);
   const pay = extractStatedPay(input.html) || extractStatedPay(plain);
+  const help = isHelpPosting(input.title, plain);
   const { effort, statedHoursMax } = statedEffort(input.title, plain);
   const company = input.company.trim();
   return {
@@ -146,7 +149,7 @@ function asJob(input: {
     remote: /remote/i.test(input.location),
     payBand: pay,
     type: classifyTitle(input.title),
-    kind: "role",
+    kind: help ? "help-wanted" : "role",
     tags: tagsFromTitle(input.title),
     effort,
     statedHoursMax,

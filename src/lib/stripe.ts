@@ -29,7 +29,32 @@ export function appBaseUrl(req?: Request): string {
 
 export type CheckoutPlan = "weekly" | "monthly";
 
+/** Weekly stays $4. Monthly stays $12. Amounts are cents. */
+export const PLAN_CENTS = { weekly: 400, monthly: 1200 } as const;
+
+export function isCheckoutPlan(plan: unknown): plan is CheckoutPlan {
+  return plan === "weekly" || plan === "monthly";
+}
+
 export function priceIdFor(plan: CheckoutPlan): string | null {
   if (plan === "weekly") return process.env.STRIPE_PRICE_WEEKLY || null;
   return process.env.STRIPE_PRICE_MONTHLY || null;
+}
+
+/** Reject zero, negative, and anything other than the fixed plan price. */
+export function amountAllowed(plan: CheckoutPlan, amount: unknown): boolean {
+  if (amount === undefined || amount === null) return true;
+  const n =
+    typeof amount === "number"
+      ? amount
+      : typeof amount === "string" && amount.trim() !== ""
+        ? Number(amount)
+        : NaN;
+  if (!Number.isFinite(n) || n <= 0 || n > 2000) return false;
+  return n === PLAN_CENTS[plan];
+}
+
+export function quantityAllowed(quantity: unknown): boolean {
+  if (quantity === undefined || quantity === null) return true;
+  return Number(quantity) === 1;
 }

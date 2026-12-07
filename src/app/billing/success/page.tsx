@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
-import { setBilling, useHasHydrated } from "@/lib/store";
+import { fetchRetry } from "@/lib/net";
+import { readAppState, setBilling, useHasHydrated } from "@/lib/store";
 
 function SuccessInner() {
   const hydrated = useHasHydrated();
@@ -22,7 +23,7 @@ function SuccessInner() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(
+        const res = await fetchRetry(
           `/api/billing/status?session_id=${encodeURIComponent(sessionId)}`,
         );
         const data = (await res.json()) as {
@@ -31,7 +32,7 @@ function SuccessInner() {
           configured?: boolean;
         };
         if (cancelled) return;
-        if (data.active && data.plan) {
+        if (data.configured && data.active && data.plan) {
           setBilling({
             plan: data.plan,
             active: true,
@@ -39,6 +40,10 @@ function SuccessInner() {
           });
           setStatus("ok");
           return;
+        }
+        const current = readAppState().billing;
+        if (!current.active || current.sessionId === sessionId) {
+          setBilling({ plan: "free", active: false });
         }
         setStatus("fail");
       } catch {
