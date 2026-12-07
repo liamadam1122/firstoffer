@@ -34,23 +34,20 @@ function BillingInner() {
     <AppShell>
       <div className="mx-auto w-full max-w-lg py-6">
         <p className="eyebrow">upgrade</p>
-        <h1 className="page-title mt-2">pay for the part that gets you unstuck</h1>
+        <h1 className="page-title mt-2">weekly or monthly</h1>
         <p className="page-lede mt-4">
-          free is enough to see we’re honest and swipe a few real cards. paid is for when
-          you’re already looking at a nearby ask or burning unlocks — wider scan, more
-          applies, full tracker. not premium AI vibes.
+          a few cards, a short nearby preview, and three doc unlocks a day are free.
+          weekly or monthly opens a wider nearby scan, more applies, and the full tracker.
         </p>
 
         {canceled && (
-          <p className="mt-6 border border-[var(--line)] px-4 py-3 text-sm text-[var(--muted)]">
-            checkout canceled — nothing was charged.
-          </p>
+          <p className="notice mt-6">checkout canceled — nothing was charged.</p>
         )}
 
         {active ? (
-          <div className="mt-8 border border-[var(--line-strong)] px-5 py-6">
+          <div className="surface mt-8 px-5 py-6">
             <p className="eyebrow">you’re in</p>
-            <p className="mt-2 font-display text-2xl text-[var(--cream)]">
+            <p className="mt-2 font-display text-2xl font-semibold text-[var(--ink)]">
               {state.billing.plan} plan active
             </p>
             <p className="mt-3 text-sm text-[var(--muted)]">
@@ -62,19 +59,19 @@ function BillingInner() {
           </div>
         ) : (
           <div className="mt-8 space-y-6">
-            <div className="border border-[var(--line)] px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
-              <p className="font-medium text-[var(--cream)]">free includes</p>
+            <div className="surface px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
+              <p className="font-semibold text-[var(--ink)]">free includes</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>browse real Greenhouse / Lever / Remotive cards</li>
+                <li>Greenhouse, Lever, and Remotive cards</li>
                 <li>{FREE_DAILY_UNLOCKS} doc unlocks / day</li>
                 <li>{FREE_NEARBY_PREVIEW} nearby preview cards</li>
                 <li>{FREE_TRACKER_VISIBLE} tracker rows</li>
               </ul>
-              <p className="mt-4 font-medium text-[var(--cream)]">paid adds</p>
+              <p className="mt-4 font-semibold text-[var(--ink)]">paid adds</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>full nearby “openly asked for help” scan with location</li>
-                <li>more daily applies / doc unlocks</li>
-                <li>full save + tracker + checklist follow-through</li>
+                <li>full nearby scan with your location</li>
+                <li>more daily applies and doc unlocks</li>
+                <li>full tracker and checklists</li>
               </ul>
               <p className="mt-4 text-xs">
                 {PLAN_COPY.weekly.amountLabel} if this week’s tight · {PLAN_COPY.monthly.amountLabel}{" "}
@@ -84,23 +81,11 @@ function BillingInner() {
 
             <Paywall
               clientRef={state.clientRef}
-              title="unlock the useful bits"
-              body="Stripe Checkout — weekly or monthly. if keys aren’t set, the buttons say so. we never invent a successful charge."
+              title="weekly or monthly"
+              body="Checkout is on Stripe."
             />
           </div>
         )}
-
-        <div className="mt-10 space-y-3 text-sm text-[var(--muted)]">
-          <p>Stripe env vars:</p>
-          <ul className="list-inside list-disc space-y-1 font-mono text-xs text-[rgba(236,238,242,0.7)]">
-            <li>STRIPE_SECRET_KEY</li>
-            <li>STRIPE_PRICE_WEEKLY</li>
-            <li>STRIPE_PRICE_MONTHLY</li>
-            <li>STRIPE_WEBHOOK_SECRET</li>
-            <li>APP_URL</li>
-            <li>ADZUNA_APP_ID / ADZUNA_APP_KEY (optional live nearby)</li>
-          </ul>
-        </div>
       </div>
     </AppShell>
   );

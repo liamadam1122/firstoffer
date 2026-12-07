@@ -16,7 +16,7 @@ export default async function DocsPage({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-full flex-1 items-center justify-center text-white/50">
+        <div className="flex min-h-full flex-1 items-center justify-center text-[var(--muted)]">
           loading docs…
         </div>
       }

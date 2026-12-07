@@ -12,6 +12,7 @@ Work with Liam as a collaborator. He learns from the plan. Speed does not skip t
 - Explain why in plain language.
 - Wait for Liam's review on high-risk changes: payments, auth, deletes, deploys, and anything that changes what the product claims.
 - Cloud models already in Cursor only. No extra subscriptions, API keys, billing changes, or paid calls. No local models and no extra apps.
+- Every prompt to another model includes the full task and the words “no follow-up questions.” The model does the work. It does not ask.
 
 ## Screen
 

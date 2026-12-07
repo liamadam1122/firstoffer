@@ -156,10 +156,6 @@ export default function OnboardingPage() {
                   </button>
                 ))}
               </div>
-              <p className="mt-6 text-xs leading-relaxed text-[var(--muted)]">
-                promise: we don’t invent jobs or pay. if a posting doesn’t state
-                compensation, the card won’t either.
-              </p>
             </div>
           )}
 

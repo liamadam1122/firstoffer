@@ -92,7 +92,7 @@ EDUCATION
 • ${school} — highlight coursework that maps to ${job.tags.slice(0, 2).join(" + ") || "this role"}
 
 WHY THIS VERSION
-Rewritten for ${job.company}'s ${job.title} (${locationLine}). Keep your truth; just aim the beam.`;
+Rewritten for ${job.company}'s ${job.title} (${locationLine}).`;
 
   const coverLetter = `Hi ${job.company} team —
 
@@ -111,7 +111,7 @@ Thanks for reading,
 ${name}`;
 
   const checklist = [
-    `Open the official ${job.company} careers page (linked below) — apply there, not via LinkedIn Easy Apply bots.`,
+    `Open the official ${job.company} careers page (linked below) and apply there.`,
     "Paste the tailored resume into their form or upload as PDF (export from a doc once you're happy).",
     "Drop the cover letter in the message / additional info field if they have one.",
     `Answer role questions using JD language: ${job.requirements.slice(0, 2).join("; ")}.`,
@@ -132,7 +132,7 @@ function roleSummary(profile: Profile, job: Job, skills: string[]) {
     profile.interests.length > 0
       ? profile.interests.slice(0, 2).join(" and ")
       : job.tags.slice(0, 2).join(" and ");
-  return `${firstName(profile.name)} is hunting a ${job.type.replace("-", " ")} role focused on ${interestBit}. Strongest signals: ${skills.slice(0, 3).join(", ")}. Rewritten to match ${job.company}'s bar without inventing experience.`;
+  return `${firstName(profile.name)} is hunting a ${job.type.replace("-", " ")} role focused on ${interestBit}. Strongest signals: ${skills.slice(0, 3).join(", ")}. Rewritten to match ${job.company}'s bar.`;
 }
 
 function workStyleLine(profile: Profile) {

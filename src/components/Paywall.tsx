@@ -36,10 +36,7 @@ export function Paywall({ title, body, clientRef, compact, hook }: Props) {
         window.location.href = data.url;
         return;
       }
-      setMessage(
-        data.error ||
-          "Stripe isn’t connected yet. Drop the keys in .env — we won’t fake a receipt.",
-      );
+      setMessage(data.error || "Stripe isn’t connected yet.");
     } catch {
       setMessage("Couldn’t reach billing. Try again in a second.");
     } finally {
@@ -49,26 +46,24 @@ export function Paywall({ title, body, clientRef, compact, hook }: Props) {
 
   return (
     <div
-      className={`border border-[var(--line-strong)] bg-[var(--panel)] ${
-        compact ? "px-5 py-5" : "px-6 py-7"
-      }`}
+      className={`surface ${compact ? "px-5 py-5" : "px-6 py-7"}`}
     >
-      <p className="eyebrow">worth paying for</p>
+      <p className="eyebrow">upgrade</p>
       <h2
-        className={`mt-2 font-display text-[var(--cream)] ${
+        className={`mt-2 font-display font-semibold text-[var(--ink)] ${
           compact ? "text-xl" : "text-2xl"
         }`}
       >
         {title}
       </h2>
       {hook && (
-        <p className="mt-3 border-l-2 border-[var(--lime)] pl-3 text-sm leading-relaxed text-[rgba(236,238,242,0.82)]">
+        <p className="mt-3 border-l-2 border-[var(--pop)] pl-3 text-sm leading-relaxed text-[var(--ink-soft)]">
           {hook}
         </p>
       )}
       <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{body}</p>
 
-      <ul className="mt-5 space-y-2 text-sm text-[rgba(236,238,242,0.78)]">
+      <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
         <li>nearby places that actually asked for help (with your location)</li>
         <li>more doc unlocks / day so you can finish real applications</li>
         <li>full tracker + checklist so you don’t lose the thread</li>
@@ -79,14 +74,14 @@ export function Paywall({ title, body, clientRef, compact, hook }: Props) {
           <button
             key={plan}
             type="button"
-            className="border border-[var(--line-strong)] px-4 py-3 text-left transition hover:border-[var(--lime)]"
+            className="plan-choice"
             disabled={busy !== null}
             onClick={() => checkout(plan)}
           >
-            <p className="text-xs uppercase tracking-wide text-[var(--muted)]">
+            <p className="text-xs font-semibold tracking-[0.06em] text-[var(--muted)]">
               {PLAN_COPY[plan].label}
             </p>
-            <p className="mt-1 font-display text-lg text-[var(--cream)]">
+            <p className="mt-1 font-display text-lg font-semibold text-[var(--ink)]">
               {PLAN_COPY[plan].amountLabel}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
@@ -97,16 +92,11 @@ export function Paywall({ title, body, clientRef, compact, hook }: Props) {
       </div>
 
       {message && (
-        <p className="mt-4 text-sm leading-relaxed text-[var(--coral)]">{message}</p>
+        <p className="notice mt-4">{message}</p>
       )}
 
-      <p className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
-        outcome we’re selling: a faster path to a real first role or help gig near you —
-        not “premium AI vibes.”{" "}
-        <Link
-          href="/billing"
-          className="text-[var(--lime)] underline-offset-2 hover:underline"
-        >
+      <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
+        <Link href="/billing" className="btn-text text-sm">
           what’s included
         </Link>
       </p>

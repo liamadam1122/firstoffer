@@ -77,6 +77,17 @@ function tagsFromTitle(title: string, extra: string[] = []): string[] {
   return [...tags];
 }
 
+function postingLine(company: string, text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length >= 48) {
+    const cut = clean.slice(0, 170);
+    const end = cut.lastIndexOf(" ");
+    const base = end > 60 ? cut.slice(0, end) : cut;
+    return `${base}…`;
+  }
+  return `On ${company}'s careers board.`;
+}
+
 function toGhJob(board: string, job: GhJob, detail?: { content?: string; company_name?: string }): Job {
   const content = detail?.content || "";
   const location = job.location?.name || "See posting";
@@ -94,9 +105,7 @@ function toGhJob(board: string, job: GhJob, detail?: { content?: string; company
     type: classifyTitle(job.title),
     kind: "role",
     tags: tagsFromTitle(job.title),
-    matchWhy: pay
-      ? `from ${company}'s public board — pay shown only because the posting states it.`
-      : `from ${company}'s public board — posting doesn't state pay, so we don't either.`,
+    matchWhy: postingLine(company, text),
     deadline: "see posting",
     snippet:
       text.slice(0, 280) ||
@@ -132,9 +141,7 @@ function toLeverJob(company: string, job: LeverJob): Job {
     type: classifyTitle(job.text),
     kind: "role",
     tags: tagsFromTitle(job.text),
-    matchWhy: pay
-      ? `from ${company}'s Lever board — pay copied from the posting.`
-      : `from ${company}'s Lever board — no pay line stated publicly.`,
+    matchWhy: postingLine(company, text),
     deadline: "see posting",
     snippet:
       text.slice(0, 280) ||
@@ -247,9 +254,7 @@ async function loadRemotive(): Promise<Job[]> {
         type: classifyTitle(j.title),
         kind: "role" as const,
         tags: tagsFromTitle(j.title, [j.category.toLowerCase().split(" ")[0] || "ops"]),
-        matchWhy: pay
-          ? "Remotive listing — salary shown only if Remotive includes it."
-          : "Remotive listing — no salary field, so we leave pay blank.",
+        matchWhy: postingLine(j.company_name, text),
         deadline: "see posting",
         snippet:
           text.slice(0, 280) ||
@@ -304,7 +309,7 @@ export async function loadHonestJobs(): Promise<JobsPayload> {
       jobs,
       sources,
       live: true,
-      note: "Live from public career boards. Pay only when the posting states it.",
+      note: "From public career boards.",
     };
   }
 
@@ -312,6 +317,6 @@ export async function loadHonestJobs(): Promise<JobsPayload> {
     jobs: FALLBACK_JOBS,
     sources: ["Verified Greenhouse/Lever snapshots (fallback)"],
     live: false,
-    note: "Live boards were thin or unreachable — showing verified fallback postings with source URLs. Still no invented pay.",
+    note: "Boards were thin just now. Showing saved postings.",
   };
 }

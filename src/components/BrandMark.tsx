@@ -9,13 +9,13 @@ export function BrandMark({
     sm: "text-[1.05rem]",
     md: "text-2xl",
     lg: "text-4xl sm:text-5xl",
-    hero: "text-[3.1rem] sm:text-[4.5rem] lg:text-[5.25rem]",
+    hero: "text-[2.7rem] leading-none sm:text-[3.8rem] lg:text-[4.4rem]",
   };
 
   return (
-    <Tag className={`font-display font-extrabold lowercase ${sizes[size]}`}>
-      <span className="text-[var(--cream)]">first</span>
-      <span className="text-[var(--lime)]">offer</span>
+    <Tag className={`font-display font-semibold lowercase tracking-[-0.03em] ${sizes[size]}`}>
+      <span className="text-[var(--ink)]">first</span>
+      <span className="text-[var(--pop)]">offer</span>
     </Tag>
   );
 }
