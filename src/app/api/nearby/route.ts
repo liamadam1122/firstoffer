@@ -21,7 +21,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "invalid coordinates" }, { status: 400 });
   }
 
-  const requested = Number(searchParams.get("radiusKm"));
+  const rawRadius = searchParams.get("radiusKm");
+  const requested =
+    rawRadius == null || rawRadius === "" ? Number.NaN : Number(rawRadius);
   const cap = paid ? PAID_NEARBY_RADIUS_KM : FREE_NEARBY_RADIUS_KM;
   const radiusKm = Number.isFinite(requested)
     ? Math.min(Math.max(requested, 5), cap)

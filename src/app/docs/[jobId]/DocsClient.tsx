@@ -129,10 +129,10 @@ export function DocsClient({ jobId }: { jobId: string }) {
           <button
             key={id}
             type="button"
-            className={`px-1 pb-1 text-sm transition ${
+            className={`-mb-px border-b-2 px-1 pb-2 text-sm transition ${
               tab === id
-                ? "font-semibold text-[var(--pop)]"
-                : "text-[var(--muted)] hover:text-[var(--ink)]"
+                ? "border-[var(--pop)] font-semibold text-[var(--ink)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
             onClick={() => setTab(id)}
           >
@@ -144,7 +144,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
       <div className="mt-6 grid flex-1 gap-8 lg:grid-cols-[1.45fr_0.85fr]">
         <div>
           {tab === "checklist" ? (
-            <ol className="space-y-0 divide-y divide-[var(--line)] border border-[var(--line)]">
+            <ol className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius)] border border-[var(--line)]">
               {application.docs.checklist.map((step, index) => (
                 <li
                   key={step}

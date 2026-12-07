@@ -1,13 +1,13 @@
 # firstoffer
 
-too lazy to start searching for a job, and your mom is up your ass about it? **firstoffer** swipes real openings — internships, early roles, and nearby places that publicly asked for help. we don’t invent jobs or pay.
+too lazy to start searching for a job, and your mom won't shut up about it? **firstoffer** is internships, first jobs, and nearby places that asked for help. swipe them, then apply on their site.
 
 ## what it does
 
 1. **Onboarding** — name, where you wanna work, optional browser location, interests  
 2. **Resume paste** — dump text once (local storage)  
 3. **Swipe stack** — live Greenhouse / Lever / Remotive early-career cards (verified fallbacks if boards are thin)  
-4. **Nearby help** — geolocation → places/orgs that openly asked for help (Adzuna if keyed; otherwise labeled demo samples with real source links)  
+4. **Nearby help** — type a city or share browser location (Adzuna if keyed; otherwise saved boards inside the radius)  
 5. **Right swipe** — tailored resume + cover + checklist, then you apply on their site  
 6. **Tracker** — ready → submitted → interview → offer / closed  
 7. **Paid** — Stripe Checkout weekly ($4) / monthly ($12) after free limits: full nearby radius, more daily unlocks, full tracker  
@@ -27,12 +27,14 @@ npm run build
 npm start
 ```
 
-## honesty rules
+## data rules
 
-- Every card has a **source URL**  
-- **Pay only when the posting states it** (Greenhouse pay widget / Remotive salary field / Adzuna non-predicted)  
-- No LinkedIn scrapers, no unauthorized apply bots  
-- Demo nearby samples are labeled `demo sample` and still link to real public boards  
+- Every card has a **source URL**
+- Pay is shown only when the posting states it
+- Nearby takes a typed city or the browser location permission
+- Without Adzuna keys, nearby shows saved boards that fall inside the radius. Those boards are in New York, Amsterdam, and the Bay Area
+- No LinkedIn scrapers, no unauthorized apply bots
+- Without Stripe keys, checkout says so and does not mark a plan paid
 
 ## Stripe (so it can cost money)
 
@@ -40,11 +42,11 @@ npm start
 2. Put keys in `.env.local` (see `.env.example`)  
 3. `STRIPE_SECRET_KEY`, `STRIPE_PRICE_WEEKLY`, `STRIPE_PRICE_MONTHLY`, `APP_URL`  
 4. Optional webhook: point to `/api/billing/webhook` with `STRIPE_WEBHOOK_SECRET`  
-5. Without keys, the paywall UI still shows and explains how to connect — **no fake successful charges**
+5. Without keys, the paywall says Stripe isn’t connected and does not mark a plan paid
 
 ## optional nearby live feed
 
-Set `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` for live local results. Without them, nearby uses a small honest demo sample of real volunteer/help boards, distance-sorted from your coords.
+Set `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` for live local results. Without them, nearby shows saved boards in New York, Amsterdam, and the Bay Area when the city or location falls inside the radius.
 
 ## stack
 

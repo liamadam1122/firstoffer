@@ -83,12 +83,36 @@ export default function HomePage() {
       </section>
 
       <section className="relative z-10 border-t border-[var(--line)]">
-        <div className="mx-auto w-full max-w-6xl py-16 sm:py-20">
+        <div className="mx-auto w-full max-w-6xl py-16 sm:py-24">
           <h2 className="page-title">paste, swipe, apply</h2>
-          <p className="page-lede mt-4">
-            Paste a resume once. Swipe internships, first jobs, and nearby help. You
-            leave with a checklist and their apply link.
-          </p>
+          <div className="mt-12 grid gap-12 sm:grid-cols-3 sm:gap-10">
+            <div className="border-t border-[var(--line-strong)] pt-5">
+              <h3 className="font-display text-[1.7rem] font-semibold text-[var(--ink)]">
+                paste
+              </h3>
+              <p className="mt-3 max-w-xs text-[1.02rem] leading-relaxed text-[var(--ink-soft)]">
+                Your resume stays in this browser. One box, then the stack.
+              </p>
+            </div>
+            <div className="border-t border-[var(--line-strong)] pt-5">
+              <h3 className="font-display text-[1.7rem] font-semibold text-[var(--ink)]">
+                swipe
+              </h3>
+              <p className="mt-3 max-w-xs text-[1.02rem] leading-relaxed text-[var(--ink-soft)]">
+                Internships and first jobs from public boards. Skip a card, or unlock
+                a resume, cover letter, and checklist.
+              </p>
+            </div>
+            <div className="border-t border-[var(--line-strong)] pt-5">
+              <h3 className="font-display text-[1.7rem] font-semibold text-[var(--ink)]">
+                apply
+              </h3>
+              <p className="mt-3 max-w-xs text-[1.02rem] leading-relaxed text-[var(--ink-soft)]">
+                You send it on their site. Nearby help, the tracker, and weekly or
+                monthly are in the menu after setup.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
     </AppShell>

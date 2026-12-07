@@ -175,26 +175,38 @@ export async function loadNearbyHelp(opts: {
     }
   }
 
-  // Honest demo sample: real boards, distance-sorted, clearly labeled.
-  const samples = NEARBY_HELP_SAMPLES.map((job) => {
-    const distanceKm =
-      job.lat != null && job.lng != null
-        ? Math.round(haversineKm(lat, lng, job.lat, job.lng) * 10) / 10
-        : undefined;
-    return { ...job, distanceKm, demoOnly: true as const };
-  })
-    .sort((a, b) => (a.distanceKm ?? 9e9) - (b.distanceKm ?? 9e9))
-    .filter((j) => (j.distanceKm ?? 9e9) <= Math.max(radiusKm * 3, 400) || j.id.includes("volunteer-gov") || j.id.includes("redcross") || j.id.includes("idealist"))
-    .slice(0, 6);
+  // Place-specific boards only. National pages are not a city, so they stay out.
+  const localIds = new Set([
+    "help-sfpl-volunteer",
+    "help-nyc-parks-volunteer",
+    "help-handson-bayarea",
+    "help-vca-amsterdam",
+    "help-regenboog-amsterdam",
+    "help-redcross-amsterdam",
+  ]);
+  const samples = NEARBY_HELP_SAMPLES.filter((job) => localIds.has(job.id))
+    .map((job) => {
+      const distanceKm =
+        job.lat != null && job.lng != null
+          ? Math.round(haversineKm(lat, lng, job.lat, job.lng) * 10) / 10
+          : undefined;
+      return { ...job, distanceKm, demoOnly: true as const };
+    })
+    .filter((job) => (job.distanceKm ?? 9e9) <= radiusKm)
+    .sort((a, b) => (a.distanceKm ?? 9e9) - (b.distanceKm ?? 9e9));
 
   return {
     jobs: samples,
     place: geo.label,
     radiusKm,
     mode: "demo-sample",
-    note: configured
-      ? "Nothing came back nearby. Showing sample cards from public boards."
-      : "Sample cards from public boards, sorted by distance.",
+    note: samples.length
+      ? configured
+        ? `Live scan was empty. Saved boards within ${radiusKm} km.`
+        : `Saved boards within ${radiusKm} km.`
+      : configured
+        ? `Nothing within ${radiusKm} km of ${geo.label}.`
+        : `No saved boards within ${radiusKm} km of ${geo.label}. The ones on file are in New York, Amsterdam, and the Bay Area.`,
     adzunaConfigured: configured,
   };
 }

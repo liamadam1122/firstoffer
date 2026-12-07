@@ -51,8 +51,7 @@ export default function TrackerPage() {
         <div>
           <h1 className="page-title">tracker</h1>
           <p className="page-lede mt-4">
-            roles you unlocked docs for. flip the status when you actually hit submit —
-            this is the “don’t lose the thread” part.
+            roles you unlocked docs for. change the status when you send the application.
           </p>
         </div>
         <div className="btn-row flex gap-2">
@@ -107,7 +106,10 @@ export default function TrackerPage() {
                       </h2>
                       <p className="mt-1 text-sm text-[var(--muted)]">{job.title}</p>
                       <p className="mt-3 text-xs text-[var(--muted)]">
-                        {new Date(app.swipedAt).toLocaleString()}
+                        {new Date(app.swipedAt).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                        })}
                         {" · "}
                         <a
                           href={job.sourceUrl}

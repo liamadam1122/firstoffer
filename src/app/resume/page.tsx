@@ -50,8 +50,8 @@ export default function ResumePage() {
         <p className="eyebrow">hey {state.profile.name.split(" ")[0]}</p>
         <h1 className="page-title mt-3">dump your resume</h1>
         <p className="page-lede mt-4">
-          paste the messy doc. we remix it per posting for the checklist —
-          upload can wait.
+          paste the messy doc. we use it for the resume, cover letter, and
+          checklist on each role.
         </p>
 
         <textarea

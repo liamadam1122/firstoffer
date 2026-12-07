@@ -4,33 +4,33 @@ Updated: 7 Dec 2026, Europe/Madrid
 
 ## Objective
 
-One slice: make FirstOffer look like something a person would pay for, and keep swipe, nearby, billing, and tracker working.
+Finish the path from landing through billing, and make nearby work from a typed city or live location for New York and Amsterdam.
 
 ## Why this size
 
-Color, type, spacing, and buttons are one look. The copy edits only remove boast lines those screens were showing. No payment logic, no new data source, no new account system.
+The screens were already there. This pass connects them, keeps the three-color look, and makes nearby answer for the two cities with boards that are actually in those cities. No new payment provider, no invented charge, no new subscription.
 
 ## Done this pass
 
-- Three colors only: paper `#F4F1EA`, ink `#1C1917`, pop `#2F6B58`. Titles in Source Serif 4, body in Source Sans 3, with comfortable letter-spacing.
-- Landing, swipe, nearby, billing, tracker, and the phone landing use that look. Loading, empty, error, and success states are still there. Buttons say what they do.
-- Removed the on-screen boasts: “swipe real openings”, “we don’t invent jobs or pay”, “honesty first”, “pay not stated”, “not premium AI vibes”, “not invented remote salaries”, “no fantasy Shopify $140k”, “we never invent a successful charge”, “aim the beam”, the 01/02/03 grid, and the env-var list on billing.
-- Pay text on a card is the figure from the posting. If the posting has no figure, the card does not add a label about it.
-- The UI was written in this repo. No other model was called. No DeepAI install, no new subscription, no API key.
+- Landing explains paste, swipe, and apply. Phone gets a bottom menu: swipe, nearby, tracker, upgrade.
+- Nearby has a city field and a share-location button (the browser location permission). Typing New York or Amsterdam, or sharing a location in either city, returns saved boards inside 25 km. New York shows NYC Parks. Amsterdam shows Vrijwilligers Centrale Amsterdam, De Regenboog Groep, and Rode Kruis Amsterdam-Amstelland. A city with nothing in range says so.
+- Pay on a card is only the figure from the posting. Those volunteer pages do not state pay, so the cards do not add one.
+- Stripe still refuses checkout when the keys are missing and does not mark the browser paid.
+- The stack waits for the boards instead of flashing saved cards first. A missing nearby radius no longer collapses the search to 5 km.
 
 ## Check
 
 In the browser, against the dev server:
 
-- Skip moves to the next card. Unlock docs opens that role’s resume, and copy changes to “copied”.
-- Tracker lists the unlock. Changing the status to Submitted is still there after reload.
-- Nearby shows cards and refresh finishes.
-- Billing shows the canceled notice, and the weekly button answers that Stripe isn’t connected.
-- On a phone-width stack, skip and unlock docs are on screen, and skip advances.
+- Onboarding with a city, sample resume, then the stack. Skip advances. Open posting is the company’s URL. Unlock docs reaches the checklist.
+- Tracker keeps Submitted after reload.
+- Typed New York shows NYC Parks. Typed Amsterdam shows the three Amsterdam boards and not NYC Parks. Share location in New York returns NYC Parks. Share location in Amsterdam returns the Amsterdam boards.
+- Billing’s weekly button says Stripe isn’t connected.
+- On a phone-width stack, skip and unlock docs sit above the bottom menu.
 
 ## Left as-is
 
-Stripe and Adzuna still need Liam’s keys in `.env.local` when he wants a live charge or live nearby results.
+Stripe and Adzuna still need Liam’s keys in `.env.local` for a live charge or a live nearby scan past these saved boards.
 
 ## Next
 
