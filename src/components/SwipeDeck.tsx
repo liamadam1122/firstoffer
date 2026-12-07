@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import { useRef, useState } from "react";
 import type { Job } from "@/lib/job";
+import type { CardScore } from "@/lib/score";
 
 type Props = {
   jobs: Job[];
@@ -10,6 +11,7 @@ type Props = {
   onLike: (job: Job) => void;
   wantedIds?: string[];
   onWant?: (job: Job) => void;
+  scoreFor?: (job: Job) => CardScore;
   emptyTitle?: string;
   emptyBody?: string;
 };
@@ -20,6 +22,7 @@ export function SwipeDeck({
   onLike,
   wantedIds = [],
   onWant,
+  scoreFor,
   emptyTitle = "stack cleared",
   emptyBody = "that’s the pile for now. check tracker for anything you unlocked.",
 }: Props) {
@@ -55,6 +58,7 @@ export function SwipeDeck({
       <div className="relative">
         <SwipeCard
           job={current}
+          score={scoreFor?.(current) ?? null}
           wanted={wantedIds.includes(current.id)}
           exitDir={exit?.id === current.id ? exit.dir : null}
           onSkip={() => go(current, "left")}
@@ -98,6 +102,7 @@ export function SwipeDeck({
 
 function SwipeCard({
   job,
+  score,
   wanted,
   onSkip,
   onLike,
@@ -105,6 +110,7 @@ function SwipeCard({
   exitDir,
 }: {
   job: Job;
+  score: CardScore | null;
   wanted: boolean;
   onSkip: () => void;
   onLike: () => void;
@@ -140,6 +146,7 @@ function SwipeCard({
       >
         <JobCardStatic
           job={job}
+          score={score}
           wanted={wanted}
           onWant={onWant}
         >
@@ -167,16 +174,22 @@ export function JobCardStatic({
   locked,
   wanted = false,
   onWant,
+  score = null,
 }: {
   job: Job;
   children?: React.ReactNode;
   locked?: boolean;
   wanted?: boolean;
   onWant?: () => void;
+  score?: CardScore | null;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = openId === job.id;
+  const help = score?.help ?? null;
+
   return (
-    <article className="sample-card relative flex h-full min-h-[22rem] flex-col">
-      <div className="relative flex flex-1 flex-col gap-4 p-5">
+    <article className="sample-card relative flex h-full min-h-[22rem] min-w-0 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col gap-4 p-5">
         <div className="flex items-baseline justify-between gap-3">
           <p className="eyebrow">first job</p>
           {job.travelLabel && (
@@ -185,21 +198,49 @@ export function JobCardStatic({
             </p>
           )}
         </div>
+        {help ? <p className="help-line">{help}</p> : null}
+        {score && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="score-num" data-score={score.total}>
+              {score.total}
+            </p>
+            <button
+              type="button"
+              className="scores-btn"
+              aria-expanded={open}
+              aria-controls={`score-${job.id}`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpenId(open ? null : job.id);
+              }}
+            >
+              scores
+            </button>
+          </div>
+        )}
+        {score && open && (
+          <ul id={`score-${job.id}`} className="score-parts">
+            <li>fit {score.fit}</li>
+            <li>pay {score.pay ?? "—"}</li>
+            <li>distance {score.distance ?? "—"}</li>
+          </ul>
+        )}
         {children}
-        <div>
-          <h2 className="font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
+        <div className="card-title min-w-0">
+          <h2 className="break-anywhere font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
             {job.company}
           </h2>
-          <h3 className="mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
+          <h3 className="break-anywhere mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
             {job.title}
           </h3>
         </div>
         <div className={locked ? "select-none blur-[2px]" : ""}>
           {job.payBand ? (
-            <p className="pay-stamp">{job.payBand}</p>
+            <p className="pay-stamp break-anywhere">{job.payBand}</p>
           ) : null}
           {job.effort && (
-            <p className="mt-3 text-base font-semibold leading-snug text-[var(--ink)]">
+            <p className="break-anywhere mt-3 text-base font-semibold leading-snug text-[var(--ink)]">
               {job.effort}
             </p>
           )}

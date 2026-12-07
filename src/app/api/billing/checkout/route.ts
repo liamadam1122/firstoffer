@@ -1,69 +1,125 @@
 import { NextResponse } from "next/server";
 import {
+  amountAllowed,
   appBaseUrl,
   getStripe,
+  isCheckoutPlan,
+  PLAN_CENTS,
   priceIdFor,
+  quantityAllowed,
   stripeConfigured,
   type CheckoutPlan,
 } from "@/lib/stripe";
 
+type Outcome = { status: number; body: Record<string, unknown> };
+
+const inflight = new Map<string, Promise<Outcome>>();
+const recent = new Map<string, { at: number; outcome: Outcome }>();
+
+function clientKey(value: unknown): string {
+  if (typeof value !== "string") return "anon";
+  const clean = value.trim().slice(0, 80);
+  return clean || "anon";
+}
+
+function oneCharge(key: string, run: () => Promise<Outcome>): Promise<Outcome> {
+  const hit = recent.get(key);
+  if (hit && Date.now() - hit.at < 15000) return Promise.resolve(hit.outcome);
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const promise = run()
+    .then((outcome) => {
+      recent.set(key, { at: Date.now(), outcome });
+      return outcome;
+    })
+    .finally(() => {
+      inflight.delete(key);
+    });
+  inflight.set(key, promise);
+  return promise;
+}
+
 export async function POST(req: Request) {
-  if (!stripeConfigured()) {
+  let body: {
+    plan?: unknown;
+    clientRef?: unknown;
+    amount?: unknown;
+    quantity?: unknown;
+  } = {};
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    body = {};
+  }
+
+  if (!isCheckoutPlan(body.plan)) {
+    return NextResponse.json({ ok: false, error: "Pick weekly or monthly." }, { status: 400 });
+  }
+  const plan: CheckoutPlan = body.plan;
+  if (!amountAllowed(plan, body.amount) || !quantityAllowed(body.quantity)) {
     return NextResponse.json(
-      {
-        ok: false,
-        demo: true,
-        error:
-          "Stripe isn’t connected yet.",
-      },
-      { status: 503 },
+      { ok: false, error: "That price isn’t offered." },
+      { status: 400 },
     );
+  }
+
+  const key = clientKey(body.clientRef);
+  const outcome = await oneCharge(key, () => startCheckout(req, plan, key));
+  return NextResponse.json(outcome.body, { status: outcome.status });
+}
+
+async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string): Promise<Outcome> {
+  if (!stripeConfigured()) {
+    return {
+      status: 503,
+      body: { ok: false, error: "Stripe isn’t connected yet." },
+    };
   }
 
   const stripe = getStripe();
-  if (!stripe) {
-    return NextResponse.json(
-      { ok: false, demo: true, error: "Stripe secret missing." },
-      { status: 503 },
-    );
-  }
-
-  let plan: CheckoutPlan = "monthly";
-  let clientRef = "anon";
-  try {
-    const body = (await req.json()) as { plan?: string; clientRef?: string };
-    if (body.plan === "weekly" || body.plan === "monthly") plan = body.plan;
-    if (body.clientRef) clientRef = String(body.clientRef).slice(0, 80);
-  } catch {
-    // defaults
-  }
-
   const price = priceIdFor(plan);
-  if (!price) {
-    return NextResponse.json(
-      { ok: false, demo: true, error: `Missing price id for ${plan}.` },
-      { status: 503 },
-    );
+  if (!stripe || !price) {
+    return {
+      status: 503,
+      body: { ok: false, error: "Stripe isn’t connected yet." },
+    };
   }
 
-  const base = appBaseUrl(req);
-  const session = await stripe.checkout.sessions.create({
-    mode: "subscription",
-    line_items: [{ price, quantity: 1 }],
-    success_url: `${base}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${base}/billing?canceled=1`,
-    client_reference_id: clientRef,
-    metadata: { plan, clientRef },
-    subscription_data: {
-      metadata: { plan, clientRef },
-    },
-    allow_promotion_codes: true,
-  });
+  try {
+    const listed = await stripe.prices.retrieve(price);
+    const expected = PLAN_CENTS[plan];
+    if (listed.unit_amount !== expected || listed.currency !== "usd") {
+      return {
+        status: 400,
+        body: { ok: false, error: "That price isn’t offered." },
+      };
+    }
 
-  return NextResponse.json({
-    ok: true,
-    demo: false,
-    url: session.url,
-    sessionId: session.id,
-  });
+    const base = appBaseUrl(req);
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      line_items: [{ price, quantity: 1 }],
+      success_url: `${base}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${base}/billing?canceled=1`,
+      client_reference_id: clientRef,
+      metadata: { plan, clientRef },
+      subscription_data: {
+        metadata: { plan, clientRef },
+      },
+    });
+
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        url: session.url,
+        sessionId: session.id,
+      },
+    };
+  } catch {
+    return {
+      status: 502,
+      body: { ok: false, error: "Stripe didn’t start checkout." },
+    };
+  }
 }

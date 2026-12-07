@@ -1,8 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { syncServerClock, serverNowISO } from "@/lib/clock";
+import {
+  clearOnboardingDraft,
+  readOnboardingDraft,
+  writeOnboardingDraft,
+} from "@/lib/draft";
+import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
 import {
@@ -44,37 +51,61 @@ export default function OnboardingPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const lock = useRef(false);
+  const locating = useRef(false);
 
   useEffect(() => {
     if (!hydrated || seeded) return;
-    setSeeded(true);
-    const profile = state.profile;
-    if (!profile) return;
-    if (profile.likes?.length) setLikes(profile.likes);
-    if (profile.willDo?.length) setWillDo(profile.willDo);
-    if (profile.hoursWanted) setHoursWanted(profile.hoursWanted);
-    if (profile.maxMinutes) setMaxMinutes(profile.maxMinutes);
-    if (profile.locationPref && profile.locationPref !== "near you") {
-      setCity(profile.locationPref);
+    const draft = readOnboardingDraft();
+    if (draft) {
+      setLikes(draft.likes);
+      setWillDo(draft.willDo);
+      setHoursWanted(draft.hoursWanted);
+      setMaxMinutes(draft.maxMinutes);
+      setCity(draft.city);
+      setGeo(draft.geo);
+    } else {
+      const profile = state.profile;
+      if (profile) {
+        if (profile.likes?.length) setLikes(profile.likes);
+        if (profile.willDo?.length) setWillDo(profile.willDo);
+        if (profile.hoursWanted) setHoursWanted(profile.hoursWanted);
+        if (profile.maxMinutes) setMaxMinutes(profile.maxMinutes);
+        if (profile.locationPref && profile.locationPref !== "near you") {
+          setCity(profile.locationPref);
+        }
+        if (profile.geo) setGeo(profile.geo);
+      }
     }
-    if (profile.geo) setGeo(profile.geo);
+    setSeeded(true);
   }, [hydrated, seeded, state.profile]);
 
-  const canSubmit = (city.trim().length > 1 || Boolean(geo)) && likes.length > 0 && willDo.length > 0;
+  useEffect(() => {
+    if (!seeded) return;
+    writeOnboardingDraft({ likes, willDo, hoursWanted, maxMinutes, city, geo });
+  }, [seeded, likes, willDo, hoursWanted, maxMinutes, city, geo]);
+
+  const cityName = city.trim();
+  const canSubmit = (cityName.length > 1 || Boolean(geo)) && likes.length > 0 && willDo.length > 0;
 
   function shareLocation() {
+    if (lock.current || locating.current) return;
+    locating.current = true;
     setStatus("asking…");
     if (!navigator.geolocation) {
+      locating.current = false;
       setStatus("this browser won’t share location. type a city.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        locating.current = false;
+        if (lock.current) return;
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         setGeo({ lat, lng });
         try {
-          const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+          const res = await fetchRetry(`/api/geocode?lat=${lat}&lng=${lng}`);
           if (res.ok) {
             const data = (await res.json()) as { label?: string };
             if (data.label) {
@@ -90,6 +121,7 @@ export default function OnboardingPage() {
         setStatus("got your location");
       },
       () => {
+        locating.current = false;
         setStatus("blocked or timed out. type a city.");
       },
       { enableHighAccuracy: false, timeout: 10000 },
@@ -97,12 +129,16 @@ export default function OnboardingPage() {
   }
 
   async function finish() {
-    if (!canSubmit || busy) return;
+    if (!canSubmit || lock.current) return;
+    const labelStart = city.trim();
+    if (!labelStart && !geo) return;
+    if (likes.length === 0 || willDo.length === 0) return;
+    lock.current = true;
     setBusy(true);
     setStatus(null);
     let lat = geo?.lat;
     let lng = geo?.lng;
-    let label = city.trim();
+    let label = labelStart;
     const known = knownCity(label);
     if (known) {
       label = known.label;
@@ -112,7 +148,7 @@ export default function OnboardingPage() {
       }
     } else if ((lat == null || lng == null) && label) {
       try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(label)}`);
+        const res = await fetchRetry(`/api/geocode?q=${encodeURIComponent(label)}`);
         const data = (await res.json()) as {
           lat?: number;
           lng?: number;
@@ -121,6 +157,7 @@ export default function OnboardingPage() {
         };
         if (!res.ok || typeof data.lat !== "number" || typeof data.lng !== "number") {
           setStatus(data.error || "couldn’t find that city.");
+          lock.current = false;
           setBusy(false);
           return;
         }
@@ -129,6 +166,7 @@ export default function OnboardingPage() {
         label = data.label || label;
       } catch {
         setStatus("couldn’t look up that city.");
+        lock.current = false;
         setBusy(false);
         return;
       }
@@ -137,9 +175,10 @@ export default function OnboardingPage() {
     const interests = [
       ...new Set(willDo.map((lane) => LANE_TO_INTEREST[lane])),
     ];
-    setProfile({
+    await syncServerClock();
+    const saved = setProfile({
       name: state.profile?.name || "",
-      locationPref: label || geo?.label || "near you",
+      locationPref: label || geo?.label || "",
       workStyle: "any",
       interests,
       likes,
@@ -147,17 +186,24 @@ export default function OnboardingPage() {
       hoursWanted,
       maxMinutes,
       resumeText: state.profile?.resumeText || "",
-      createdAt: state.profile?.createdAt || new Date().toISOString(),
+      createdAt: state.profile?.createdAt || serverNowISO(),
       geo:
         lat != null && lng != null
           ? {
               lat,
               lng,
               label: label || geo?.label,
-              updatedAt: new Date().toISOString(),
+              updatedAt: serverNowISO(),
             }
           : undefined,
     });
+    if (!saved) {
+      setStatus("type a city.");
+      lock.current = false;
+      setBusy(false);
+      return;
+    }
+    clearOnboardingDraft();
     router.push("/stack");
   }
 

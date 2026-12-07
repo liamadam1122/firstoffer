@@ -2,22 +2,68 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
+import { useStripeBilling } from "@/lib/billing-sync";
 import {
   FREE_TRACKER_VISIBLE,
   PLAN_COPY,
 } from "@/lib/entitlements";
-import { useAppState, useHasHydrated } from "@/lib/store";
+import { fetchRetry } from "@/lib/net";
+import { setBilling, useAppState, useHasHydrated } from "@/lib/store";
 
 function BillingInner() {
   const hydrated = useHasHydrated();
+  const billingReady = useStripeBilling();
   const state = useAppState();
   const params = useSearchParams();
   const canceled = params.get("canceled") === "1";
+  const [note, setNote] = useState<string | null>(null);
+  const [canceling, setCanceling] = useState(false);
+  const lock = useRef(false);
 
-  if (!hydrated) {
+  async function cancelPlan() {
+    if (lock.current) return;
+    lock.current = true;
+    setCanceling(true);
+    setNote(null);
+    try {
+      const res = await fetchRetry("/api/billing/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: state.billing.sessionId }),
+      });
+      const data = (await res.json()) as {
+        configured?: boolean;
+        active?: boolean;
+        ended?: boolean;
+        error?: string;
+      };
+      if (!data.configured) {
+        setBilling({ plan: "free", active: false });
+        setNote("Stripe isn’t connected.");
+        return;
+      }
+      if (data.ended) {
+        setBilling({ plan: "free", active: false });
+        setNote("Stripe ended it.");
+        return;
+      }
+      if (data.active === false) {
+        setBilling({ plan: "free", active: false });
+        return;
+      }
+      setNote(data.error || "Stripe still shows it as active.");
+    } catch {
+      setNote("Couldn’t reach Stripe.");
+    } finally {
+      lock.current = false;
+      setCanceling(false);
+    }
+  }
+
+  if (!hydrated || !billingReady) {
     return (
       <AppShell>
         <p className="py-24 text-[var(--muted)]">loading billing…</p>
@@ -40,6 +86,7 @@ function BillingInner() {
         {canceled && (
           <p className="notice mt-6">checkout canceled — nothing was charged.</p>
         )}
+        {note && <p className="notice mt-6">{note}</p>}
 
         {active ? (
           <div className="surface mt-8 px-5 py-6">
@@ -53,6 +100,14 @@ function BillingInner() {
             <Link href="/stack" className="btn-primary mt-6 inline-flex">
               back to swipe
             </Link>
+            <button
+              type="button"
+              className="btn-ghost mt-3"
+              onClick={() => void cancelPlan()}
+              disabled={canceling}
+            >
+              {canceling ? "asking Stripe…" : "cancel"}
+            </button>
           </div>
         ) : (
           <div className="mt-8 space-y-6">
