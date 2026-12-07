@@ -19,24 +19,22 @@ export function SwipeDeck({
   emptyTitle = "stack cleared",
   emptyBody = "that’s the pile for now. check tracker for anything you unlocked.",
 }: Props) {
-  const [exitDir, setExitDir] = useState<"left" | "right" | null>(null);
+  const [exit, setExit] = useState<{ id: string; dir: "left" | "right" } | null>(
+    null,
+  );
   const leaving = useRef(false);
   const current = jobs[0];
 
-  function skip(job: Job) {
+  function go(job: Job, dir: "left" | "right") {
     if (leaving.current) return;
     leaving.current = true;
-    setExitDir("left");
+    setExit({ id: job.id, dir });
     window.setTimeout(() => {
-      onSkip(job);
-      setExitDir(null);
+      if (dir === "left") onSkip(job);
+      else onLike(job);
+      setExit(null);
       leaving.current = false;
     }, 180);
-  }
-
-  function like(job: Job) {
-    if (leaving.current) return;
-    onLike(job);
   }
 
   if (!current) {
@@ -49,32 +47,32 @@ export function SwipeDeck({
   }
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[22rem] flex-col sm:mx-0 sm:max-w-md">
+    <div className="relative mx-auto flex w-full max-w-md flex-col">
       <div className="relative">
         <SwipeCard
           job={current}
-          exitDir={exitDir}
-          onSkip={() => skip(current)}
-          onLike={() => like(current)}
+          exitDir={exit?.id === current.id ? exit.dir : null}
+          onSkip={() => go(current, "left")}
+          onLike={() => go(current, "right")}
         />
       </div>
 
       <div className="btn-pair mt-4 flex items-center gap-3 sm:mt-7">
         <button
           type="button"
-          onClick={() => skip(current)}
-          className="btn-ghost h-12 flex-1"
-          aria-label="Skip"
+          onClick={() => go(current, "left")}
+          className="btn-ghost h-12 flex-1 text-sm"
+          aria-label="Nothing like this"
         >
-          skip
+          nothing like this
         </button>
         <button
           type="button"
-          onClick={() => like(current)}
-          className="btn-primary h-12 flex-[1.35]"
-          aria-label="Unlock docs"
+          onClick={() => go(current, "right")}
+          className="btn-primary h-12 flex-[1.2] text-sm"
+          aria-label="More like this"
         >
-          unlock docs
+          more like this
         </button>
       </div>
       <div className="mt-4 flex items-center justify-between gap-4">
@@ -133,15 +131,15 @@ function SwipeCard({
         <JobCardStatic job={job}>
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-3 top-3 rounded-[0.4rem] border border-[var(--pop)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--pop)]"
+            className="pointer-events-none absolute left-3 top-3 border-2 border-[var(--ink)] bg-[var(--pop)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
           >
-            apply
+            more
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-3 top-3 rounded-[0.4rem] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--ink)]"
+            className="pointer-events-none absolute right-3 top-3 border-2 border-[var(--ink)] bg-[var(--paper)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
           >
-            skip
+            nope
           </motion.div>
         </JobCardStatic>
       </motion.div>
@@ -159,58 +157,40 @@ export function JobCardStatic({
   locked?: boolean;
 }) {
   return (
-    <article className="sample-card relative flex h-full flex-col">
-      <div className="sample-card-top relative shrink-0">
-        <p className="eyebrow">
-          {job.kind === "role" ? job.type.replace("-", " ") : job.kind.replace("-", " ")}
-          {job.demoOnly ? " · sample" : ""}
-        </p>
-        <h2 className="mt-1 font-display text-[1.55rem] font-semibold text-[var(--ink)] sm:text-[1.9rem]">
-          {job.company}
-        </h2>
+    <article className="sample-card relative flex h-full min-h-[22rem] flex-col">
+      <div className="relative flex flex-1 flex-col gap-4 p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="eyebrow">first job</p>
+          {job.travelLabel && (
+            <p className="font-mono text-sm font-semibold text-[var(--ink)]">
+              {job.travelLabel}
+            </p>
+          )}
+        </div>
         {children}
-      </div>
-
-      <div
-        className={`flex flex-1 flex-col gap-2.5 p-4 sm:gap-3.5 sm:p-5 ${locked ? "select-none blur-[2.5px]" : ""}`}
-      >
         <div>
-          <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
+          <h2 className="font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
+            {job.company}
+          </h2>
+          <h3 className="mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
             {job.title}
           </h3>
-          <p className="mt-1.5 text-sm text-[var(--muted)]">
-            {job.location}
-            {job.remote ? " · remote ok" : ""}
-            {job.distanceKm != null ? ` · ~${job.distanceKm} km` : ""}
-            {job.payBand ? ` · ${job.payBand}` : ""}
-          </p>
         </div>
-
-        <p className="card-copy text-sm leading-relaxed text-[var(--ink-soft)]">
-          {job.matchWhy}
-        </p>
-
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {job.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-xs text-[var(--muted)]"
-            >
-              {tag}
-            </span>
-          ))}
+        <div className={locked ? "select-none blur-[2px]" : ""}>
+          {job.payBand ? (
+            <p className="pay-stamp">{job.payBand}</p>
+          ) : null}
+          {job.effort && (
+            <p className="mt-3 text-base font-semibold leading-snug text-[var(--ink)]">
+              {job.effort}
+            </p>
+          )}
         </div>
-
-        <p className="text-xs text-[var(--muted)]">
-          source: {job.sourceName}
-          {job.deadline ? ` · ${job.deadline}` : ""}
-        </p>
       </div>
-
       {locked && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-28 flex items-end bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
           <p className="text-sm font-semibold text-[var(--ink)]">
-            weekly or monthly opens this card
+            weekly or monthly opens the rest
           </p>
         </div>
       )}

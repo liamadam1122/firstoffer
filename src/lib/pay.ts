@@ -24,6 +24,46 @@ export function extractStatedPay(htmlOrText: string | null | undefined): string 
   if (!htmlOrText) return undefined;
   const raw = decodeEntities(htmlOrText);
 
+  const zones = [
+    ...raw.matchAll(
+      /US Zone \d:\s*\$([\d.]+)\s*[-–]\s*\$([\d.]+)\s*per hour/gi,
+    ),
+  ];
+  if (zones.length) {
+    const nums = zones
+      .flatMap((zone) => [Number(zone[1]), Number(zone[2])])
+      .filter((n) => Number.isFinite(n));
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    const money = (n: number) =>
+      Number.isInteger(n) ? String(n) : n.toFixed(2);
+    return `$${money(min)}–$${money(max)} / hr`;
+  }
+
+  const dollarHour = raw.match(
+    /\$\s*([\d,.]+)\s*[-–]\s*\$?\s*([\d,.]+)\s*\/?\s*(?:hr|hour)/i,
+  );
+  if (dollarHour) {
+    const tidy = (value: string) => value.replace(/\.00$/, "");
+    const around = raw.slice(
+      dollarHour.index ?? 0,
+      (dollarHour.index ?? 0) + dollarHour[0].length + 24,
+    );
+    const tips = /plus tips/i.test(around) ? " plus tips" : "";
+    return `$${tidy(dollarHour[1])}–$${tidy(dollarHour[2])} / hr${tips}`;
+  }
+
+  const euroRange = raw.match(
+    /€\s*([\d.]+,\d{2})\s*en\s*€\s*([\d.]+,\d{2})[\s\S]{0,48}per uur/i,
+  );
+  if (euroRange) return `€${euroRange[1]}–€${euroRange[2]} / hr`;
+
+  const euroHour = raw.match(/€\s*([\d.]+,\d{2})\s*per uur/i);
+  if (euroHour) return `€${euroHour[1]} / hr`;
+
+  const euroMonth = raw.match(/€\s*([\d.]+),-?\s*per maand/i);
+  if (euroMonth) return `€${euroMonth[1]} / mo`;
+
   const widget = raw.match(
     /class="pay-range"[^>]*>\s*<span>\$?\s*([\d,.]+)<\/span>\s*<span[^>]*>[^<]*<\/span>\s*<span>\$?\s*([\d,.]+)\s*(?:USD)?<\/span>/i,
   );

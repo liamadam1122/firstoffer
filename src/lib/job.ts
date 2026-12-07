@@ -27,6 +27,12 @@ export type Job = {
   lat?: number;
   lng?: number;
   distanceKm?: number;
+  /** Load copied from the posting: hours, weeks, or side job. */
+  effort?: string;
+  /** Top of a stated weekly hour range. Omitted when the posting is silent. */
+  statedHoursMax?: number;
+  /** "~12 min" from coordinates, otherwise the neighborhood or city. */
+  travelLabel?: string;
   verifiedAt?: string;
 };
 

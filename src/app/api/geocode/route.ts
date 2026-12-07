@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { reverseGeocode } from "@/lib/nearby";
+import { knownCity } from "@/lib/places";
 
 type Hit = {
   name: string;
@@ -15,7 +17,27 @@ function label(hit: Hit) {
 }
 
 export async function GET(req: Request) {
-  const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
+  const params = new URL(req.url).searchParams;
+  const lat = Number(params.get("lat"));
+  const lng = Number(params.get("lng"));
+  if (
+    params.has("lat") &&
+    params.has("lng") &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+  ) {
+    const geo = await reverseGeocode(lat, lng);
+    const known = knownCity(geo.city || geo.label);
+    return NextResponse.json({
+      lat,
+      lng,
+      label: known?.label || geo.city || geo.label,
+    });
+  }
+
+  const q = params.get("q")?.trim() ?? "";
   if (q.length < 2 || q.length > 80) {
     return NextResponse.json({ error: "Type a city name." }, { status: 400 });
   }
@@ -24,6 +46,15 @@ export async function GET(req: Request) {
       { error: "That’s not a city. Type a city, or share location." },
       { status: 400 },
     );
+  }
+
+  const known = knownCity(q);
+  if (known) {
+    return NextResponse.json({
+      lat: known.lat,
+      lng: known.lng,
+      label: known.label,
+    });
   }
 
   try {

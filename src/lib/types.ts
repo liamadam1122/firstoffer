@@ -10,6 +10,37 @@ export type Interest =
   | "ai"
   | "ops";
 
+export type Lane =
+  | "food"
+  | "bikes"
+  | "shops"
+  | "design"
+  | "code"
+  | "numbers"
+  | "people"
+  | "outdoors";
+
+export type HoursWanted = "few" | "shifts" | "part";
+
+export const LANE_OPTIONS: { id: Lane; label: string }[] = [
+  { id: "food", label: "food" },
+  { id: "bikes", label: "bikes" },
+  { id: "shops", label: "shops" },
+  { id: "design", label: "design" },
+  { id: "code", label: "code" },
+  { id: "numbers", label: "numbers" },
+  { id: "people", label: "people" },
+  { id: "outdoors", label: "outdoors" },
+];
+
+export const HOUR_OPTIONS: { id: HoursWanted; label: string }[] = [
+  { id: "few", label: "a few hours" },
+  { id: "shifts", label: "a couple shifts" },
+  { id: "part", label: "part of the week" },
+];
+
+export const MINUTE_OPTIONS = [10, 15, 20] as const;
+
 export type WorkStyle = "remote" | "hybrid" | "onsite" | "any";
 
 export type ApplicationStatus =
@@ -24,6 +55,14 @@ export type Profile = {
   locationPref: string;
   workStyle: WorkStyle;
   interests: Interest[];
+  /** What they like doing. */
+  likes?: Lane[];
+  /** What they'll actually do. */
+  willDo?: Lane[];
+  /** How much work they want. */
+  hoursWanted?: HoursWanted;
+  /** Longest trip they'll take, in minutes. */
+  maxMinutes?: (typeof MINUTE_OPTIONS)[number];
   resumeText: string;
   createdAt: string;
   /** Browser geolocation when the user shares it */
@@ -80,6 +119,16 @@ export const INTEREST_OPTIONS: { id: Interest; label: string }[] = [
   { id: "ai", label: "AI / ML" },
   { id: "ops", label: "Ops" },
 ];
+
+export function profileReady(profile: Profile | null | undefined): boolean {
+  if (!profile) return false;
+  const lanes = profile.willDo?.length || profile.interests.length;
+  const city = profile.locationPref?.trim() ?? "";
+  const named =
+    city.length > 1 && !/^(near me|remote|anywhere)$/i.test(city);
+  const pinned = Boolean(profile.geo && Number.isFinite(profile.geo.lat));
+  return Boolean(lanes && profile.maxMinutes && (named || pinned));
+}
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   ready: "Ready to apply",

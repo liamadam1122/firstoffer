@@ -49,10 +49,8 @@ export default function TrackerPage() {
     <AppShell>
       <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="page-title">tracker</h1>
-          <p className="page-lede mt-4">
-            roles you unlocked docs for. change the status when you send the application.
-          </p>
+          <h1 className="page-title">saved</h1>
+          <p className="page-lede mt-4">jobs you marked more like this.</p>
         </div>
         <div className="btn-row flex gap-2">
           <Link href="/stack" className="btn-primary text-sm">
@@ -76,13 +74,13 @@ export default function TrackerPage() {
         <div className="empty-state">
           <p className="page-title">empty so far</p>
           <p className="page-lede mt-3">
-            right-swipe a role and it lands here with the docs attached.
+            right-swipe a job when it’s more like what you want. it lands here.
           </p>
           <Link
-            href={state.profile?.resumeText ? "/stack" : "/onboarding"}
+            href={state.profile ? "/stack" : "/onboarding"}
             className="btn-primary mt-7 w-fit"
           >
-            {state.profile?.resumeText ? "open stack" : "get started"}
+            {state.profile ? "back to swipe" : "get started"}
           </Link>
         </div>
       ) : (
@@ -97,9 +95,8 @@ export default function TrackerPage() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <p className="eyebrow">
-                        {job.kind === "role"
-                          ? job.type.replace("-", " ")
-                          : job.kind.replace("-", " ")}
+                        first job
+                        {job.payBand ? ` · ${job.payBand}` : ""}
                       </p>
                       <h2 className="mt-1 font-display text-2xl font-semibold text-[var(--ink)]">
                         {job.company}
@@ -163,9 +160,9 @@ export default function TrackerPage() {
             <div className="mt-8">
               <Paywall
                 clientRef={state.clientRef}
-                hook={`you’ve got ${hiddenCount} more saved apply${hiddenCount === 1 ? "" : "s"} tucked away.`}
-                title="see the rest of your tracker"
-                body={`free shows ${FREE_TRACKER_VISIBLE} rows. weekly or monthly opens the full list so you can keep status + checklists in one place.`}
+                hook={`you’ve got ${hiddenCount} more saved.`}
+                title="see the rest of your list"
+                body={`free shows ${FREE_TRACKER_VISIBLE}. weekly is $4. monthly is $12.`}
               />
             </div>
           )}

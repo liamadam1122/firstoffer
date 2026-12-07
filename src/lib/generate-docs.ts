@@ -50,7 +50,7 @@ function bulletsForJob(job: Job, skills: string[], resume: string): string[] {
       : job.type === "new-grad"
         ? "new grad"
         : job.type === "help"
-          ? "local help / volunteer"
+          ? "first job"
           : "early-career";
 
   return [

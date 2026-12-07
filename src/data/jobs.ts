@@ -1,3 +1,4 @@
+import { FIRST_JOB_FALLBACKS } from "@/data/first-jobs";
 import type { Job } from "@/lib/job";
 
 /**
@@ -6,9 +7,9 @@ import type { Job } from "@/lib/job";
  * - Live listings come from /api/jobs (Greenhouse + Lever + Remotive public APIs).
  * - FALLBACK_JOBS are real postings we verified against official boards.
  *   Pay is omitted unless the posting stated it at verification time.
- * - NEARBY_HELP_SAMPLES are real public help-wanted / volunteer boards.
- *   They are labeled demoOnly and used only when Adzuna keys are missing
- *   or as a short honest sample around the user’s coords.
+ * - The swipe deck uses paid first jobs and internships only.
+ *   Saved copies live in first-jobs.ts. Pay is omitted when the posting
+ *   didn't state it.
  * - We never invent salaries, employers, or roles.
  */
 
@@ -221,224 +222,12 @@ export const FALLBACK_JOBS: Job[] = [
   },
 ];
 
-/**
- * Real public help / volunteer boards with approximate city coords.
- * Used as an honest nearby demo when Adzuna isn’t configured.
- * Clearly labeled demoOnly — never invents pay.
- */
-export const NEARBY_HELP_SAMPLES: Job[] = [
-  {
-    id: "help-sfpl-volunteer",
-    company: "San Francisco Public Library",
-    title: "Volunteer with SFPL",
-    location: "San Francisco, CA",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Volunteer page for the San Francisco Public Library.",
-    deadline: "ongoing",
-    snippet:
-      "SFPL’s volunteer page — tutoring, shelving, events.",
-    requirements: ["Check SFPL volunteer page for current needs"],
-    applyUrl: "https://sfpl.org/about-us/support-sfpl/volunteer",
-    sourceUrl: "https://sfpl.org/about-us/support-sfpl/volunteer",
-    sourceName: "SFPL official",
-    accent: "#5B8A72",
-    demoOnly: true,
-    lat: 37.7793,
-    lng: -122.4192,
-    verifiedAt: VERIFIED_AT,
-  },
-  {
-    id: "help-redcross-volunteer",
-    company: "American Red Cross",
-    title: "Find volunteer opportunities",
-    location: "United States (local chapters)",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "national org with open local volunteer asks — filter by your city on their site.",
-    deadline: "ongoing",
-    snippet:
-      "Red Cross lists open volunteer roles by chapter.",
-    requirements: ["Pick a role on redcross.org for your area"],
-    applyUrl: "https://www.redcross.org/volunteer/volunteer-opportunities.html",
-    sourceUrl: "https://www.redcross.org/volunteer/volunteer-opportunities.html",
-    sourceName: "American Red Cross",
-    accent: "#C47B5A",
-    demoOnly: true,
-    lat: 38.9072,
-    lng: -77.0369,
-    verifiedAt: VERIFIED_AT,
-  },
-  {
-    id: "help-nyc-parks-volunteer",
-    company: "NYC Parks",
-    title: "Volunteer with NYC Parks",
-    location: "New York, NY",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Volunteer page for NYC Parks.",
-    deadline: "ongoing",
-    snippet:
-      "NYC Parks volunteer page — planting, stewardship, events.",
-    requirements: ["See NYC Parks volunteer listings"],
-    applyUrl: "https://www.nycgovparks.org/opportunities/volunteer",
-    sourceUrl: "https://www.nycgovparks.org/opportunities/volunteer",
-    sourceName: "NYC Parks",
-    accent: "#4F6F8C",
-    demoOnly: true,
-    lat: 40.7829,
-    lng: -73.9654,
-    verifiedAt: VERIFIED_AT,
-  },
-  {
-    id: "help-vca-amsterdam",
-    company: "Vrijwilligers Centrale Amsterdam",
-    title: "Vrijwilligerswerk in Amsterdam",
-    location: "Rozenstraat 206, Amsterdam",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Volunteer centre for Amsterdam. Roles are listed on their vacancy bank.",
-    deadline: "ongoing",
-    snippet: "VCA matches volunteers with organisations in Amsterdam.",
-    requirements: ["See the VCA vacancy bank"],
-    applyUrl: "https://vacaturebank.vca.nu/",
-    sourceUrl: "https://vacaturebank.vca.nu/",
-    sourceName: "VCA",
-    accent: "#3F6B63",
-    demoOnly: true,
-    lat: 52.372073,
-    lng: 4.8773875,
-    verifiedAt: "2026-12-07",
-  },
-  {
-    id: "help-regenboog-amsterdam",
-    company: "De Regenboog Groep",
-    title: "Vrijwilligerswerk in Amsterdam",
-    location: "Oosterdokskade, Amsterdam",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Volunteer roles at De Regenboog Groep in Amsterdam.",
-    deadline: "ongoing",
-    snippet: "De Regenboog Groep lists volunteer roles in Amsterdam.",
-    requirements: ["See their Amsterdam volunteer page"],
-    applyUrl: "https://www.deregenboog.org/nl/vrijwilligerswerk-amsterdam",
-    sourceUrl: "https://www.deregenboog.org/nl/vrijwilligerswerk-amsterdam",
-    sourceName: "De Regenboog Groep",
-    accent: "#6A7F5A",
-    demoOnly: true,
-    lat: 52.376312,
-    lng: 4.9102502,
-    verifiedAt: "2026-12-07",
-  },
-  {
-    id: "help-redcross-amsterdam",
-    company: "Rode Kruis Amsterdam-Amstelland",
-    title: "Vrijwilligersvacatures",
-    location: "Valkenburgerstraat 24, Amsterdam",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Volunteer vacancies for Red Cross Amsterdam-Amstelland.",
-    deadline: "ongoing",
-    snippet: "The Amsterdam-Amstelland district posts volunteer vacancies.",
-    requirements: ["See the district vacancy list"],
-    applyUrl: "https://www.rodekruis.nl/amsterdam-amstelland/vacatures/",
-    sourceUrl: "https://www.rodekruis.nl/amsterdam-amstelland/vacatures/",
-    sourceName: "Rode Kruis Amsterdam-Amstelland",
-    accent: "#C47B5A",
-    demoOnly: true,
-    lat: 52.3703022,
-    lng: 4.9082737,
-    verifiedAt: "2026-12-07",
-  },
-  {
-    id: "help-handson-bayarea",
-    company: "HandsOn Bay Area",
-    title: "Local volunteer projects",
-    location: "San Francisco Bay Area, CA",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Bay Area nonprofits post projects on HandsOn Bay Area.",
-    deadline: "rolling",
-    snippet:
-      "HandsOn Bay Area lists local volunteer projects from nonprofits.",
-    requirements: ["Browse open projects on their site"],
-    applyUrl: "https://www.handsonbayarea.org/",
-    sourceUrl: "https://www.handsonbayarea.org/",
-    sourceName: "HandsOn Bay Area",
-    accent: "#6A7F5A",
-    demoOnly: true,
-    lat: 37.7749,
-    lng: -122.4194,
-    verifiedAt: VERIFIED_AT,
-  },
-  {
-    id: "help-volunteer-gov",
-    company: "Volunteer.gov",
-    title: "Federal & partner volunteer openings",
-    location: "United States (search by state)",
-    remote: false,
-    type: "help",
-    kind: "volunteer",
-    tags: ["ops", "local"],
-    matchWhy: "Federal and partner volunteer openings. Search by state on their site.",
-    deadline: "varies",
-    snippet:
-      "Volunteer.gov lists public land and partner volunteer openings. Search near you on their site.",
-    requirements: ["Filter by state / interest on volunteer.gov"],
-    applyUrl: "https://www.volunteer.gov/",
-    sourceUrl: "https://www.volunteer.gov/",
-    sourceName: "Volunteer.gov",
-    accent: "#3F6B63",
-    demoOnly: true,
-    lat: 39.8283,
-    lng: -98.5795,
-    verifiedAt: VERIFIED_AT,
-  },
-  {
-    id: "help-idealist-volunteer",
-    company: "Idealist",
-    title: "Nonprofit jobs & volunteer asks",
-    location: "Worldwide (local filters)",
-    remote: true,
-    type: "help",
-    kind: "help-wanted",
-    tags: ["ops", "business", "local"],
-    matchWhy: "nonprofits post open roles and volunteer needs publicly on Idealist.",
-    deadline: "rolling",
-    snippet:
-      "Public board of nonprofit jobs and volunteer asks. Filter by location on their site.",
-    requirements: ["Search Idealist near your city"],
-    applyUrl: "https://www.idealist.org/en/jobs",
-    sourceUrl: "https://www.idealist.org/en/jobs",
-    sourceName: "Idealist",
-    accent: "#7A5E78",
-    demoOnly: true,
-    lat: 40.7128,
-    lng: -74.006,
-    verifiedAt: VERIFIED_AT,
-  },
-];
-
 /** @deprecated use FALLBACK_JOBS + live /api/jobs — kept name for older imports during migration */
 export const SEED_JOBS = FALLBACK_JOBS;
 
 const catalog = new Map<string, Job>([
   ...FALLBACK_JOBS.map((j) => [j.id, j] as const),
-  ...NEARBY_HELP_SAMPLES.map((j) => [j.id, j] as const),
+  ...FIRST_JOB_FALLBACKS.map((j) => [j.id, j] as const),
 ]);
 
 export function getJobById(id: string): Job | undefined {
