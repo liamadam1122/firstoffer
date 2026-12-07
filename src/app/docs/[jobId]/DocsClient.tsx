@@ -21,6 +21,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
   const state = useAppState();
   const [tab, setTab] = useState<Tab>("resume");
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
 
   const job = state.jobCatalog[jobId] || getJobById(jobId);
   const application = useMemo(
@@ -62,7 +63,27 @@ export function DocsClient({ jobId }: { jobId: string }) {
         : application.docs.checklist.map((step, i) => `${i + 1}. ${step}`).join("\n");
 
   async function copyActive() {
-    await navigator.clipboard.writeText(activeText);
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(activeText);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = activeText;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.left = "0";
+      area.style.top = "0";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      if (!ok) {
+        setCopyError(true);
+        return;
+      }
+    }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }
@@ -88,7 +109,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
                 href={job.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[var(--lime)] underline-offset-2 hover:underline"
+                className="text-[var(--pop)] underline-offset-2 hover:underline"
               >
                 source
               </a>
@@ -110,8 +131,8 @@ export function DocsClient({ jobId }: { jobId: string }) {
             type="button"
             className={`px-1 pb-1 text-sm transition ${
               tab === id
-                ? "text-[var(--lime)]"
-                : "text-[var(--muted)] hover:text-[var(--cream)]"
+                ? "font-semibold text-[var(--pop)]"
+                : "text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
             onClick={() => setTab(id)}
           >
@@ -127,9 +148,9 @@ export function DocsClient({ jobId }: { jobId: string }) {
               {application.docs.checklist.map((step, index) => (
                 <li
                   key={step}
-                  className="flex gap-4 px-4 py-4 text-sm leading-relaxed text-[rgba(236,238,242,0.82)]"
+                  className="flex gap-4 px-4 py-4 text-sm leading-relaxed text-[var(--ink-soft)]"
                 >
-                  <span className="font-display text-[var(--lime)]">{index + 1}</span>
+                  <span className="font-display text-[var(--pop)]">{index + 1}</span>
                   <span>{step}</span>
                 </li>
               ))}
@@ -156,6 +177,9 @@ export function DocsClient({ jobId }: { jobId: string }) {
             <button type="button" className="btn-ghost" onClick={copyActive}>
               {copied ? "copied" : "copy"}
             </button>
+            {copyError && (
+              <p className="notice w-full">couldn’t copy. select the text and copy it.</p>
+            )}
             <a
               href={job.applyUrl}
               target="_blank"
@@ -174,15 +198,15 @@ export function DocsClient({ jobId }: { jobId: string }) {
 
         <aside className="space-y-8 lg:border-l lg:border-[var(--line)] lg:pl-8">
           <div>
-            <p className="font-display text-xl text-[var(--cream)]">why it matched</p>
-            <p className="mt-3 text-sm leading-relaxed text-[rgba(236,238,242,0.72)]">
+            <p className="font-display text-xl font-semibold text-[var(--ink)]">why it matched</p>
+            <p className="mt-3 text-sm leading-relaxed text-[var(--ink-soft)]">
               {job.matchWhy}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{job.snippet}</p>
-            <ul className="mt-5 space-y-2 text-sm text-[rgba(236,238,242,0.75)]">
+              <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
               {job.requirements.map((req) => (
                 <li key={req} className="flex gap-2">
-                  <span className="text-[var(--lime)]">–</span>
+                  <span className="text-[var(--pop)]">–</span>
                   {req}
                 </li>
               ))}
@@ -190,9 +214,9 @@ export function DocsClient({ jobId }: { jobId: string }) {
           </div>
 
           <div>
-            <p className="text-sm font-medium text-[var(--cream)]">you submit</p>
+            <p className="text-sm font-semibold text-[var(--ink)]">you submit</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              firstoffer never auto-applies or bots LinkedIn. open their careers page and send it yourself.
+              open their careers page and send it yourself.
             </p>
             <div className="mt-4 flex flex-wrap gap-4">
               <Link href="/stack" className="btn-text text-sm">

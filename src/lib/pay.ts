@@ -9,6 +9,8 @@ function decodeEntities(input: string): string {
       .replace(/&gt;/g, ">")
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&#160;/g, " ")
       .replace(/&amp;/g, "&")
       .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
         String.fromCharCode(parseInt(hex, 16)),
@@ -30,7 +32,7 @@ export function extractStatedPay(htmlOrText: string | null | undefined): string 
     const b = widget[2];
     const around = raw.slice(Math.max(0, (widget.index ?? 0) - 220), (widget.index ?? 0) + 80);
     const hourly = /hourly|per hour|\/\s*hr/i.test(around);
-    const unit = hourly ? " / hr" : " (as posted)";
+    const unit = hourly ? " / hr" : "";
     if (a === b) return `$${a}${hourly ? " / hr" : " USD"}`;
     return `$${a}–$${b}${unit}`;
   }
@@ -39,7 +41,7 @@ export function extractStatedPay(htmlOrText: string | null | undefined): string 
     /US Zone 1:\s*(\$[\d.]+)\s*[-–]\s*(\$[\d.]+)\s*per hour/i,
   );
   if (zone) {
-    return `${zone[1]}–${zone[2]} / hr (US Zone 1 as posted)`;
+    return `${zone[1]}–${zone[2]} / hr`;
   }
 
   const range = raw.match(
@@ -54,7 +56,7 @@ export function extractStatedPay(htmlOrText: string | null | undefined): string 
           ? " / mo"
           : unit.includes("yr") || unit.includes("year") || unit.includes("annual")
             ? " / yr"
-            : " (as posted)";
+            : "";
     const right = range[2].startsWith("$") ? range[2] : `$${range[2]}`;
     return `${range[1]}–${right}${suffix}`;
   }

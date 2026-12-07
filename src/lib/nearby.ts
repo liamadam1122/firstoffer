@@ -103,7 +103,7 @@ async function fetchAdzunaNearby(
         typeof hit.salary_max === "number" &&
         hit.salary_max > 0;
       const payBand = hasStated
-        ? `$${Math.round(hit.salary_min!)}–$${Math.round(hit.salary_max!)} (as posted)`
+        ? `$${Math.round(hit.salary_min!)}–$${Math.round(hit.salary_max!)}`
         : undefined;
       const jobLat = hit.latitude;
       const jobLng = hit.longitude;
@@ -169,7 +169,7 @@ export async function loadNearbyHelp(opts: {
         place: geo.label,
         radiusKm,
         mode: "adzuna",
-        note: "Live Adzuna results near you. Pay only when Adzuna marks salary as not predicted.",
+        note: "Listings near you.",
         adzunaConfigured: true,
       };
     }
@@ -193,8 +193,8 @@ export async function loadNearbyHelp(opts: {
     radiusKm,
     mode: "demo-sample",
     note: configured
-      ? "Adzuna returned nothing nearby — showing labeled demo samples with real source links."
-      : "Demo nearby sample (real public boards). Set ADZUNA_APP_ID + ADZUNA_APP_KEY for live local results. Never invents pay.",
+      ? "Nothing came back nearby. Showing sample cards from public boards."
+      : "Sample cards from public boards, sorted by distance.",
     adzunaConfigured: configured,
   };
 }

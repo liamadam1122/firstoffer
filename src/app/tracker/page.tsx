@@ -74,10 +74,10 @@ export default function TrackerPage() {
       </div>
 
       {state.applications.length === 0 ? (
-        <div className="flex flex-1 flex-col justify-center border border-dashed border-[var(--line-strong)] px-6 py-16">
+        <div className="empty-state">
           <p className="page-title">empty so far</p>
           <p className="page-lede mt-3">
-            right-swipe something real and it lands here with the docs attached.
+            right-swipe a role and it lands here with the docs attached.
           </p>
           <Link
             href={state.profile?.resumeText ? "/stack" : "/onboarding"}
@@ -102,7 +102,7 @@ export default function TrackerPage() {
                           ? job.type.replace("-", " ")
                           : job.kind.replace("-", " ")}
                       </p>
-                      <h2 className="mt-1 font-display text-2xl text-[var(--cream)]">
+                      <h2 className="mt-1 font-display text-2xl font-semibold text-[var(--ink)]">
                         {job.company}
                       </h2>
                       <p className="mt-1 text-sm text-[var(--muted)]">{job.title}</p>

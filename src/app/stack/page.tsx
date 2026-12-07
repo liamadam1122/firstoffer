@@ -60,9 +60,7 @@ export default function StackPage() {
 
   const [mode, setMode] = useState<Mode>("roles");
   const [jobs, setJobs] = useState<Job[]>(FALLBACK_JOBS);
-  const [jobsNote, setJobsNote] = useState(
-    "showing verified fallbacks while live boards load…",
-  );
+  const [jobsNote, setJobsNote] = useState("loading boards…");
   const [jobsLive, setJobsLive] = useState(false);
   const [nearby, setNearby] = useState<Job[]>([]);
   const [nearbyNote, setNearbyNote] = useState<string | null>(null);
@@ -90,13 +88,13 @@ export default function StackPage() {
         } else {
           setJobs(FALLBACK_JOBS);
           rememberJobs(FALLBACK_JOBS);
-          setJobsNote("using verified fallback postings");
+          setJobsNote("showing saved postings");
         }
       } catch {
         if (!cancelled) {
           setJobs(FALLBACK_JOBS);
           rememberJobs(FALLBACK_JOBS);
-          setJobsNote("offline — verified fallback postings only");
+          setJobsNote("couldn’t reach the boards. showing saved postings.");
         }
       }
     })();
@@ -250,10 +248,8 @@ export default function StackPage() {
     <AppShell>
       <div className="mb-6 flex flex-col gap-5 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">
-            {jobsLive ? "live boards" : "verified fallback"} · we don’t invent jobs or pay
-          </p>
-          <h1 className="page-title mt-2">swipe real openings</h1>
+          <p className="eyebrow">{jobsLive ? "boards" : "saved postings"}</p>
+          <h1 className="page-title mt-2">your stack</h1>
         </div>
         <p className="max-w-[16rem] text-sm leading-relaxed text-[var(--muted)] sm:text-right">
           {jobsNote}
@@ -272,8 +268,8 @@ export default function StackPage() {
             type="button"
             className={`-mb-px border-b-2 px-3 py-2 text-sm transition ${
               mode === id
-                ? "border-[var(--lime)] text-[var(--cream)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--cream)]"
+                ? "border-[var(--pop)] font-semibold text-[var(--ink)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
             onClick={() => {
               setMode(id);
@@ -327,9 +323,9 @@ export default function StackPage() {
           {browsedPastFree ? (
             <Paywall
               clientRef={state.clientRef}
-              hook="you burned through the free cards on real postings — next ones stay behind the weekly/monthly unlock."
+              hook="you used the free cards. the next ones are on weekly or monthly."
               title="want the rest of the stack?"
-              body="you already saw we’re not inventing Shopify fantasy salaries. paid keeps feeding real boards + nearby help asks + more doc unlocks."
+              body="weekly or monthly keeps new cards coming, opens the full nearby scan, and adds more doc unlocks."
             />
           ) : (
             <SwipeDeck
@@ -347,8 +343,7 @@ export default function StackPage() {
         <div className="space-y-6">
           <div className="max-w-xl">
             <p className="page-lede">
-              places near you that publicly asked for help — volunteer boards, local open
-              asks, real postings. not invented remote salaries.
+              places near you that asked for help — volunteer boards and local openings.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <button
@@ -366,7 +361,7 @@ export default function StackPage() {
               )}
             </div>
             {geoError && (
-              <p className="mt-3 text-sm text-[var(--coral)]">{geoError}</p>
+              <p className="notice mt-3">{geoError}</p>
             )}
             {nearbyNote && (
               <p className="mt-3 text-sm text-[var(--muted)]">{nearbyNote}</p>

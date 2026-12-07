@@ -24,7 +24,7 @@ export function SwipeDeck({
 
   if (!current) {
     return (
-      <div className="flex flex-1 flex-col justify-center border border-dashed border-[var(--line-strong)] px-6 py-16">
+      <div className="empty-state">
         <p className="page-title">{emptyTitle}</p>
         <p className="page-lede mt-3">{emptyBody}</p>
       </div>
@@ -32,15 +32,14 @@ export function SwipeDeck({
   }
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[22rem] flex-1 flex-col sm:mx-0 sm:max-w-md">
-      <div className="relative min-h-[28rem] flex-1 sm:min-h-[31rem]">
+    <div className="relative mx-auto flex w-full max-w-[22rem] flex-col sm:mx-0 sm:max-w-md">
+      <div className="relative">
         {jobs.slice(0, 2).map((job, index) => (
           <div
             key={job.id}
-            className="absolute inset-0"
+            className={index === 0 ? "relative z-10" : "absolute inset-0 z-0"}
             style={{
-              zIndex: 10 - index,
-              transform: index === 0 ? undefined : `translate(10px, 10px)`,
+              transform: index === 0 ? undefined : "translate(10px, 10px)",
               opacity: index === 0 ? 1 : 0.35,
             }}
           >
@@ -70,7 +69,7 @@ export function SwipeDeck({
         ))}
       </div>
 
-      <div className="mt-7 flex items-center gap-3">
+      <div className="btn-pair mt-7 flex items-center gap-3">
         <button
           type="button"
           onClick={() => {
@@ -80,7 +79,7 @@ export function SwipeDeck({
               setExitDir(null);
             }, 200);
           }}
-          className="h-12 flex-1 border border-[var(--line-strong)] bg-transparent text-sm text-[var(--coral)] transition hover:bg-[rgba(217,120,98,0.08)]"
+          className="btn-ghost h-12 flex-1"
           aria-label="Skip"
         >
           skip
@@ -94,7 +93,7 @@ export function SwipeDeck({
               setExitDir(null);
             }, 200);
           }}
-          className="h-12 flex-[1.35] bg-[var(--lime)] text-sm font-semibold text-[var(--ink)] transition hover:brightness-105"
+          className="btn-primary h-12 flex-[1.35]"
           aria-label="Like and tailor docs"
         >
           unlock docs →
@@ -143,18 +142,18 @@ function SwipeCard({
               : { x: 0, opacity: 1 }
         }
         transition={{ type: "spring", stiffness: 320, damping: 32 }}
-        className="absolute inset-0 cursor-grab active:cursor-grabbing"
+        className="relative cursor-grab active:cursor-grabbing"
       >
         <JobCardStatic job={job}>
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-4 top-4 border border-[var(--lime)] bg-[var(--ink)]/50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--lime)]"
+            className="pointer-events-none absolute left-4 top-4 rounded-[0.4rem] border border-[var(--pop)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--pop)]"
           >
             apply
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-4 top-4 border border-[var(--coral)] bg-[var(--ink)]/50 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--coral)]"
+            className="pointer-events-none absolute right-4 top-4 rounded-[0.4rem] border border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-[var(--ink)]"
           >
             skip
           </motion.div>
@@ -174,19 +173,14 @@ export function JobCardStatic({
   locked?: boolean;
 }) {
   return (
-    <article className="relative flex h-full flex-col overflow-hidden border border-[var(--line-strong)] bg-[var(--panel)]">
-      <div
-        className="relative h-28 shrink-0 sm:h-32"
-        style={{
-          background: `linear-gradient(145deg, ${job.accent}88, var(--panel) 75%)`,
-        }}
-      >
+    <article className="sample-card relative flex h-full flex-col">
+      <div className="sample-card-top relative h-28 shrink-0 sm:h-32">
         <div className="absolute bottom-4 left-5 right-5">
           <p className="eyebrow">
             {job.kind === "role" ? job.type.replace("-", " ") : job.kind.replace("-", " ")}
-            {job.demoOnly ? " · demo sample" : ""}
+            {job.demoOnly ? " · sample" : ""}
           </p>
-          <h2 className="mt-1 font-display text-[1.7rem] font-extrabold text-[var(--cream)] sm:text-[1.9rem]">
+          <h2 className="mt-1 font-display text-[1.7rem] font-semibold text-[var(--ink)] sm:text-[1.9rem]">
             {job.company}
           </h2>
         </div>
@@ -197,26 +191,26 @@ export function JobCardStatic({
         className={`flex flex-1 flex-col gap-3.5 p-5 ${locked ? "select-none blur-[2.5px]" : ""}`}
       >
         <div>
-          <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--cream)]">
+          <h3 className="text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
             {job.title}
           </h3>
           <p className="mt-1.5 text-sm text-[var(--muted)]">
             {job.location}
             {job.remote ? " · remote ok" : ""}
             {job.distanceKm != null ? ` · ~${job.distanceKm} km` : ""}
-            {job.payBand ? ` · ${job.payBand}` : " · pay not stated"}
+            {job.payBand ? ` · ${job.payBand}` : ""}
           </p>
         </div>
 
-        <p className="text-sm leading-relaxed text-[rgba(236,238,242,0.76)]">
+        <p className="card-copy text-sm leading-relaxed text-[var(--ink-soft)]">
           {job.matchWhy}
         </p>
 
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+        <div className="flex flex-wrap gap-1.5 pt-1">
           {job.tags.map((tag) => (
             <span
               key={tag}
-              className="border border-[var(--line)] px-2 py-0.5 text-xs text-[var(--muted)]"
+              className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-xs text-[var(--muted)]"
             >
               {tag}
             </span>
@@ -230,8 +224,8 @@ export function JobCardStatic({
       </div>
 
       {locked && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-28 flex items-end bg-[linear-gradient(180deg,transparent,rgba(18,24,32,0.92))] p-5">
-          <p className="text-sm text-[var(--cream)]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-28 flex items-end bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
+          <p className="text-sm font-semibold text-[var(--ink)]">
             more nearby unlocks with weekly / monthly
           </p>
         </div>

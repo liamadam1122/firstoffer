@@ -14,7 +14,7 @@ export async function POST(req: Request) {
         ok: false,
         demo: true,
         error:
-          "Stripe isn’t connected yet. Add STRIPE_SECRET_KEY, STRIPE_PRICE_WEEKLY, and STRIPE_PRICE_MONTHLY — we won’t pretend a charge went through.",
+          "Stripe isn’t connected yet.",
       },
       { status: 503 },
     );

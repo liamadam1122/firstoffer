@@ -65,7 +65,7 @@ function SuccessInner() {
           <>
             <h1 className="page-title">checking with Stripe…</h1>
             <p className="page-lede mt-4">
-              waiting on the real checkout session — not a local fake.
+              waiting on Stripe to confirm this checkout.
             </p>
           </>
         )}
@@ -89,7 +89,7 @@ function SuccessInner() {
             <h1 className="page-title">couldn’t confirm payment</h1>
             <p className="page-lede mt-4">
               Stripe didn’t report a paid session. if you were charged, refresh this page
-              or open billing — we won’t mark you paid without Stripe saying so.
+              or open billing.
             </p>
             <Link href="/billing" className="btn-primary mt-8 w-fit">
               billing
