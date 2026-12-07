@@ -17,6 +17,7 @@ import type {
   WorkStyle,
 } from "./types";
 import { tidyEmail } from "@/lib/email";
+import { hasBlockedLanguage } from "@/lib/language";
 
 const STORAGE_KEY = "firstoffer-state-v2";
 
@@ -31,7 +32,6 @@ const LANES = new Set<Lane>([
   "outdoors",
 ]);
 const HOURS = new Set<HoursWanted>(["few", "shifts", "part"]);
-const MINUTES = new Set([10, 15, 20]);
 const INTERESTS = new Set<Interest>([
   "engineering",
   "product",
@@ -84,6 +84,28 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function cleanText(value: unknown, max: number): string {
+  const text = asString(value).slice(0, max);
+  if (hasBlockedLanguage(text)) return "";
+  return text;
+}
+
+function asPhoto(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[a-z0-9+/=\r\n]+$/i.test(value)) {
+    return undefined;
+  }
+  if (value.length > 200_000) return undefined;
+  return value;
+}
+
+function asMinutes(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const n = Math.round(value);
+  if (n < 1 || n > 180) return undefined;
+  return n;
+}
+
 export function sanitizeProfile(input: unknown): Profile | null {
   if (!input || typeof input !== "object") return null;
   const profile = input as Partial<Profile>;
@@ -102,10 +124,7 @@ export function sanitizeProfile(input: unknown): Profile | null {
     typeof profile.hoursWanted === "string" && HOURS.has(profile.hoursWanted)
       ? profile.hoursWanted
       : undefined;
-  const maxMinutes =
-    typeof profile.maxMinutes === "number" && MINUTES.has(profile.maxMinutes)
-      ? profile.maxMinutes
-      : undefined;
+  const maxMinutes = asMinutes(profile.maxMinutes);
   let geo: Profile["geo"];
   if (
     profile.geo &&
@@ -127,15 +146,17 @@ export function sanitizeProfile(input: unknown): Profile | null {
       ? profile.workStyle
       : "any";
   return {
-    name: asString(profile.name),
-    locationPref: asString(profile.locationPref),
+    name: cleanText(profile.name, 80),
+    locationPref: cleanText(profile.locationPref, 80),
     workStyle,
     interests,
     likes,
     willDo,
     hoursWanted,
-    maxMinutes: maxMinutes as Profile["maxMinutes"],
-    resumeText: asString(profile.resumeText),
+    maxMinutes,
+    hobbies: cleanText(profile.hobbies, 500),
+    photo: asPhoto(profile.photo),
+    resumeText: cleanText(profile.resumeText, 4000),
     createdAt: asString(profile.createdAt) || serverNowISO(),
     geo,
   };
@@ -312,12 +333,14 @@ export function useHasHydrated() {
 }
 
 export function setProfile(profile: Profile): boolean {
+  const spoken = [profile.name, profile.hobbies, profile.resumeText, profile.locationPref]
+    .filter((part): part is string => typeof part === "string")
+    .join("\n");
+  if (hasBlockedLanguage(spoken)) return false;
   const clean = sanitizeProfile(profile);
   if (!clean) return false;
   const city = clean.locationPref.trim();
   const pinned = Boolean(clean.geo && Number.isFinite(clean.geo.lat));
-  const lanes = Boolean(clean.willDo?.length || clean.likes?.length || clean.interests.length);
-  if (!lanes) return false;
   if (!city && !pinned) return false;
   return commit((latest) => ({
     ...latest,

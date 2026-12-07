@@ -346,7 +346,7 @@ function annotate(
   job: Job,
   origin: { lat: number; lng: number } | null,
   key: PlaceKey,
-  maxMinutes: number,
+  maxMinutes: number | null,
 ): Job | null {
   let distanceKm: number | undefined;
   let travelLabel = placeChip(job.location, key);
@@ -359,7 +359,7 @@ function annotate(
       Math.round(haversineKm(origin.lat, origin.lng, job.lat, job.lng) * 10) /
       10;
     const minutes = minutesForKm(distanceKm);
-    if (minutes > maxMinutes) return null;
+    if (maxMinutes != null && minutes > maxMinutes) return null;
     travelLabel = `~${minutes} min`;
   }
   return { ...job, distanceKm, travelLabel };
@@ -394,10 +394,10 @@ export async function loadFirstJobs(opts: {
   lng?: number;
   maxMinutes?: number;
 }): Promise<JobsPayload> {
-  const requested = Number.isFinite(opts.maxMinutes)
-    ? Number(opts.maxMinutes)
-    : 15;
-  const maxMinutes = Math.min(20, Math.max(5, requested));
+  const maxMinutes =
+    typeof opts.maxMinutes === "number" && Number.isFinite(opts.maxMinutes)
+      ? Math.min(180, Math.max(1, Math.round(opts.maxMinutes)))
+      : null;
 
   let label = (opts.city || "").trim();
   let lat = Number.isFinite(opts.lat) ? opts.lat : undefined;

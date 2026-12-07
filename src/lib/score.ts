@@ -105,6 +105,32 @@ function laneHits(lanes: Lane[], tags: Set<string>) {
   return lanes.filter((id) => tags.has(id)).length / lanes.length;
 }
 
+const TAG_WORDS: Record<string, string[]> = {
+  food: ["cook", "cooking", "barista", "cafe", "café", "kitchen", "food", "bake", "baking", "restaurant", "coffee"],
+  bikes: ["bike", "bikes", "cycling", "bicycle", "courier"],
+  shops: ["shop", "retail", "cashier"],
+  design: ["design", "figma", "drawing"],
+  code: ["code", "coding", "software", "programming"],
+  numbers: ["excel", "finance", "accounting"],
+  people: ["customer", "hosting", "tutor", "teaching"],
+  outdoors: ["outdoor", "outdoors", "hiking", "garden"],
+};
+
+function textRelates(text: string, tags: Set<string>): boolean {
+  const hay = text.toLowerCase();
+  if (!hay.trim()) return false;
+  for (const tag of tags) {
+    const words = TAG_WORDS[tag];
+    if (!words) continue;
+    if (words.some((word) => hay.includes(word))) return true;
+  }
+  return false;
+}
+
+export function outOfTen(n: number): number {
+  return clamp(Math.round(n / 10), 0, 10);
+}
+
 /** One number from fit and pay. Distance folds into fit when the trip is known. */
 export function cardScore(
   job: Job,
@@ -115,9 +141,10 @@ export function cardScore(
   const tags = new Set(job.tags);
   const likes = profile.likes ?? [];
   const will = profile.willDo ?? [];
-  let fit = 40;
-  fit += Math.round(laneHits(likes, tags) * 30);
-  fit += Math.round(laneHits(will, tags) * 20);
+  let fit = 46;
+  if (textRelates(`${profile.hobbies || ""} ${profile.resumeText || ""}`, tags)) fit += 30;
+  fit += Math.round(laneHits(likes, tags) * 24);
+  fit += Math.round(laneHits(will, tags) * 16);
   fit += hoursAdjust(job, profile.hoursWanted);
   for (const tag of job.tags) {
     if (liked.has(tag)) fit += 4;
