@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import { useRef, useState } from "react";
 import type { Job } from "@/lib/job";
-import type { CardScore } from "@/lib/score";
+import { outOfTen, type CardScore } from "@/lib/score";
 
 type Props = {
   jobs: Job[];
@@ -201,8 +201,8 @@ export function JobCardStatic({
         {help ? <p className="help-line">{help}</p> : null}
         {score && (
           <div className="flex items-center justify-between gap-3">
-            <p className="score-num" data-score={score.total}>
-              {score.total}
+            <p className="score-num" data-score={outOfTen(score.total)}>
+              {outOfTen(score.total)}/10
             </p>
             <button
               type="button"
@@ -221,9 +221,9 @@ export function JobCardStatic({
         )}
         {score && open && (
           <ul id={`score-${job.id}`} className="score-parts">
-            <li>fit {score.fit}</li>
-            <li>pay {score.pay ?? "—"}</li>
-            <li>distance {score.distance ?? "—"}</li>
+            <li>fit {outOfTen(score.fit)}/10</li>
+            <li>pay {score.pay == null ? "—" : `${outOfTen(score.pay)}/10`}</li>
+            <li>distance {score.distance == null ? "—" : `${outOfTen(score.distance)}/10`}</li>
           </ul>
         )}
         {children}

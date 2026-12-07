@@ -1,30 +1,19 @@
-import {
-  HOUR_OPTIONS,
-  LANE_OPTIONS,
-  MINUTE_OPTIONS,
-  type HoursWanted,
-  type Lane,
-} from "@/lib/types";
-
 const ONBOARDING_KEY = "firstoffer-onboarding-draft";
 const RESUME_KEY = "firstoffer-resume-draft";
 
-const LANES = new Set<Lane>(LANE_OPTIONS.map((opt) => opt.id));
-const HOURS = new Set<HoursWanted>(HOUR_OPTIONS.map((opt) => opt.id));
-const MINUTES = new Set<number>(MINUTE_OPTIONS);
-
 export type OnboardingDraft = {
-  likes: Lane[];
-  willDo: Lane[];
-  hoursWanted: HoursWanted;
-  maxMinutes: (typeof MINUTE_OPTIONS)[number];
+  step: number;
+  name: string;
+  photo: string;
+  hobbies: string;
+  done: string;
+  howFar: string;
   city: string;
   geo: { lat: number; lng: number; label?: string } | null;
 };
 
-function lanes(value: unknown): Lane[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((id): id is Lane => typeof id === "string" && LANES.has(id as Lane));
+function text(value: unknown, max: number): string {
+  return typeof value === "string" ? value.slice(0, max) : "";
 }
 
 export function readOnboardingDraft(): OnboardingDraft | null {
@@ -33,14 +22,7 @@ export function readOnboardingDraft(): OnboardingDraft | null {
     const raw = window.localStorage.getItem(ONBOARDING_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<OnboardingDraft>;
-    const hoursWanted =
-      typeof parsed.hoursWanted === "string" && HOURS.has(parsed.hoursWanted)
-        ? parsed.hoursWanted
-        : "few";
-    const maxMinutes =
-      typeof parsed.maxMinutes === "number" && MINUTES.has(parsed.maxMinutes)
-        ? (parsed.maxMinutes as OnboardingDraft["maxMinutes"])
-        : 15;
+    if (typeof parsed.step !== "number" && typeof parsed.name !== "string") return null;
     const geo =
       parsed.geo &&
       typeof parsed.geo === "object" &&
@@ -52,12 +34,18 @@ export function readOnboardingDraft(): OnboardingDraft | null {
             label: typeof parsed.geo.label === "string" ? parsed.geo.label : undefined,
           }
         : null;
+    const step =
+      typeof parsed.step === "number" && Number.isFinite(parsed.step)
+        ? Math.min(5, Math.max(0, Math.round(parsed.step)))
+        : 0;
     return {
-      likes: lanes(parsed.likes),
-      willDo: lanes(parsed.willDo),
-      hoursWanted,
-      maxMinutes,
-      city: typeof parsed.city === "string" ? parsed.city : "",
+      step,
+      name: text(parsed.name, 80),
+      photo: text(parsed.photo, 200_000),
+      hobbies: text(parsed.hobbies, 500),
+      done: text(parsed.done, 4000),
+      howFar: text(parsed.howFar, 40),
+      city: text(parsed.city, 80),
       geo,
     };
   } catch {
