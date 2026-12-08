@@ -98,6 +98,10 @@ export type WantedEmail = {
   to: string;
   subject: string;
   body: string;
+  /** Page the address was read from. Empty when none was public. */
+  foundOn?: string;
+  /** Set only after their mail server accepts the letter. */
+  sentAt?: string;
 };
 
 export type BillingState = {
