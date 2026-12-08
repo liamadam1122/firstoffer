@@ -50,7 +50,7 @@ export default function TrackerPage() {
       <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="page-title">saved</h1>
-          <p className="page-lede mt-4">jobs you marked more like this.</p>
+          <p className="page-lede mt-4">Jobs you said were more like what you want.</p>
         </div>
         <div className="btn-row flex gap-2">
           <Link href="/stack" className="btn-primary text-sm">
@@ -61,7 +61,7 @@ export default function TrackerPage() {
               type="button"
               className="btn-ghost text-sm"
               onClick={() => {
-                if (window.confirm("wipe local firstoffer data?")) resetAppState();
+                if (window.confirm("Clear the jobs and answers saved in this browser?")) resetAppState();
               }}
             >
               reset
@@ -72,15 +72,15 @@ export default function TrackerPage() {
 
       {state.applications.length === 0 ? (
         <div className="empty-state">
-          <p className="page-title">empty so far</p>
+          <p className="page-title">nothing saved yet</p>
           <p className="page-lede mt-3">
-            right-swipe a job when it’s more like what you want. it lands here.
+            When a job feels closer to what you want, swipe it right and it shows up here.
           </p>
           <Link
             href={state.profile ? "/stack" : "/onboarding"}
             className="btn-primary mt-7 w-fit"
           >
-            {state.profile ? "back to swipe" : "get started"}
+            {state.profile ? "back to the jobs" : "let’s start"}
           </Link>
         </div>
       ) : (
@@ -114,7 +114,7 @@ export default function TrackerPage() {
                           rel="noopener noreferrer"
                           className="underline-offset-2 hover:underline"
                         >
-                          source
+                          posting
                         </a>
                       </p>
                     </div>
@@ -146,7 +146,7 @@ export default function TrackerPage() {
                           rel="noopener noreferrer"
                           className="btn-text text-sm"
                         >
-                          apply page
+                          apply
                         </a>
                       </div>
                     </div>
@@ -160,9 +160,9 @@ export default function TrackerPage() {
             <div className="mt-8">
               <Paywall
                 clientRef={state.clientRef}
-                hook={`you’ve got ${hiddenCount} more saved.`}
+                hook={`You’ve got ${hiddenCount} more saved.`}
                 title="see the rest of your list"
-                body={`free shows ${FREE_TRACKER_VISIBLE}. weekly is $4. monthly is $12.`}
+                body={`Free shows ${FREE_TRACKER_VISIBLE}. Weekly is $4. Monthly is $12.`}
               />
             </div>
           )}

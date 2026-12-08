@@ -10,7 +10,7 @@ function useNavItems() {
   return [
     { href: "/stack", label: "swipe", active: pathname.startsWith("/stack") },
     { href: "/tracker", label: "saved", active: pathname.startsWith("/tracker") },
-    { href: "/billing", label: "$4/wk", active: pathname.startsWith("/billing") },
+    { href: "/billing", label: "plans", active: pathname.startsWith("/billing") },
   ];
 }
 

@@ -1,27 +1,22 @@
-export type PlaceKey = "new-york" | "amsterdam" | "other";
-
 export type KnownCity = {
   lat: number;
   lng: number;
   label: string;
-  key: PlaceKey;
 };
 
 const NEW_YORK: KnownCity = {
   lat: 40.7128,
   lng: -74.006,
   label: "New York",
-  key: "new-york",
 };
 
 const AMSTERDAM: KnownCity = {
   lat: 52.3676,
   lng: 4.9041,
   label: "Amsterdam",
-  key: "amsterdam",
 };
 
-/** Cities the deck has to resolve even if the geocoder is down. */
+/** A couple of cities the geocoder sometimes misses as a phrase. */
 export function knownCity(input: string): KnownCity | null {
   const s = input.toLowerCase().replace(/\./g, " ").replace(/\s+/g, " ").trim();
   if (!s) return null;
@@ -31,39 +26,45 @@ export function knownCity(input: string): KnownCity | null {
   return null;
 }
 
-export function placeKey(label: string): PlaceKey {
-  return knownCity(label)?.key ?? "other";
-}
+const NOT_A_PLACE =
+  /^(remote|anywhere|see posting|various|multiple locations|worldwide|global|hybrid|onsite|on-site|in office|united states|usa|u\.s\.a?\.?|us|europe|emea|apac|uk|u\.k\.|united kingdom|netherlands|the netherlands|germany|ireland|canada|mexico|india|singapore|luxembourg|serbia|denmark|france|spain|australia|england|scotland|wales)$/i;
 
-export function jobMatchesPlace(
-  location: string,
-  key: PlaceKey,
-  label: string,
-): boolean {
-  const loc = location.toLowerCase();
-  if (/volunteer|vrijwillig/.test(loc)) return false;
-  if (key === "new-york") {
-    return /new york|\bnyc\b|manhattan|brooklyn|bronx|queens/.test(loc);
+/**
+ * Place names a posting actually prints.
+ * A country on its own, or "see posting", is not a workplace.
+ */
+export function placeQueries(location: string): string[] {
+  const cleaned = location
+    .replace(/\b(hybrid|on-?site|in[- ]office)\b\s*[-–—:]+\s*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || NOT_A_PLACE.test(cleaned)) return [];
+  if (/\bremote\b|work from home|online[-\s]?only/i.test(location)) return [];
+
+  const parts = cleaned
+    .split(/\s*(?:•|·|\||;|\/)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  const countryish =
+    /\b(united kingdom|united states|netherlands|germany|canada|ireland|england|scotland|uk|usa|mexico|india|singapore|serbia|denmark|france|spain|australia)\b/i;
+
+  for (const part of parts) {
+    if (!part || NOT_A_PLACE.test(part)) continue;
+    const bits = part
+      .split(",")
+      .map((bit) => bit.trim())
+      .filter(Boolean);
+    if (bits.length >= 3 && !countryish.test(part)) {
+      for (const bit of bits) {
+        const city = bit.replace(/\s+HQ$/i, "").trim();
+        if (city.length > 2 && !NOT_A_PLACE.test(city)) out.push(city);
+      }
+    } else {
+      const city = part.replace(/\s+HQ$/i, "").trim();
+      if (city.length > 2 && !NOT_A_PLACE.test(city)) out.push(city);
+    }
   }
-  if (key === "amsterdam") return /amsterdam/.test(loc);
-  const city = label.split(",")[0]?.trim().toLowerCase() ?? "";
-  return city.length > 2 && loc.includes(city);
-}
 
-/** Bike-speed estimate. Only used when both points are real coordinates. */
-export function minutesForKm(km: number): number {
-  return Math.max(1, Math.round((km / 15) * 60));
-}
-
-export function placeChip(location: string, key: PlaceKey): string {
-  if (key === "new-york") {
-    if (/brooklyn/i.test(location)) return "Brooklyn";
-    if (/manhattan/i.test(location)) return "Manhattan";
-    if (/bronx/i.test(location)) return "Bronx";
-    if (/queens/i.test(location)) return "Queens";
-    if (/new york|\bnyc\b/i.test(location)) return "New York";
-  }
-  if (key === "amsterdam" && /amsterdam/i.test(location)) return "Amsterdam";
-  const first = location.split(/[•|]/)[0]?.trim() || location;
-  return first.length > 32 ? `${first.slice(0, 30)}…` : first;
+  return [...new Set(out)];
 }

@@ -4,26 +4,27 @@ Updated: 8 Dec 2026, Europe/Madrid
 
 ## Objective
 
-One slice: write a short application letter and send it only to a public employer address.
+One slice: jobs within the miles or kilometers they pick, from wherever they are, plus public help-wanted posts in that range, and sentences that sound like a person.
 
 ## Why this size
 
-Want this one? was a labeled dump of the form, and nothing left the app. The letter, the address lookup, and Send belong together. Pay, accounts, and the deck stay as they are.
+The deck was gated to New York and Amsterdam and the trip was in minutes. Help-wanted posts never left the career pages. The lines on screen read like a form. Those belong in one pass because the distance, the posts, and the words are what the person sees together.
 
 ## Done this pass
 
-- The letter uses the name, hobbies, what they’ve done, how far, and city. The photo stays on the email. Empty answers are left out. Pay is not added.
-- They can edit the letter, then press Send.
-- Send reads the posting and the company site. The address has to be on one of those pages. Press and privacy mailboxes are skipped.
-- If no public address is found, the screen says so. If the mail server cannot be reached or refuses the letter, the screen says the letter was not sent. Neither case stores a sent time.
+- How far is a number and a unit, miles or kilometers.
+- The live location from the city page is the pin. A posting with no public place is left out. The deck is not limited to two cities.
+- Help-wanted posts come from a public board that returns them. Facebook and Instagram don’t serve a public post from here, so they are skipped.
+- Pay is copied only when the posting states a figure.
+- The form, cards, score, block notice, letter, and send messages were rewritten. The block notice stays firm. The letter uses their answers as a short note.
 
 ## Check
 
-Against the dev server on http://127.0.0.1:3000. Amsterdam, Coolblue’s BBL Leerplek Retail Amsterdam West. The address filled in was solliciteren@coolblue.nl, read on https://www.coolblue.nl/vacatures. Send tried that mailbox. The screen said their mail server could not be reached, and the letter was not marked sent.
+Against the dev server on http://127.0.0.1:3000. Boston, 15 miles, live location. The deck showed Blank Street barista jobs and Craigslist help-wanted posts, with pay only where the post printed it. London at 15 km returned London jobs, not Amsterdam. The letter for Sam reads as a short note with 15 miles, not a field list.
 
 ## Left as-is
 
-Stripe keys still belong in `.env.local` when Liam wants a live charge. Outbound port 25 from this host cannot reach Coolblue’s mail server, so a letter does not leave.
+Stripe keys still belong in `.env.local` when Liam wants a live charge. Outbound mail can still fail when the mail server can’t be reached, and that case is not marked sent.
 
 ## Next
 

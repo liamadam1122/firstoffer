@@ -23,8 +23,8 @@ export function SwipeDeck({
   wantedIds = [],
   onWant,
   scoreFor,
-  emptyTitle = "stack cleared",
-  emptyBody = "that’s the pile for now. check tracker for anything you unlocked.",
+  emptyTitle = "that’s the end of the pile",
+  emptyBody = "nothing else here for now.",
 }: Props) {
   const [exit, setExit] = useState<{ id: string; dir: "left" | "right" } | null>(
     null,
@@ -72,9 +72,9 @@ export function SwipeDeck({
           type="button"
           onClick={() => go(current, "left")}
           className="btn-ghost h-12 flex-1 text-sm"
-          aria-label="Nothing like this"
+          aria-label="Not for me"
         >
-          nothing like this
+          not for me
         </button>
         <button
           type="button"
@@ -92,9 +92,9 @@ export function SwipeDeck({
           rel="noopener noreferrer"
           className="btn-text text-sm"
         >
-          open posting
+          open the posting
         </a>
-        <p className="text-sm text-[var(--muted)]">or drag the card</p>
+        <p className="text-sm text-[var(--muted)]">or just drag the card</p>
       </div>
     </div>
   );
@@ -154,13 +154,13 @@ function SwipeCard({
             style={{ opacity: likeOpacity }}
             className="pointer-events-none absolute left-3 top-3 border-2 border-[var(--ink)] bg-[var(--pop)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
           >
-            more
+            yes
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
             className="pointer-events-none absolute right-3 top-3 border-2 border-[var(--ink)] bg-[var(--paper)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
           >
-            nope
+            no
           </motion.div>
         </JobCardStatic>
       </motion.div>
@@ -215,7 +215,7 @@ export function JobCardStatic({
                 setOpenId(open ? null : job.id);
               }}
             >
-              scores
+              what’s in the score
             </button>
           </div>
         )}
@@ -223,7 +223,7 @@ export function JobCardStatic({
           <ul id={`score-${job.id}`} className="score-parts">
             <li>fit {outOfTen(score.fit)}/10</li>
             <li>pay {score.pay == null ? "—" : `${outOfTen(score.pay)}/10`}</li>
-            <li>distance {score.distance == null ? "—" : `${outOfTen(score.distance)}/10`}</li>
+            <li>how close {score.distance == null ? "—" : `${outOfTen(score.distance)}/10`}</li>
           </ul>
         )}
         {children}
@@ -255,14 +255,14 @@ export function JobCardStatic({
               onWant();
             }}
           >
-            {wanted ? "Already want this one?" : "Want this one?"}
+            {wanted ? "I’m already on this" : "I want this"}
           </button>
         )}
       </div>
       {locked && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
           <p className="text-sm font-semibold text-[var(--ink)]">
-            weekly or monthly opens the rest
+            weekly or monthly opens the rest of these
           </p>
         </div>
       )}

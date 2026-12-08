@@ -6,7 +6,7 @@ const ENDED = new Set(["canceled", "unpaid", "incomplete_expired"]);
 export async function POST(req: Request) {
   if (!stripeConfigured()) {
     return NextResponse.json(
-      { ok: false, configured: false, active: false, ended: false, error: "Stripe isn’t connected." },
+      { ok: false, configured: false, active: false, ended: false, error: "Stripe isn’t connected, so nothing was charged." },
       { status: 503 },
     );
   }
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const stripe = getStripe();
   if (!stripe) {
     return NextResponse.json(
-      { ok: false, configured: false, active: false, ended: false, error: "Stripe isn’t connected." },
+      { ok: false, configured: false, active: false, ended: false, error: "Stripe isn’t connected, so nothing was charged." },
       { status: 503 },
     );
   }
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, configured: true, active, ended });
   } catch {
     return NextResponse.json(
-      { ok: false, configured: true, ended: false, error: "Stripe didn’t confirm the cancel." },
+      { ok: false, configured: true, ended: false, error: "Stripe didn’t confirm the cancel, so the plan is still on." },
       { status: 400 },
     );
   }

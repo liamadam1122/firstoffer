@@ -53,12 +53,12 @@ export async function POST(req: Request) {
   }
 
   if (!isCheckoutPlan(body.plan)) {
-    return NextResponse.json({ ok: false, error: "Pick weekly or monthly." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Choose weekly or monthly." }, { status: 400 });
   }
   const plan: CheckoutPlan = body.plan;
   if (!amountAllowed(plan, body.amount) || !quantityAllowed(body.quantity)) {
     return NextResponse.json(
-      { ok: false, error: "That price isn’t offered." },
+      { ok: false, error: "That isn’t a price we charge." },
       { status: 400 },
     );
   }
@@ -72,7 +72,7 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
   if (!stripeConfigured()) {
     return {
       status: 503,
-      body: { ok: false, error: "Stripe isn’t connected yet." },
+      body: { ok: false, error: "Stripe isn’t connected yet, so this can’t charge you." },
     };
   }
 
@@ -81,7 +81,7 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
   if (!stripe || !price) {
     return {
       status: 503,
-      body: { ok: false, error: "Stripe isn’t connected yet." },
+      body: { ok: false, error: "Stripe isn’t connected yet, so this can’t charge you." },
     };
   }
 
@@ -91,7 +91,7 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
     if (listed.unit_amount !== expected || listed.currency !== "usd") {
       return {
         status: 400,
-        body: { ok: false, error: "That price isn’t offered." },
+        body: { ok: false, error: "That isn’t a price we charge." },
       };
     }
 
@@ -119,7 +119,7 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
   } catch {
     return {
       status: 502,
-      body: { ok: false, error: "Stripe didn’t start checkout." },
+        body: { ok: false, error: "Stripe didn’t open checkout." },
     };
   }
 }

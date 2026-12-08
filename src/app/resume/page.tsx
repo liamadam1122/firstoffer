@@ -61,15 +61,14 @@ export default function ResumePage() {
     <AppShell showNav={false}>
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-8 sm:ml-0">
         <p className="eyebrow">hey {state.profile.name.split(" ")[0]}</p>
-        <h1 className="page-title mt-3">dump your resume</h1>
+        <h1 className="page-title mt-3">paste what you’ve done</h1>
         <p className="page-lede mt-4">
-          paste the messy doc. we use it for the resume, cover letter, and
-          checklist on each role.
+          Paste the messy version. It feeds the resume, the note, and the checklist on each job.
         </p>
 
         <textarea
           className="field mt-8 min-h-[18rem] resize-y font-mono text-[0.9rem] leading-relaxed"
-          placeholder="paste resume text…"
+          placeholder="paste it here…"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -83,7 +82,7 @@ export default function ResumePage() {
             use sample
           </button>
           <Link href="/onboarding" className="btn-text text-sm">
-            edit prefs
+            edit your answers
           </Link>
         </div>
 
@@ -105,7 +104,7 @@ export default function ResumePage() {
               router.push("/stack");
             }}
           >
-            build my stack
+            see the jobs
           </button>
         </div>
       </div>

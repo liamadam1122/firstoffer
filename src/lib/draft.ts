@@ -8,6 +8,7 @@ export type OnboardingDraft = {
   hobbies: string;
   done: string;
   howFar: string;
+  unit: "mi" | "km" | "";
   city: string;
   geo: { lat: number; lng: number; label?: string } | null;
 };
@@ -45,6 +46,7 @@ export function readOnboardingDraft(): OnboardingDraft | null {
       hobbies: text(parsed.hobbies, 500),
       done: text(parsed.done, 4000),
       howFar: text(parsed.howFar, 40),
+      unit: parsed.unit === "mi" || parsed.unit === "km" ? parsed.unit : "",
       city: text(parsed.city, 80),
       geo,
     };

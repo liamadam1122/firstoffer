@@ -18,7 +18,7 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "firstoffer",
   description:
-    "Swipe first jobs. Right means more like this. Left means nothing like this.",
+    "Swipe through first jobs near you. Right if you want more like it, left if you don’t.",
 };
 
 export const viewport: Viewport = {
