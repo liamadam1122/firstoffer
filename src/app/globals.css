@@ -369,6 +369,17 @@ body {
   object-fit: cover;
 }
 
+.email-photo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 16rem;
+  object-fit: contain;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
 .sample-card {
   overflow: hidden;
   border: 2px solid var(--ink);
