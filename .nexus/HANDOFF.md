@@ -1,30 +1,28 @@
 # Handoff
 
-Updated: 7 Dec 2026, Europe/Madrid
+Updated: 8 Dec 2026, Europe/Madrid
 
 ## Objective
 
-One slice: the form is one typed question per page, the email uses those answers, and the card score reads out of 10.
+One slice: the practice line follows the hobby, a slur or swear is removed and named in a firm notice, and the email uses the uploaded photo plus a draft from the name, hobbies, and what they’ve done.
 
 ## Why this size
 
-The form, the email, and the number on the card are one path. The email still has to be written from what they typed, and the card still has to show that number.
+Those three sit on one path. The line is about the hobby they just typed, the notice is about that same answer, and the email is written from those answers.
 
 ## Done this pass
 
-- Questions, in order: name, a photo, hobbies if they relate to the job, what they’ve done, how far, city. Next opens the next question. The city page asks for live location. There are no answer chips.
-- Years of practice can add one line: “nice, that’s a lot of practice.” Slurs and swearing stay out of the profile.
-- The email uses the name, the photo, the hobbies, and the other text. The screen lists fields that are still empty.
-- The card number is out of 10, as in 7/10. Fit, pay, and distance in Scores are out of 10 too.
-- The line under the deck title is gone.
+- Years of practice still add one short line, and only then. Cooking: “nice, that much time in the kitchen.” Sports: “nice, that’s years of showing up.” Music: “nice, that’s a long stretch of playing.” Anything else: “nice, that’s real time put in.”
+- A slur or swear is taken out of the field. The notice reads: “This language isn’t allowed. It was removed. Change the text to continue.” Next stays disabled until the text is clean.
+- The email shows the uploaded photo. The draft names the person, the job from the posting, the hobby, and what they’ve done. The screen still lists fields that are empty. Pay, employers, and jobs are not invented.
 
 ## Check
 
-Against the dev server on http://127.0.0.1:3000. Each form page, a blocked slur, a blocked swear, and the email.
+Against the dev server on http://127.0.0.1:3000. Cooking, soccer, piano, and reading each show their own line. A slur and a swear show the new notice, an empty field, and a disabled next. The email shows the uploaded photo, the fuller draft, and “Still empty: how far.” when that answer was skipped.
 
 ## Left as-is
 
-Stripe keys still belong in `.env.local` when Liam wants a live charge. DeepAI Code is not signed in on this machine, so this pass did not run it.
+Stripe keys still belong in `.env.local` when Liam wants a live charge. DeepAI chat did not read the walkthrough, so nothing in the product changed because of that reply.
 
 ## Next
 
