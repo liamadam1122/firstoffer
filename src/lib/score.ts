@@ -1,3 +1,4 @@
+import { toKm } from "@/lib/distance";
 import type { Job, JobKind } from "@/lib/job";
 import type { HoursWanted, Lane, Profile } from "@/lib/types";
 
@@ -30,9 +31,9 @@ export function helpLine(job: {
   matchWhy: string;
 }): string | null {
   const blob = `${job.title}\n${job.snippet}\n${job.matchWhy}`;
-  if (WANTED.test(blob)) return "Help wanted.";
-  if (ASKED.test(blob)) return "They asked for help.";
-  if (job.kind === "help-wanted") return "Help wanted.";
+  if (WANTED.test(blob) || ASKED.test(blob) || job.kind === "help-wanted") {
+    return "They’re asking for help.";
+  }
   return null;
 }
 
@@ -66,17 +67,9 @@ function payScore(payBand: string | undefined): number | null {
   return clamp(Math.round((Math.min(hourly, 30) / 30) * 100), 1, 100);
 }
 
-function minutesOf(job: Job): number | null {
-  const match = job.travelLabel?.match(/~(\d+)\s*min/);
-  if (!match) return null;
-  const minutes = Number(match[1]);
-  return Number.isFinite(minutes) ? minutes : null;
-}
-
-function distanceScore(job: Job, max: number | undefined): number | null {
-  const minutes = minutesOf(job);
-  if (minutes == null || !max) return null;
-  return clamp(Math.round(100 - (minutes / max) * 30), 0, 100);
+function distanceScore(job: Job, maxKm: number | null): number | null {
+  if (job.distanceKm == null || maxKm == null || maxKm <= 0) return null;
+  return clamp(Math.round(100 - (job.distanceKm / maxKm) * 30), 0, 100);
 }
 
 function hoursAdjust(job: Job, wanted: HoursWanted | undefined): number {
@@ -153,7 +146,11 @@ export function cardScore(
   fit = clamp(fit, 0, 100);
 
   const pay = payScore(job.payBand);
-  const distance = distanceScore(job, profile.maxMinutes);
+  const maxKm =
+    profile.maxDistance && profile.distanceUnit
+      ? toKm(profile.maxDistance, profile.distanceUnit)
+      : null;
+  const distance = distanceScore(job, maxKm);
   const compatibility =
     distance == null ? fit : Math.round(fit * 0.75 + distance * 0.25);
   const total = pay == null ? compatibility : Math.round(compatibility * 0.6 + pay * 0.4);

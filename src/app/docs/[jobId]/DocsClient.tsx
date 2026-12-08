@@ -41,14 +41,14 @@ export function DocsClient({ jobId }: { jobId: string }) {
     return (
       <AppShell>
         <div className="flex flex-1 flex-col justify-center">
-          <p className="page-title">no docs yet</p>
-          <p className="page-lede mt-3">right-swipe this role on the stack first.</p>
+          <p className="page-title">nothing here yet</p>
+          <p className="page-lede mt-3">Swipe this one right on the jobs screen first.</p>
           <button
             type="button"
             className="btn-primary mt-6 w-fit"
             onClick={() => router.push("/stack")}
           >
-            back to stack
+            back to the jobs
           </button>
         </div>
       </AppShell>
@@ -101,7 +101,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
           </h1>
         </div>
         <p className="page-lede lg:justify-self-end lg:text-right">
-          rough rewrite from your resume + this posting. fix anything weird, then apply on their site.
+          This is a rough pass from what you wrote and the posting. Change anything that sounds off, then apply on their site.
           {job?.sourceUrl ? (
             <>
               {" "}
@@ -111,7 +111,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
                 rel="noopener noreferrer"
                 className="text-[var(--pop)] underline-offset-2 hover:underline"
               >
-                source
+                posting
               </a>
             </>
           ) : null}
@@ -178,7 +178,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
               {copied ? "copied" : "copy"}
             </button>
             {copyError && (
-              <p className="notice w-full">couldn’t copy. select the text and copy it.</p>
+              <p className="notice w-full">Couldn’t copy that. Select the text and copy it yourself.</p>
             )}
             <a
               href={job.applyUrl}
@@ -198,7 +198,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
 
         <aside className="space-y-8 lg:border-l lg:border-[var(--line)] lg:pl-8">
           <div>
-            <p className="font-display text-xl font-semibold text-[var(--ink)]">why it matched</p>
+            <p className="font-display text-xl font-semibold text-[var(--ink)]">why this one</p>
             <p className="mt-3 text-sm leading-relaxed text-[var(--ink-soft)]">
               {job.matchWhy}
             </p>
@@ -214,16 +214,16 @@ export function DocsClient({ jobId }: { jobId: string }) {
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[var(--ink)]">you submit</p>
+            <p className="text-sm font-semibold text-[var(--ink)]">when you apply</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              open their careers page and send it yourself.
+              Open their careers page and send it yourself.
             </p>
             <div className="mt-4 flex flex-wrap gap-4">
               <Link href="/stack" className="btn-text text-sm">
-                keep swiping
+                back to the jobs
               </Link>
               <Link href="/tracker" className="btn-text text-sm">
-                tracker
+                saved
               </Link>
             </div>
           </div>
