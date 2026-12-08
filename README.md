@@ -7,7 +7,7 @@ too lazy to start searching? **firstoffer** is a deck of paid first jobs and int
 1. **Instruction** — right means more like this, left means nothing like this
 2. **Form** — what you like, what you’ll do, how much, how far, and a city or your location
 3. **Swipe** — in-person first jobs from public career pages. New York and Amsterdam both load a deck. The order comes from the form on this device: likes, hours, and minutes
-4. **Email** — Want this one? opens an email in the app, written from the form. Edit it there
+4. **Email** — Want this one? writes a short letter from the form. Edit it, then Send. It goes out only to an address published on the posting or the company site
 5. **Saved** — jobs you marked more like this
 5. **Paid** — Stripe Checkout weekly ($4) / monthly ($12) after the free cards
 
@@ -27,7 +27,7 @@ open [http://localhost:3000](http://localhost:3000)
 - Pay is shown only when the posting states a figure
 - Hours and trip time are shown only from the posting or from two real coordinates
 - The deck is in-person first jobs and internships. Remote and online-only roles are left out. Volunteer boards are not in it
-- No LinkedIn scrapers, no unauthorized apply bots
+- No LinkedIn scrapers. Send delivers one letter, and only to an address on the posting or the company site
 - Without Stripe keys, checkout says so and does not mark a plan paid
 
 ## Stripe
