@@ -79,27 +79,27 @@ export function withoutBlockedLanguage(input: string): string {
  * The blocked word is not repeated.
  */
 export const BLOCKED_LANGUAGE_NOTE =
-  "This language isn’t allowed. It was removed. Change the text to continue.";
+  "That language isn’t allowed. I removed it. Change the text to continue.";
 
 const PRACTICE_LINES: { words: RegExp; line: string }[] = [
   {
     words:
       /\b(cook(?:ing|s|ed)?|bak(?:e|ed|ing|es|er|ery)|pastry|kitchen|chefs?)\b/i,
-    line: "nice, that much time in the kitchen.",
+    line: "That’s a lot of time in the kitchen.",
   },
   {
     words:
       /\b(sports?|soccer|football|basketball|tennis|running|swimming|gym|cycling|climbing|yoga|baseball|hockey|volleyball|track|athletes?)\b/i,
-    line: "nice, that’s years of showing up.",
+    line: "That’s a long time showing up for it.",
   },
   {
     words:
       /\b(music|guitar|piano|violin|drums|singing|singers?|bands?|ukulele|saxophone)\b/i,
-    line: "nice, that’s a long stretch of playing.",
+    line: "That’s a long time playing.",
   },
 ];
 
-const OTHER_PRACTICE_LINE = "nice, that’s real time put in.";
+const OTHER_PRACTICE_LINE = "That’s a lot of time put into it.";
 
 /** One short line, only when they name years, and it follows the hobby. */
 export function practiceLine(input: string): string | null {
@@ -115,13 +115,3 @@ export function practiceLine(input: string): string | null {
   return hit ? hit.line : OTHER_PRACTICE_LINE;
 }
 
-/** "20" or "20 minutes". Anything else is not a trip length. */
-export function readMinutes(input: string): number | null {
-  const text = input.trim();
-  if (!text) return null;
-  const match = text.match(/^(\d{1,3})(?:\s*(?:min|mins|minute|minutes))?$/i);
-  if (!match) return null;
-  const n = Number(match[1]);
-  if (n < 1 || n > 180) return null;
-  return n;
-}

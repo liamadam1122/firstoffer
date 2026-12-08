@@ -70,31 +70,31 @@ function SuccessInner() {
           <>
             <h1 className="page-title">checking with Stripe…</h1>
             <p className="page-lede mt-4">
-              waiting on Stripe to confirm this checkout.
+              Waiting on Stripe to confirm this checkout.
             </p>
           </>
         )}
         {status === "ok" && (
           <>
-            <h1 className="page-title">you’re upgraded</h1>
+            <h1 className="page-title">you’re in</h1>
             <p className="page-lede mt-4">
-              nearby scan, unlocks, and full tracker are open on this browser.
+              The rest of the jobs and the full saved list are open on this browser.
             </p>
             <button
               type="button"
               className="btn-primary mt-8 w-fit"
               onClick={() => router.push("/stack")}
             >
-              open stack
+              back to the jobs
             </button>
           </>
         )}
         {status === "fail" && (
           <>
-            <h1 className="page-title">couldn’t confirm payment</h1>
+            <h1 className="page-title">couldn’t confirm the payment</h1>
             <p className="page-lede mt-4">
-              Stripe didn’t report a paid session. if you were charged, refresh this page
-              or open billing.
+              Stripe didn’t report a paid session. If you were charged, refresh this page
+              or open plans.
             </p>
             <Link href="/billing" className="btn-primary mt-8 w-fit">
               billing

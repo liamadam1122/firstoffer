@@ -44,7 +44,7 @@ function emptyFields(profile: Profile): string[] {
   if (!profile.photo) missing.push("photo");
   if (!profile.hobbies?.trim()) missing.push("hobbies");
   if (!profile.resumeText.trim()) missing.push("what you’ve done");
-  if (!profile.maxMinutes) missing.push("how far");
+  if (!profile.maxDistance || !profile.distanceUnit) missing.push("how far");
   if (!profile.locationPref.trim() && !profile.geo) missing.push("city");
   return missing;
 }
@@ -79,8 +79,8 @@ function EmailForm({
   if (!draft) {
     return (
       <div className="empty-state">
-        <p className="page-title">email</p>
-        <p className="page-lede mt-3">Use Want this one? on a card.</p>
+        <p className="page-title">no note yet</p>
+        <p className="page-lede mt-3">Tap I want this on a card and the note shows up here.</p>
       </div>
     );
   }
@@ -93,7 +93,7 @@ function EmailForm({
       onSubmit={(event) => event.preventDefault()}
     >
       {missing.length > 0 && (
-        <p className="notice">Still empty: {missing.join(", ")}.</p>
+        <p className="notice">Still missing: {missing.join(", ")}.</p>
       )}
       <div>
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
@@ -109,11 +109,11 @@ function EmailForm({
           }
         />
         {looking && (
-          <p className="mt-2 text-sm text-[var(--muted)]">Looking for their email…</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">Looking for a public email…</p>
         )}
         {draft.foundOn && (
           <p className="mt-2 break-anywhere text-sm text-[var(--muted)]">
-            Read on{" "}
+            Found on{" "}
             <a
               href={draft.foundOn}
               target="_blank"
@@ -170,7 +170,7 @@ function EmailForm({
         disabled={looking || sending}
         onClick={onSend}
       >
-        {sending ? "Sending…" : "Send"}
+        {sending ? "sending…" : "Send"}
       </button>
     </form>
   );
@@ -180,7 +180,7 @@ function likeDocs(): TailoredDocs {
   return {
     resume: "",
     coverLetter: "",
-    checklist: ["Open the posting.", "Apply on their site."],
+    checklist: ["Open the posting.", "Send it on their site."],
     generatedAt: serverNowISO(),
   };
 }
@@ -195,7 +195,7 @@ export function StackScreen() {
     billingReady && state.billing.active,
   );
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [note, setNote] = useState("pulling jobs…");
+  const [note, setNote] = useState("looking near you…");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -211,7 +211,8 @@ export function StackScreen() {
   const profileKey = profile
     ? [
         profile.locationPref,
-        profile.maxMinutes ?? "",
+        profile.maxDistance ?? "",
+        profile.distanceUnit ?? "",
         profile.geo?.lat ?? "",
         profile.geo?.lng ?? "",
       ].join("|")
@@ -234,13 +235,16 @@ export function StackScreen() {
       params.set("lat", String(profile.geo.lat));
       params.set("lng", String(profile.geo.lng));
     }
-    if (profile.maxMinutes) params.set("maxMinutes", String(profile.maxMinutes));
+    if (profile.maxDistance && profile.distanceUnit) {
+      params.set("distance", String(profile.maxDistance));
+      params.set("unit", profile.distanceUnit);
+    }
     setReady(false);
     setError(null);
-    setNote("pulling jobs…");
+    setNote("looking near you…");
     (async () => {
       try {
-        const res = await fetchRetry(`/api/jobs?${params}`, { signal: ac.signal }, 10000);
+        const res = await fetchRetry(`/api/jobs?${params}`, { signal: ac.signal }, 20000);
         const data = (await res.json()) as {
           jobs?: Job[];
           note?: string;
@@ -249,7 +253,7 @@ export function StackScreen() {
         if (cancelled) return;
         if (!res.ok) {
           setJobs([]);
-          setError(data.error || "couldn’t load jobs.");
+          setError(data.error || "I couldn’t load the jobs.");
           return;
         }
         setJobs(data.jobs || []);
@@ -258,7 +262,7 @@ export function StackScreen() {
       } catch {
         if (cancelled) return;
         setJobs([]);
-        setError("couldn’t load jobs.");
+        setError("I couldn’t load the jobs.");
       } finally {
         if (!cancelled) setReady(true);
       }
@@ -335,7 +339,7 @@ export function StackScreen() {
     setEmailJobId(job.id);
     setTab("email");
     toDirty.current = false;
-    setMailNote(draft.sentAt ? "Sent." : null);
+    setMailNote(draft.sentAt ? "It’s sent." : null);
     const gen = ++lookupGen.current;
     setLooking(true);
     void (async () => {
@@ -367,13 +371,13 @@ export function StackScreen() {
         }
         if (!current.sentAt) {
           setMailNote(
-            to ? null : data.message || "No public email on the posting or their site.",
+            to ? null : data.message || "I couldn’t find a public email on the posting or their site.",
           );
         }
       } catch {
         if (gen !== lookupGen.current) return;
         const current = readAppState().wanted.find((item) => item.jobId === job.id);
-        if (!current?.sentAt) setMailNote("Couldn’t check their site just now.");
+        if (!current?.sentAt) setMailNote("I couldn’t check their site just now.");
       } finally {
         if (gen === lookupGen.current) setLooking(false);
       }
@@ -420,15 +424,15 @@ export function StackScreen() {
           },
           emailJob,
         );
-        setMailNote("Sent.");
+        setMailNote("It’s sent.");
       } else {
         saveWantedEmail({ ...current, sentAt: undefined }, emailJob);
-        setMailNote(data.message || "The letter was not sent.");
+        setMailNote(data.message || "The letter didn’t send.");
       }
     } catch {
       const current = readAppState().wanted.find((item) => item.jobId === draft.jobId);
       if (current) saveWantedEmail({ ...current, sentAt: undefined }, emailJob);
-      setMailNote("The letter was not sent.");
+      setMailNote("The letter didn’t send.");
     } finally {
       setSending(false);
     }
@@ -494,7 +498,7 @@ export function StackScreen() {
               toDirty.current = true;
             }
             if (
-              mailNote === "Sent." &&
+              mailNote === "It’s sent." &&
               previous &&
               (previous.subject !== next.subject ||
                 previous.body !== next.body ||
@@ -509,12 +513,12 @@ export function StackScreen() {
       )}
 
       {tab === "swipe" && !ready && (
-        <p className="text-[var(--muted)]">{note || "pulling jobs…"}</p>
+        <p className="text-[var(--muted)]">{note || "looking near you…"}</p>
       )}
 
       {tab === "swipe" && ready && error && (
         <div className="empty-state">
-          <p className="page-title">couldn’t load jobs</p>
+          <p className="page-title">couldn’t load the jobs</p>
           <p className="page-lede mt-3">{error}</p>
           <button
             type="button"
@@ -529,20 +533,20 @@ export function StackScreen() {
       {tab === "swipe" && ready && !error && browsedPastFree && (
         <Paywall
           clientRef={state.clientRef}
-          hook="you already know which ones feel like a first job."
-          title="want the rest?"
-          body="weekly is $4. monthly is $12. Stripe runs the checkout."
+          hook="you already have a feel for which ones fit."
+          title="want to keep going?"
+          body="Weekly is $4. Monthly is $12. Stripe runs the checkout."
         />
       )}
 
       {tab === "swipe" && ready && !error && !browsedPastFree && queue.length === 0 && (
         <div className="empty-state">
-          <p className="page-title">nothing in range</p>
+          <p className="page-title">nothing close enough</p>
           <p className="page-lede mt-3">
-            {note || `nothing close enough in ${profile?.locationPref}.`}
+            {note || `Nothing within that distance of ${profile?.locationPref}.`}
           </p>
           <Link href="/onboarding" className="btn-primary mt-6 w-fit">
-            change city or distance
+            change the city or how far
           </Link>
         </div>
       )}
@@ -555,8 +559,8 @@ export function StackScreen() {
           onWant={openWant}
           onSkip={(job) => skipJob(job.id, job)}
           onLike={(job) => rightSwipeJob(job.id, likeDocs(), job)}
-          emptyTitle="caught up"
-          emptyBody="that’s the pile for now."
+          emptyTitle="that’s the end of the pile"
+          emptyBody="nothing else here for now."
         />
       )}
     </AppShell>

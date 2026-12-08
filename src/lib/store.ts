@@ -99,11 +99,16 @@ function asPhoto(value: unknown): string | undefined {
   return value;
 }
 
-function asMinutes(value: unknown): number | undefined {
+function asDistance(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   const n = Math.round(value);
-  if (n < 1 || n > 180) return undefined;
+  if (n < 1 || n > 100) return undefined;
   return n;
+}
+
+function asUnit(value: unknown): "mi" | "km" | undefined {
+  if (value === "mi" || value === "km") return value;
+  return undefined;
 }
 
 export function sanitizeProfile(input: unknown): Profile | null {
@@ -124,7 +129,8 @@ export function sanitizeProfile(input: unknown): Profile | null {
     typeof profile.hoursWanted === "string" && HOURS.has(profile.hoursWanted)
       ? profile.hoursWanted
       : undefined;
-  const maxMinutes = asMinutes(profile.maxMinutes);
+  const distanceUnit = asUnit(profile.distanceUnit);
+  const maxDistance = distanceUnit ? asDistance(profile.maxDistance) : undefined;
   let geo: Profile["geo"];
   if (
     profile.geo &&
@@ -153,7 +159,8 @@ export function sanitizeProfile(input: unknown): Profile | null {
     likes,
     willDo,
     hoursWanted,
-    maxMinutes,
+    maxDistance,
+    distanceUnit: maxDistance ? distanceUnit : undefined,
     hobbies: cleanText(profile.hobbies, 500),
     photo: asPhoto(profile.photo),
     resumeText: cleanText(profile.resumeText, 4000),

@@ -32,7 +32,7 @@ export default function HomePage() {
       <section className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-8">
         <BrandMark size="hero" as="h1" />
         <Link href="/onboarding" className="btn-primary mt-10 w-fit">
-          set up the deck
+          let’s start
         </Link>
       </section>
     </AppShell>

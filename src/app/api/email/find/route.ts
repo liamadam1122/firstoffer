@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { findPublicEmails } from "@/lib/find-public-email";
 
-const NONE = "No public email on the posting or their site.";
-const LATER = "Couldn’t check their site just now.";
+const NONE = "I couldn’t find a public email on the posting or their site.";
+const LATER = "I couldn’t check their site just now.";
 
 export async function POST(req: Request) {
   let body: { sourceUrl?: unknown; company?: unknown };

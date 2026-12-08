@@ -52,9 +52,9 @@ export function Paywall({
         window.location.href = data.url;
         return;
       }
-      setMessage(data.error || "Stripe isn’t connected yet.");
+      setMessage(data.error || "Stripe isn’t connected yet, so this can’t charge you.");
     } catch {
-      setMessage("Couldn’t reach billing. Try again in a second.");
+      setMessage("I couldn’t reach billing. Try again in a second.");
     } finally {
       if (!leaving) {
         lock.current = false;
@@ -84,7 +84,7 @@ export function Paywall({
 
       {perks && (
         <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
-          <li>the rest of the first jobs in your city</li>
+          <li>the rest of the jobs near you</li>
           <li>the full list of ones you liked</li>
         </ul>
       )}
@@ -118,7 +118,7 @@ export function Paywall({
       {showBillingLink && (
         <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
           <Link href="/billing" className="btn-text text-sm">
-            what’s included
+            what’s in the plan
           </Link>
         </p>
       )}
