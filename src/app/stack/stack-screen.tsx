@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { Paywall } from "@/components/Paywall";
@@ -13,6 +13,7 @@ import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
 import { cardScore } from "@/lib/score";
 import {
+  readAppState,
   rememberJobs,
   rightSwipeJob,
   saveWantedEmail,
@@ -21,6 +22,7 @@ import {
   useHasHydrated,
 } from "@/lib/store";
 import { tidyEmail } from "@/lib/email";
+import { writeLetter } from "@/lib/letter";
 import {
   profileReady,
   type Profile,
@@ -36,14 +38,6 @@ function emailBoxHeight(body: string): string {
   return `${Math.max(16, rows * 1.75 + 2)}rem`;
 }
 
-function paragraph(text: string): string {
-  const value = text.trim().replace(/\s+/g, " ");
-  if (!value) return "";
-  const first = value.charAt(0);
-  const lead = first >= "a" && first <= "z" ? first.toUpperCase() + value.slice(1) : value;
-  return /[.!?]$/.test(lead) ? lead : `${lead}.`;
-}
-
 function emptyFields(profile: Profile): string[] {
   const missing: string[] = [];
   if (!profile.name.trim()) missing.push("name");
@@ -56,43 +50,31 @@ function emptyFields(profile: Profile): string[] {
 }
 
 function writeEmail(profile: Profile, job: Job): WantedEmail {
-  const name = profile.name.trim();
-  const hobbies = paragraph(profile.hobbies || "");
-  const done = paragraph(profile.resumeText || "");
-  const blocks: string[] = ["Hi,", ""];
-  blocks.push(
-    name
-      ? `I’m ${name}. I’m applying for the ${job.title} job at ${job.company}.`
-      : `I’m applying for the ${job.title} job at ${job.company}.`,
-    "",
-  );
-  if (hobbies) blocks.push(`Hobbies: ${hobbies}`, "");
-  if (done) blocks.push(`What I’ve done: ${done}`, "");
-  const travel = profile.maxMinutes
-    ? `I can travel about ${profile.maxMinutes} minutes.`
-    : "";
-  const where = profile.locationPref.trim() ? `I’m in ${profile.locationPref.trim()}.` : "";
-  const place = [travel, where].filter(Boolean).join(" ");
-  if (place) blocks.push(place, "");
-  if (job.sourceUrl) blocks.push(job.sourceUrl, "");
-  if (name) blocks.push(name);
-  const address = job.snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const letter = writeLetter(profile, job);
   return {
     jobId: job.id,
-    to: tidyEmail(address?.[0] ?? ""),
-    subject: `${job.title} at ${job.company}`,
-    body: blocks.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+    to: "",
+    subject: letter.subject,
+    body: letter.body,
   };
 }
 
 function EmailForm({
   draft,
   profile,
+  looking,
+  sending,
+  note,
   onChange,
+  onSend,
 }: {
   draft: WantedEmail | null;
   profile: Profile | null;
+  looking: boolean;
+  sending: boolean;
+  note: string | null;
   onChange: (next: WantedEmail) => void;
+  onSend: () => void;
 }) {
   if (!draft) {
     return (
@@ -122,8 +104,26 @@ function EmailForm({
           className="field mt-2"
           value={draft.to}
           autoComplete="email"
-          onChange={(event) => onChange({ ...draft, to: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...draft, to: event.target.value, sentAt: undefined })
+          }
         />
+        {looking && (
+          <p className="mt-2 text-sm text-[var(--muted)]">Looking for their email…</p>
+        )}
+        {draft.foundOn && (
+          <p className="mt-2 break-anywhere text-sm text-[var(--muted)]">
+            Read on{" "}
+            <a
+              href={draft.foundOn}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              {draft.foundOn}
+            </a>
+          </p>
+        )}
       </div>
       <div>
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-subject">
@@ -133,7 +133,9 @@ function EmailForm({
           id="email-subject"
           className="field mt-2"
           value={draft.subject}
-          onChange={(event) => onChange({ ...draft, subject: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...draft, subject: event.target.value, sentAt: undefined })
+          }
         />
       </div>
       <div>
@@ -152,9 +154,24 @@ function EmailForm({
           className="field mt-2 min-h-64"
           style={{ height: emailBoxHeight(draft.body) }}
           value={draft.body}
-          onChange={(event) => onChange({ ...draft, body: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...draft, body: event.target.value, sentAt: undefined })
+          }
         />
       </div>
+      {note && (
+        <p className="notice" role="status">
+          {note}
+        </p>
+      )}
+      <button
+        type="button"
+        className="btn-primary w-fit"
+        disabled={looking || sending}
+        onClick={onSend}
+      >
+        {sending ? "Sending…" : "Send"}
+      </button>
     </form>
   );
 }
@@ -184,6 +201,11 @@ export function StackScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<"swipe" | "email">("swipe");
   const [emailJobId, setEmailJobId] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [mailNote, setMailNote] = useState<string | null>(null);
+  const toDirty = useRef(false);
+  const lookupGen = useRef(0);
 
   const profile = state.profile;
   const profileKey = profile
@@ -298,17 +320,118 @@ export function StackScreen() {
     () => state.wanted.map((item) => item.jobId),
     [state.wanted],
   );
-  const openDraft =
-    state.wanted.find((item) => item.jobId === emailJobId) ??
-    state.wanted[0] ??
-    null;
+  const openDraft = emailJobId
+    ? (state.wanted.find((item) => item.jobId === emailJobId) ?? null)
+    : (state.wanted[0] ?? null);
+  const emailJob = openDraft
+    ? (state.jobCatalog[openDraft.jobId] ?? jobs.find((job) => job.id === openDraft.jobId) ?? null)
+    : null;
 
   function openWant(job: Job) {
+    if (!profile) return;
     const existing = state.wanted.find((item) => item.jobId === job.id);
-    if (!existing && profile) saveWantedEmail(writeEmail(profile, job), job);
-    else if (existing) saveWantedEmail(existing, job);
+    const draft = existing ?? writeEmail(profile, job);
+    saveWantedEmail(draft, job);
     setEmailJobId(job.id);
     setTab("email");
+    toDirty.current = false;
+    setMailNote(draft.sentAt ? "Sent." : null);
+    const gen = ++lookupGen.current;
+    setLooking(true);
+    void (async () => {
+      try {
+        const res = await fetchRetry(
+          "/api/email/find",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sourceUrl: job.sourceUrl, company: job.company }),
+          },
+          45000,
+        );
+        const data = (await res.json()) as {
+          to?: string;
+          foundOn?: string;
+          message?: string;
+        };
+        if (gen !== lookupGen.current) return;
+        const current = readAppState().wanted.find((item) => item.jobId === job.id);
+        if (!current) return;
+        const to = typeof data.to === "string" ? data.to : "";
+        const foundOn = typeof data.foundOn === "string" ? data.foundOn : "";
+        if (!toDirty.current && !current.sentAt) {
+          saveWantedEmail(
+            { ...current, to, foundOn: foundOn || undefined },
+            job,
+          );
+        }
+        if (!current.sentAt) {
+          setMailNote(
+            to ? null : data.message || "No public email on the posting or their site.",
+          );
+        }
+      } catch {
+        if (gen !== lookupGen.current) return;
+        const current = readAppState().wanted.find((item) => item.jobId === job.id);
+        if (!current?.sentAt) setMailNote("Couldn’t check their site just now.");
+      } finally {
+        if (gen === lookupGen.current) setLooking(false);
+      }
+    })();
+  }
+
+  async function sendOpenLetter() {
+    const draft =
+      readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
+    if (!draft || !emailJob || !profile) return;
+    setSending(true);
+    setMailNote(null);
+    try {
+      const res = await fetchRetry(
+        "/api/email/send",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sourceUrl: emailJob.sourceUrl,
+            company: emailJob.company,
+            to: draft.to,
+            subject: draft.subject,
+            body: draft.body,
+            fromName: profile.name,
+            photo: profile.photo,
+          }),
+        },
+        50000,
+      );
+      const data = (await res.json()) as {
+        sent?: boolean;
+        message?: string;
+        foundOn?: string;
+      };
+      const current =
+        readAppState().wanted.find((item) => item.jobId === draft.jobId) ?? draft;
+      if (data.sent) {
+        saveWantedEmail(
+          {
+            ...current,
+            sentAt: serverNowISO(),
+            foundOn: data.foundOn || current.foundOn,
+          },
+          emailJob,
+        );
+        setMailNote("Sent.");
+      } else {
+        saveWantedEmail({ ...current, sentAt: undefined }, emailJob);
+        setMailNote(data.message || "The letter was not sent.");
+      }
+    } catch {
+      const current = readAppState().wanted.find((item) => item.jobId === draft.jobId);
+      if (current) saveWantedEmail({ ...current, sentAt: undefined }, emailJob);
+      setMailNote("The letter was not sent.");
+    } finally {
+      setSending(false);
+    }
   }
 
   if (!hydrated || !profile || !profileReady(profile)) {
@@ -362,7 +485,26 @@ export function StackScreen() {
         <EmailForm
           draft={openDraft}
           profile={profile}
-          onChange={(next) => saveWantedEmail(next)}
+          looking={looking}
+          sending={sending}
+          note={mailNote}
+          onChange={(next) => {
+            const previous = readAppState().wanted.find((item) => item.jobId === next.jobId);
+            if (previous && tidyEmail(previous.to) !== tidyEmail(next.to)) {
+              toDirty.current = true;
+            }
+            if (
+              mailNote === "Sent." &&
+              previous &&
+              (previous.subject !== next.subject ||
+                previous.body !== next.body ||
+                tidyEmail(previous.to) !== tidyEmail(next.to))
+            ) {
+              setMailNote(null);
+            }
+            saveWantedEmail(next, emailJob ?? undefined);
+          }}
+          onSend={() => void sendOpenLetter()}
         />
       )}
 
