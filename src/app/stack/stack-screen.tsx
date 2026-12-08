@@ -28,8 +28,16 @@ import {
   type WantedEmail,
 } from "@/lib/types";
 
-function sentence(text: string): string {
-  const value = text.trim();
+function emailBoxHeight(body: string): string {
+  const rows = body.split("\n").reduce(
+    (count, line) => count + Math.max(1, Math.ceil(line.length / 46)),
+    0,
+  );
+  return `${Math.max(16, rows * 1.75 + 2)}rem`;
+}
+
+function paragraph(text: string): string {
+  const value = text.trim().replace(/\s+/g, " ");
   if (!value) return "";
   const first = value.charAt(0);
   const lead = first >= "a" && first <= "z" ? first.toUpperCase() + value.slice(1) : value;
@@ -49,31 +57,31 @@ function emptyFields(profile: Profile): string[] {
 
 function writeEmail(profile: Profile, job: Job): WantedEmail {
   const name = profile.name.trim();
-  const lines = [
-    name ? `I'm ${name}.` : "",
-    sentence(profile.hobbies || ""),
-    sentence(profile.resumeText || ""),
-    profile.maxMinutes ? `I can travel about ${profile.maxMinutes} minutes.` : "",
-    profile.locationPref.trim() ? `I'm in ${profile.locationPref.trim()}.` : "",
-  ].filter(Boolean);
+  const hobbies = paragraph(profile.hobbies || "");
+  const done = paragraph(profile.resumeText || "");
+  const blocks: string[] = ["Hi,", ""];
+  blocks.push(
+    name
+      ? `I’m ${name}. I’m applying for the ${job.title} job at ${job.company}.`
+      : `I’m applying for the ${job.title} job at ${job.company}.`,
+    "",
+  );
+  if (hobbies) blocks.push(`Hobbies: ${hobbies}`, "");
+  if (done) blocks.push(`What I’ve done: ${done}`, "");
+  const travel = profile.maxMinutes
+    ? `I can travel about ${profile.maxMinutes} minutes.`
+    : "";
+  const where = profile.locationPref.trim() ? `I’m in ${profile.locationPref.trim()}.` : "";
+  const place = [travel, where].filter(Boolean).join(" ");
+  if (place) blocks.push(place, "");
+  if (job.sourceUrl) blocks.push(job.sourceUrl, "");
+  if (name) blocks.push(name);
   const address = job.snippet.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   return {
     jobId: job.id,
     to: tidyEmail(address?.[0] ?? ""),
     subject: `${job.title} at ${job.company}`,
-    body: [
-      "Hi,",
-      "",
-      `I want the ${job.title} job at ${job.company}.`,
-      "",
-      lines.join("\n\n"),
-      "",
-      job.sourceUrl,
-      name,
-    ]
-      .filter((line, index, all) => line !== "" || all[index - 1] !== "")
-      .join("\n")
-      .trim(),
+    body: blocks.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
   };
 }
 
@@ -106,11 +114,12 @@ function EmailForm({
         <p className="notice">Still empty: {missing.join(", ")}.</p>
       )}
       {profile?.photo ? (
-        <img
-          src={profile.photo}
-          alt={profile.name.trim() ? `${profile.name.trim()} photo` : "photo"}
-          className="h-28 w-28 border-2 border-[var(--ink)] object-cover"
-        />
+        <div className="photo-slot">
+          <img
+            src={profile.photo}
+            alt={profile.name.trim() ? `${profile.name.trim()} photo` : "photo"}
+          />
+        </div>
       ) : null}
       <div>
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
@@ -142,9 +151,7 @@ function EmailForm({
         <textarea
           id="email-body"
           className="field mt-2 min-h-64"
-          style={{
-            height: `${Math.max(16, draft.body.split("\n").length * 1.75 + 2)}rem`,
-          }}
+          style={{ height: emailBoxHeight(draft.body) }}
           value={draft.body}
           onChange={(event) => onChange({ ...draft, body: event.target.value })}
         />
