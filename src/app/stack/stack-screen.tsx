@@ -113,14 +113,6 @@ function EmailForm({
       {missing.length > 0 && (
         <p className="notice">Still empty: {missing.join(", ")}.</p>
       )}
-      {profile?.photo ? (
-        <div className="photo-slot">
-          <img
-            src={profile.photo}
-            alt={profile.name.trim() ? `${profile.name.trim()} photo` : "photo"}
-          />
-        </div>
-      ) : null}
       <div>
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
           to
@@ -148,6 +140,13 @@ function EmailForm({
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-body">
           email
         </label>
+        {profile?.photo ? (
+          <img
+            src={profile.photo}
+            alt={profile.name.trim() ? `${profile.name.trim()} photo` : "photo"}
+            className="email-photo mt-2"
+          />
+        ) : null}
         <textarea
           id="email-body"
           className="field mt-2 min-h-64"
