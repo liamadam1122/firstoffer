@@ -191,6 +191,23 @@ function sanitizeApps(value: unknown): TrackedApplication[] {
   return apps;
 }
 
+function asFoundOn(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return undefined;
+    return url.toString().slice(0, 500);
+  } catch {
+    return undefined;
+  }
+}
+
+function asSentAt(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return undefined;
+  return value.slice(0, 40);
+}
+
 function sanitizeWanted(value: unknown): WantedEmail[] {
   if (!Array.isArray(value)) return [];
   const emails: WantedEmail[] = [];
@@ -200,9 +217,11 @@ function sanitizeWanted(value: unknown): WantedEmail[] {
     if (typeof entry.jobId !== "string" || !entry.jobId) continue;
     emails.push({
       jobId: entry.jobId,
-      to: asString(entry.to),
-      subject: asString(entry.subject),
-      body: asString(entry.body),
+      to: asString(entry.to).slice(0, 200),
+      subject: asString(entry.subject).slice(0, 200),
+      body: asString(entry.body).slice(0, 8000),
+      foundOn: asFoundOn(entry.foundOn),
+      sentAt: asSentAt(entry.sentAt),
     });
   }
   return emails;
@@ -438,8 +457,10 @@ export function saveWantedEmail(entry: WantedEmail, job?: Job) {
     const next: WantedEmail = {
       jobId: entry.jobId,
       to,
-      subject: asString(entry.subject),
-      body: asString(entry.body),
+      subject: asString(entry.subject).slice(0, 200),
+      body: asString(entry.body).slice(0, 8000),
+      foundOn: asFoundOn(entry.foundOn),
+      sentAt: asSentAt(entry.sentAt),
     };
     return {
       ...latest,
