@@ -42,21 +42,21 @@ function BillingInner() {
       };
       if (!data.configured) {
         setBilling({ plan: "free", active: false });
-        setNote("Stripe isn’t connected.");
+        setNote("Stripe isn’t connected, so nothing was charged.");
         return;
       }
       if (data.ended) {
         setBilling({ plan: "free", active: false });
-        setNote("Stripe ended it.");
+        setNote("Stripe ended the plan.");
         return;
       }
       if (data.active === false) {
         setBilling({ plan: "free", active: false });
         return;
       }
-      setNote(data.error || "Stripe still shows it as active.");
+      setNote(data.error || "Stripe still shows the plan as active.");
     } catch {
-      setNote("Couldn’t reach Stripe.");
+      setNote("I couldn’t reach Stripe.");
     } finally {
       lock.current = false;
       setCanceling(false);
@@ -79,12 +79,12 @@ function BillingInner() {
         <p className="eyebrow">upgrade</p>
         <h1 className="page-title mt-2">weekly or monthly</h1>
         <p className="page-lede mt-4">
-          the first cards are free. weekly is $4. monthly is $12. Stripe takes the
+          The first cards are free. Weekly is $4. Monthly is $12. Stripe takes the
           payment.
         </p>
 
         {canceled && (
-          <p className="notice mt-6">checkout canceled — nothing was charged.</p>
+          <p className="notice mt-6">Checkout was canceled. Nothing was charged.</p>
         )}
         {note && <p className="notice mt-6">{note}</p>}
 
@@ -92,10 +92,10 @@ function BillingInner() {
           <div className="surface mt-8 px-5 py-6">
             <p className="eyebrow">you’re in</p>
             <p className="mt-2 font-display text-2xl font-semibold text-[var(--ink)]">
-              {state.billing.plan} plan active
+              {state.billing.plan} plan is on
             </p>
             <p className="mt-3 text-sm text-[var(--muted)]">
-              the rest of the deck is open, and the saved list stays with you.
+              The rest of the jobs are open, and the saved list stays on this browser.
             </p>
             <Link href="/stack" className="btn-primary mt-6 inline-flex">
               back to swipe
@@ -106,7 +106,7 @@ function BillingInner() {
               onClick={() => void cancelPlan()}
               disabled={canceling}
             >
-              {canceling ? "asking Stripe…" : "cancel"}
+              {canceling ? "asking Stripe…" : "cancel the plan"}
             </button>
           </div>
         ) : (
@@ -114,24 +114,24 @@ function BillingInner() {
             <div className="surface px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
               <p className="font-semibold text-[var(--ink)]">free includes</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the first cards in your city</li>
+                <li>the first cards near you</li>
                 <li>{FREE_TRACKER_VISIBLE} saved jobs</li>
               </ul>
               <p className="mt-4 font-semibold text-[var(--ink)]">paid adds</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the rest of the deck</li>
+                <li>the rest of the jobs</li>
                 <li>the full saved list</li>
               </ul>
               <p className="mt-4 text-xs">
-                {PLAN_COPY.weekly.amountLabel} if this week’s tight · {PLAN_COPY.monthly.amountLabel}{" "}
-                if you’re in it longer (cheaper).
+                {PLAN_COPY.weekly.amountLabel} for a tight week · {PLAN_COPY.monthly.amountLabel}{" "}
+                if you’ll be at it longer.
               </p>
             </div>
 
             <Paywall
               clientRef={state.clientRef}
               title="checkout"
-              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and this browser stays on the free plan."
+              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and this browser stays on the free cards."
               perks={false}
               showBillingLink={false}
             />

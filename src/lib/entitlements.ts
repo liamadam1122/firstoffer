@@ -58,14 +58,14 @@ export function entitlementsFor(
 export const PLAN_COPY = {
   weekly: {
     label: "weekly",
-    blurb: "the rest of the deck for 7 days",
+    blurb: "the rest of the jobs for 7 days",
     amountLabel: "$4 / week",
-    outcome: "more first jobs this week, and the full saved list",
+    outcome: "more jobs this week, and the full saved list",
   },
   monthly: {
     label: "monthly",
-    blurb: "same deck, cheaper for the month",
+    blurb: "the same jobs, cheaper for the month",
     amountLabel: "$12 / month",
-    outcome: "the rest of the deck and the full saved list",
+    outcome: "the rest of the jobs and the full saved list",
   },
 } as const;

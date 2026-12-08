@@ -9,11 +9,11 @@ import {
   readOnboardingDraft,
   writeOnboardingDraft,
 } from "@/lib/draft";
+import { readDistance, type DistanceUnit } from "@/lib/distance";
 import {
   BLOCKED_LANGUAGE_NOTE,
   hasBlockedLanguage,
   practiceLine,
-  readMinutes,
   withoutBlockedLanguage,
 } from "@/lib/language";
 import { fetchRetry } from "@/lib/net";
@@ -21,12 +21,12 @@ import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
 
 const STEPS = [
-  { title: "what’s your name" },
-  { title: "a photo" },
-  { title: "hobbies, if they relate to the job" },
-  { title: "what have you done" },
-  { title: "how far" },
-  { title: "city" },
+  { title: "what’s your name?" },
+  { title: "got a photo?" },
+  { title: "any hobbies that fit the job?" },
+  { title: "what have you done so far?" },
+  { title: "how far will you go?" },
+  { title: "where are you?" },
 ] as const;
 
 const LAST = STEPS.length - 1;
@@ -41,6 +41,7 @@ export default function OnboardingPage() {
   const [hobbies, setHobbies] = useState("");
   const [done, setDone] = useState("");
   const [howFar, setHowFar] = useState("");
+  const [unit, setUnit] = useState<DistanceUnit | "">("");
   const [city, setCity] = useState("");
   const [geo, setGeo] = useState<{ lat: number; lng: number; label?: string } | null>(
     null,
@@ -69,6 +70,7 @@ export default function OnboardingPage() {
       setHobbies(draft.hobbies);
       setDone(draft.done);
       setHowFar(draft.howFar);
+      setUnit(draft.unit);
       setCity(draft.city);
       setGeo(draft.geo);
     } else if (state.profile) {
@@ -77,7 +79,8 @@ export default function OnboardingPage() {
       setPhoto(profile.photo || "");
       setHobbies(profile.hobbies || "");
       setDone(profile.resumeText || "");
-      setHowFar(profile.maxMinutes ? String(profile.maxMinutes) : "");
+      setHowFar(profile.maxDistance ? String(profile.maxDistance) : "");
+      setUnit(profile.distanceUnit || "");
       if (profile.locationPref && profile.locationPref !== "near you") {
         setCity(profile.locationPref);
       }
@@ -88,8 +91,8 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     if (!seeded) return;
-    writeOnboardingDraft({ step, name, photo, hobbies, done, howFar, city, geo });
-  }, [seeded, step, name, photo, hobbies, done, howFar, city, geo]);
+    writeOnboardingDraft({ step, name, photo, hobbies, done, howFar, unit, city, geo });
+  }, [seeded, step, name, photo, hobbies, done, howFar, unit, city, geo]);
 
   function say(text: string | null, asAlert = false) {
     setNote(text);
@@ -99,11 +102,11 @@ export default function OnboardingPage() {
   function shareLocation() {
     if (lock.current || locating.current) return;
     locating.current = true;
-    say("asking for your location…");
+    say("checking where you are…");
     setBlocked(false);
     if (!navigator.geolocation) {
       locating.current = false;
-      say("this browser won’t share location. type a city.", true);
+      say("this browser can’t share your location. type the city instead.", true);
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -127,11 +130,11 @@ export default function OnboardingPage() {
         } catch {
           // coords are enough
         }
-        say("got your location");
+        say("got it.");
       },
       () => {
         locating.current = false;
-        say("location was blocked. type a city.", true);
+        say("location is blocked. type the city instead.", true);
       },
       { enableHighAccuracy: false, timeout: 10000 },
     );
@@ -196,7 +199,7 @@ export default function OnboardingPage() {
       const ctx = canvas.getContext("2d");
       if (!ctx) {
         bitmap.close();
-        say("that photo didn’t load. try another.", true);
+        say("that photo didn’t load. try a different one.", true);
         return;
       }
       ctx.drawImage(bitmap, 0, 0, width, height);
@@ -204,14 +207,14 @@ export default function OnboardingPage() {
       let url = canvas.toDataURL("image/jpeg", 0.72);
       if (url.length > 180_000) url = canvas.toDataURL("image/jpeg", 0.5);
       if (url.length > 180_000) {
-        say("that photo is too big. try a smaller one.", true);
+        say("that photo’s too big. try a smaller one.", true);
         return;
       }
       setBlocked(false);
       say(null);
       setPhoto(url);
     } catch {
-      say("that photo didn’t load. try another.", true);
+      say("that photo didn’t load. try a different one.", true);
     }
   }
 
@@ -246,7 +249,7 @@ export default function OnboardingPage() {
           error?: string;
         };
         if (!res.ok || typeof data.lat !== "number" || typeof data.lng !== "number") {
-          say(data.error || "couldn’t find that city.", true);
+          say(data.error || "I couldn’t find that city.", true);
           lock.current = false;
           setBusy(false);
           return;
@@ -255,7 +258,7 @@ export default function OnboardingPage() {
         lng = data.lng;
         label = data.label || label;
       } catch {
-        say("couldn’t look up that city.", true);
+        say("I couldn’t look that city up.", true);
         lock.current = false;
         setBusy(false);
         return;
@@ -268,7 +271,8 @@ export default function OnboardingPage() {
       locationPref: label || geo?.label || "",
       workStyle: "any",
       interests: [],
-      maxMinutes: readMinutes(howFar) ?? undefined,
+      maxDistance: readDistance(howFar) ?? undefined,
+      distanceUnit: unit === "mi" || unit === "km" ? unit : undefined,
       hobbies: hobbies.trim(),
       photo: photo || undefined,
       resumeText: done.trim(),
@@ -284,7 +288,7 @@ export default function OnboardingPage() {
           : undefined,
     });
     if (!saved) {
-      say("type a city.", true);
+      say("type a city so I know where to look.", true);
       lock.current = false;
       setBusy(false);
       return;
@@ -301,9 +305,9 @@ export default function OnboardingPage() {
       say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
-    if (step === 4 && howFar.trim() && readMinutes(howFar) == null) {
+    if (step === 4 && (readDistance(howFar) == null || (unit !== "mi" && unit !== "km"))) {
       setBlocked(false);
-      say("type minutes, like 20.", true);
+      say("Use a number from 1 to 100, like 10, and pick miles or kilometers.", true);
       return;
     }
     setBlocked(false);
@@ -362,7 +366,7 @@ export default function OnboardingPage() {
             autoFocus
             autoComplete="name"
             maxLength={80}
-            aria-label="what’s your name"
+            aria-label="what’s your name?"
             onChange={(event) => take(event.target.value, setName)}
           />
         )}
@@ -373,7 +377,7 @@ export default function OnboardingPage() {
               {photo ? (
                 <img src={photo} alt="your photo" />
               ) : (
-                <span className="text-sm text-[var(--muted)]">no photo yet</span>
+                <span className="text-sm text-[var(--muted)]">nothing here yet</span>
               )}
             </div>
             <button
@@ -388,7 +392,7 @@ export default function OnboardingPage() {
               type="file"
               accept="image/*"
               className="sr-only"
-              aria-label="add a photo"
+              aria-label={photo ? "change photo" : "add a photo"}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
@@ -405,8 +409,8 @@ export default function OnboardingPage() {
             value={hobbies}
             autoFocus
             maxLength={500}
-            placeholder="cooking for 5 years"
-            aria-label="hobbies, if they relate to the job"
+            placeholder="cooking, for a few years"
+            aria-label="any hobbies that fit the job?"
             onChange={(event) => take(event.target.value, setHobbies)}
           />
         )}
@@ -418,24 +422,46 @@ export default function OnboardingPage() {
             value={done}
             autoFocus
             maxLength={4000}
-            placeholder="a job, a class, a project"
-            aria-label="what have you done"
+            placeholder="a job, a class, or something you made"
+            aria-label="what have you done so far?"
             onChange={(event) => take(event.target.value, setDone)}
           />
         )}
 
         {step === 4 && (
-          <input
-            key={fieldKey}
-            className="field mt-8"
-            value={howFar}
-            autoFocus
-            inputMode="text"
-            maxLength={40}
-            placeholder="20 minutes"
-            aria-label="how far"
-            onChange={(event) => take(event.target.value, setHowFar)}
-          />
+          <div className="mt-8">
+            <input
+              key={fieldKey}
+              className="field"
+              value={howFar}
+              autoFocus
+              inputMode="numeric"
+              maxLength={40}
+              placeholder="10"
+              aria-label="how far will you go?"
+              onChange={(event) => take(event.target.value, setHowFar)}
+            />
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                className="chip"
+                data-active={unit === "mi"}
+                aria-pressed={unit === "mi"}
+                onClick={() => setUnit("mi")}
+              >
+                miles
+              </button>
+              <button
+                type="button"
+                className="chip"
+                data-active={unit === "km"}
+                aria-pressed={unit === "km"}
+                onClick={() => setUnit("km")}
+              >
+                kilometers
+              </button>
+            </div>
+          </div>
         )}
 
         {step === 5 && (
@@ -447,13 +473,13 @@ export default function OnboardingPage() {
               value={city}
               autoFocus
               maxLength={80}
-              placeholder="New York or Amsterdam"
+              placeholder="the city you’re in"
               autoComplete="address-level2"
-              aria-label="city"
+              aria-label="where are you?"
               onChange={(event) => take(event.target.value, setCity)}
             />
             <button type="button" className="btn-ghost mt-4" onClick={shareLocation}>
-              share where I am
+              use where I am
             </button>
           </div>
         )}
@@ -487,7 +513,7 @@ export default function OnboardingPage() {
             className="btn-primary min-w-36"
             disabled={nextDisabled}
           >
-            {busy ? "finding jobs…" : onCity ? "show jobs" : "next"}
+            {busy ? "looking for jobs…" : onCity ? "see the jobs" : "next"}
           </button>
         </div>
       </form>

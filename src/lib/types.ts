@@ -39,8 +39,6 @@ export const HOUR_OPTIONS: { id: HoursWanted; label: string }[] = [
   { id: "part", label: "part of the week" },
 ];
 
-export const MINUTE_OPTIONS = [10, 15, 20] as const;
-
 export type WorkStyle = "remote" | "hybrid" | "onsite" | "any";
 
 export type ApplicationStatus =
@@ -61,8 +59,9 @@ export type Profile = {
   willDo?: Lane[];
   /** How much work they want. */
   hoursWanted?: HoursWanted;
-  /** Longest trip they'll take, in minutes. Typed, not a chip. */
-  maxMinutes?: number;
+  /** How far they'll go. They pick the number and the unit. */
+  maxDistance?: number;
+  distanceUnit?: "mi" | "km";
   /** Hobbies they said relate to the job. */
   hobbies?: string;
   /** Small data URL. Absent when they skipped the photo. */
@@ -147,8 +146,8 @@ export function profileReady(profile: Profile | null | undefined): boolean {
 }
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
-  ready: "Ready to apply",
-  submitted: "Submitted",
+  ready: "Not sent yet",
+  submitted: "Sent",
   interview: "Interview",
   offer: "Offer",
   closed: "Closed",

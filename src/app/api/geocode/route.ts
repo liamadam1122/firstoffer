@@ -40,11 +40,11 @@ export async function GET(req: Request) {
 
   const q = params.get("q")?.trim() ?? "";
   if (q.length < 2 || q.length > 80) {
-    return NextResponse.json({ error: "Type a city name." }, { status: 400 });
+    return NextResponse.json({ error: "Type a city." }, { status: 400 });
   }
   if (/^(remote|anywhere|near me|flexible|hybrid|onsite)$/i.test(q)) {
     return NextResponse.json(
-      { error: "That’s not a city. Type a city, or share location." },
+      { error: "That isn’t a city. Type one, or share where you are." },
       { status: 400 },
     );
   }
@@ -72,7 +72,7 @@ export async function GET(req: Request) {
     );
     if (!res.ok) {
       return NextResponse.json(
-        { error: "Couldn’t look up that city just now." },
+        { error: "I couldn’t look that city up just now." },
         { status: 502 },
       );
     }
@@ -91,7 +91,7 @@ export async function GET(req: Request) {
       !Number.isFinite(hit.longitude)
     ) {
       return NextResponse.json(
-        { error: "Couldn’t find that city." },
+        { error: "I couldn’t find that city." },
         { status: 404 },
       );
     }
@@ -102,7 +102,7 @@ export async function GET(req: Request) {
     });
   } catch {
     return NextResponse.json(
-      { error: "Couldn’t look up that city just now." },
+      { error: "I couldn’t look that city up just now." },
       { status: 502 },
     );
   }

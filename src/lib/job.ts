@@ -31,7 +31,7 @@ export type Job = {
   effort?: string;
   /** Top of a stated weekly hour range. Omitted when the posting is silent. */
   statedHoursMax?: number;
-  /** "~12 min" from coordinates, otherwise the neighborhood or city. */
+  /** Distance in the unit they picked, when the posting has a public place. */
   travelLabel?: string;
   verifiedAt?: string;
 };
@@ -76,4 +76,14 @@ export function isEarlyCareerTitle(title: string): boolean {
 
 export function looksRemote(location: string): boolean {
   return /remote|anywhere|worldwide|distributed/i.test(location);
+}
+
+export function isSeniorTitle(title: string): boolean {
+  return /\b(senior|staff|principal|director|head of|manager|phd|doctoral|teamleider|team lead|\blead\b|counsel|attorney|lawyer)\b/i.test(
+    title,
+  );
+}
+
+export function isUnpaidText(text: string): boolean {
+  return /\bunpaid\b|\bvolunteer\b|vrijwillig/i.test(text);
 }
