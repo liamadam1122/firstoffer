@@ -9,7 +9,13 @@ import {
   readOnboardingDraft,
   writeOnboardingDraft,
 } from "@/lib/draft";
-import { hasBlockedLanguage, practiceLine, readMinutes } from "@/lib/language";
+import {
+  BLOCKED_LANGUAGE_NOTE,
+  hasBlockedLanguage,
+  practiceLine,
+  readMinutes,
+  withoutBlockedLanguage,
+} from "@/lib/language";
 import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
@@ -44,8 +50,11 @@ export default function OnboardingPage() {
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seeded, setSeeded] = useState(false);
+  const [fieldKey, setFieldKey] = useState(0);
   const lock = useRef(false);
   const locating = useRef(false);
+  const holdUntil = useRef(0);
+  const heldValue = useRef("");
   const askedGeo = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const shareRef = useRef<() => void>(() => {});
@@ -138,9 +147,26 @@ export default function OnboardingPage() {
 
   function take(value: string, apply: (next: string) => void) {
     if (hasBlockedLanguage(value)) {
-      apply(value);
+      const cleaned = withoutBlockedLanguage(value);
+      heldValue.current = cleaned;
+      holdUntil.current = Date.now() + 450;
+      apply(cleaned);
       setBlocked(true);
-      say("take that out.", true);
+      setFieldKey((n) => n + 1);
+      say(BLOCKED_LANGUAGE_NOTE, true);
+      return;
+    }
+    // If the whole answer was the blocked word, the last letters of that word can
+    // land after it is removed. Drop that short tail. A later sentence is kept.
+    if (
+      Date.now() < holdUntil.current &&
+      heldValue.current.trim() === "" &&
+      /^[a-z]{1,8}$/i.test(value)
+    ) {
+      apply("");
+      setBlocked(true);
+      setFieldKey((n) => n + 1);
+      say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
     setBlocked(false);
@@ -151,7 +177,7 @@ export default function OnboardingPage() {
   async function pickPhoto(file: File) {
     if (hasBlockedLanguage(file.name)) {
       setBlocked(true);
-      say("take that out.", true);
+      say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
     if (!file.type.startsWith("image/")) {
@@ -194,7 +220,7 @@ export default function OnboardingPage() {
     if ((!labelStart && !geo) || lock.current) return;
     if (hasBlockedLanguage([name, hobbies, done, howFar, labelStart].join("\n"))) {
       setBlocked(true);
-      say("take that out.", true);
+      say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
     lock.current = true;
@@ -272,7 +298,7 @@ export default function OnboardingPage() {
       step === 0 ? name : step === 2 ? hobbies : step === 3 ? done : step === 4 ? howFar : step === 5 ? city : "";
     if (hasBlockedLanguage(current)) {
       setBlocked(true);
-      say("take that out.", true);
+      say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
     if (step === 4 && howFar.trim() && readMinutes(howFar) == null) {
@@ -297,12 +323,16 @@ export default function OnboardingPage() {
     );
   }
 
+  const fieldText =
+    step === 0 ? name : step === 2 ? hobbies : step === 3 ? done : step === 4 ? howFar : step === 5 ? city : "";
   const reaction =
     blocked || (step !== 2 && step !== 3)
       ? null
       : practiceLine(step === 2 ? hobbies : done);
   const cityReady = city.trim().length > 1 || Boolean(geo);
   const onCity = step === LAST;
+  const nextDisabled =
+    blocked || hasBlockedLanguage(fieldText) || busy || (onCity && !cityReady);
 
   return (
     <AppShell showNav={false}>
@@ -326,6 +356,7 @@ export default function OnboardingPage() {
 
         {step === 0 && (
           <input
+            key={fieldKey}
             className="field mt-8"
             value={name}
             autoFocus
@@ -369,6 +400,7 @@ export default function OnboardingPage() {
 
         {step === 2 && (
           <textarea
+            key={fieldKey}
             className="field mt-8 min-h-32"
             value={hobbies}
             autoFocus
@@ -381,6 +413,7 @@ export default function OnboardingPage() {
 
         {step === 3 && (
           <textarea
+            key={fieldKey}
             className="field mt-8 min-h-40"
             value={done}
             autoFocus
@@ -393,6 +426,7 @@ export default function OnboardingPage() {
 
         {step === 4 && (
           <input
+            key={fieldKey}
             className="field mt-8"
             value={howFar}
             autoFocus
@@ -408,6 +442,7 @@ export default function OnboardingPage() {
           <div className="mt-8">
             <input
               id="city"
+              key={fieldKey}
               className="field"
               value={city}
               autoFocus
@@ -450,7 +485,7 @@ export default function OnboardingPage() {
           <button
             type="submit"
             className="btn-primary min-w-36"
-            disabled={blocked || busy || (onCity && !cityReady)}
+            disabled={nextDisabled}
           >
             {busy ? "finding jobs…" : onCity ? "show jobs" : "next"}
           </button>
