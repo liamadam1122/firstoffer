@@ -4,28 +4,25 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Objective
 
-One slice on the footage combine (#12 + #13): auto-fill their email on the note screen, drop the “not a random sender” line, keep mailto.
+One slice: brand-first home, account with email/phone/name/photo, swipe, saved, and feedback. Paywall skipped for this pass.
 
 ## Why this size
 
-Liam’s email screenshots showed empty “from your account”, a separate email blank, and honesty copy. The fix is one screen’s memory and wording — not a new send path.
+The product needed a clear front door and a real account before the deck, without mixing in Stripe setup. Contact details have to live once and fill the letter.
 
 ## Done this pass
 
-- Branch from `cursor/footage-pr12-pr13-b965` (PR #14). #12 and #13 stayed dirty against main.
-- Store email once under the profile; reuse it in “from your account” and the letter `Email:` line.
-- Reuse phone and hours from a prior note body when present; reason stays a blank per job.
-- Remove “not a random sender” / similar boast copy on the email screen.
-- Keep Open in your email via `mailto:`.
+- Soft mint-on-slate palette, Fraunces + Manrope.
+- Home copy is plain: cafe and shop jobs, see the jobs.
+- `/account` holds identity + search setup. `/onboarding` redirects there.
+- Nav is home / swipe / saved / account / feedback.
+- Deck excludes late-night and bartender roles; letter titles no longer double the workplace.
+- Write a note keeps the job in Saved; open in email no longer blocks on empty employer `to`.
 
 ## Check
 
-Open a note with a stored email: from field and letter show that address, no separate email blank, no “not a random sender” line. Type an email once, open a second note: same address. mailto still opens.
-
-## Left as-is
-
-Stripe keys still belong in `.env.local`. Job-specific reason blank stays. No paid email API.
+Home → account → jobs. Late-night / bartender cards stay out. Letter title names the role once. Write a note → Saved has the job. Open in email with empty to still opens mailto.
 
 ## Next
 
-Screenshots at `media/firstoffer/latest/letter.png` and `send.png`. Merge when checks pass.
+Ask for a fresh user-pass AGREE. Do not merge until AGREE. Videos can stay.

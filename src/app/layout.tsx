@@ -1,9 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Fraunces, Manrope, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
-const sans = Archivo({
+const display = Fraunces({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+});
+
+const body = Manrope({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -17,23 +23,22 @@ const mono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: "firstoffer",
-  description:
-    "Swipe through first jobs near you. Right if you want more like it, left if you don’t.",
+  description: "Swipe first jobs near you and email the ones you want from your own account.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#EFE4CF",
+  themeColor: "#EEF5F2",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[var(--paper)] text-[var(--ink)]">
-        {children}
-      </body>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col text-[var(--ink)]">{children}</body>
     </html>
   );
 }
-

@@ -4,6 +4,8 @@ const RESUME_KEY = "firstoffer-resume-draft";
 export type OnboardingDraft = {
   step: number;
   name: string;
+  email?: string;
+  phone?: string;
   photo: string;
   hobbies: string;
   done: string;
@@ -42,6 +44,8 @@ export function readOnboardingDraft(): OnboardingDraft | null {
     return {
       step,
       name: text(parsed.name, 80),
+      email: text(parsed.email, 120),
+      phone: text(parsed.phone, 40),
       photo: text(parsed.photo, 200_000),
       hobbies: text(parsed.hobbies, 500),
       done: text(parsed.done, 4000),
