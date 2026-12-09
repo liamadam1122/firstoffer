@@ -396,6 +396,25 @@ body {
   background: var(--paper);
 }
 
+.blank-guide {
+  border: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--pop) 28%, var(--paper));
+  padding: 0.9rem 1rem;
+}
+
+.blank-mark {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  background: var(--pop);
+  color: var(--ink);
+  padding: 0.05rem 0.25rem;
+}
+
+.blank-done {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .sample-card {
   overflow: hidden;
   border: 2px solid var(--ink);
