@@ -54,15 +54,21 @@ function shortTitle(title: string, company = ""): string {
     .replace(/^(?:now\s+)?hiring\s+/i, "")
     .replace(/\s+wanted\b/i, "")
     .trim();
+  // Drop a broken trailing parenthesis first so "at Company" can match the end.
+  if (/\([^)]*$/.test(lead) && !/\([^)]+\)$/.test(lead)) {
+    lead = lead.replace(/\s*\([^)]*$/, "").trim();
+  }
   // Drop a trailing "at Company" when the company is already named separately.
   const firm = company.trim();
   if (firm) {
-    const atFirm = new RegExp(`\\s+at\\s+${firm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+    const escaped = firm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const atFirm = new RegExp(`\\s+at\\s+${escaped}\\s*$`, "i");
     lead = lead.replace(atFirm, "").trim();
-  }
-  // Drop a broken trailing parenthesis (common on truncated posting titles).
-  if (/\([^)]*$/.test(lead) && !/\([^)]+\)/.test(lead)) {
-    lead = lead.replace(/\s*\([^)]*$/, "").trim();
+    // Also drop "at Company" buried before leftover junk.
+    const atFirmMid = new RegExp(`\\s+at\\s+${escaped}(?=\\s|$)`, "i");
+    if (atFirmMid.test(lead) && lead.toLowerCase().includes(firm.toLowerCase())) {
+      lead = lead.replace(atFirmMid, "").trim();
+    }
   }
   return lead.length > 70 ? `${lead.slice(0, 67).trim()}…` : lead;
 }
