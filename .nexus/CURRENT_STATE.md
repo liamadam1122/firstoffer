@@ -4,17 +4,16 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer UX rebuild is on `main`. Phone top inset is being rebalanced on `cursor/phone-top-inset-636b`.
+FirstOffer UX rebuild is on `main`. Phone top inset rebalanced (PR #18 → `ffc630b`).
 
-- Keep phone home hero as `justify-start` with no tall min-height (avoids the blank band).
-- AppShell phone top padding sits between the glued PR #17 inset and the older empty gap.
-- Account title and home brand get a normal phone inset under the brand bar.
+- Home/account phone content sits ~24px under the brand bar (middle ground: not glued, not a blank band).
+- Phone home hero stays `justify-start` with no tall min-height.
+- `walkthrough.mp4` re-recorded (~48s phone). `github-open.mp4` kept.
 
 ## Pending
 
 - Stripe / paywall still deferred.
 - Optional polish leftovers (pipe-spam titles, stiff letter voice) left for a later slice.
-- Re-record `walkthrough.mp4` after this spacing PR is verified.
 
 ## Blocked
 

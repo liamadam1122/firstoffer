@@ -8,8 +8,9 @@ Put phone home/account content in a middle top inset under the brand bar — not
 
 ## Done
 
-- Phone spacing middle-ground on branch `cursor/phone-top-inset-636b`: AppShell header/main top padding, home hero top padding.
-- Keeps phone `justify-start` / no tall hero min-height from PR #17 so the blank band does not return.
+- PR #18 merged to `main` (`ffc630b`): AppShell phone top padding + matching home hero top padding.
+- `walkthrough.mp4` re-recorded (~48s phone). `github-open.mp4` kept as-is.
+- Stills: `walkthrough-home-inset.png`, `walkthrough-account-inset.png`.
 
 ## Check
 
@@ -17,5 +18,4 @@ Open `/` and `/account` at ~390×844: content has a normal phone inset under the
 
 ## Next
 
-- Land the PR, re-record `walkthrough.mp4` (phone), keep `github-open.mp4`.
-- Optional later polish: pipe/spam job titles, letter voice, hobby echo, flat scores.
+Optional later polish: pipe/spam job titles, letter voice, hobby echo, flat scores.
