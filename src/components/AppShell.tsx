@@ -79,9 +79,9 @@ export function AppShell({
 
       <header className="relative z-20 border-b border-[var(--line)]">
         <div
-          className={`mx-auto flex w-full items-center justify-between px-5 py-4 sm:px-8 ${
-            bleed ? "max-w-6xl" : "max-w-5xl"
-          }`}
+          className={`mx-auto flex w-full items-center justify-between px-5 sm:px-8 ${
+            showNav ? "py-4" : "py-2.5"
+          } ${bleed ? "max-w-6xl" : "max-w-5xl"}`}
         >
           <Link href="/" aria-label="FirstOffer home">
             <BrandMark size="sm" />
@@ -98,7 +98,7 @@ export function AppShell({
         className={`relative z-10 mx-auto flex w-full flex-1 flex-col ${
           showNav
             ? "px-5 pb-28 pt-8 sm:px-8 sm:py-10"
-            : "px-5 py-8 sm:px-8 sm:py-10"
+            : "px-5 pb-8 pt-3 sm:px-8 sm:pb-10 sm:pt-5"
         } ${bleed ? "max-w-6xl" : "max-w-5xl"}`}
       >
         {children}
