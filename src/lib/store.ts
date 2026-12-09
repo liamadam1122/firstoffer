@@ -369,6 +369,46 @@ export function readAppState(): AppState {
   return getSnapshot();
 }
 
+/** Restore a saved account payload from the server into this browser. */
+export function hydrateFromServer(parsed: Partial<AppState> | Record<string, unknown>): boolean {
+  ensureHydrated();
+  const next = normalize(parsed as Partial<AppState>);
+  memoryState = next;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Keep memory even if storage is full.
+  }
+  emit();
+  return true;
+}
+
+/** Snapshot suitable for PUT /api/account (drops huge photo if needed). */
+export function accountExport(): AppState {
+  const state = getSnapshot();
+  const photo = state.profile?.photo;
+  if (photo && photo.length > 120_000) {
+    return {
+      ...state,
+      profile: state.profile ? { ...state.profile, photo: undefined } : null,
+    };
+  }
+  return state;
+}
+
+export async function persistAccountRemote(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/account", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: accountExport() }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function useAppState(): AppState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

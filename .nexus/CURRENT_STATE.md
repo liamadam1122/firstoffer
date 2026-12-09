@@ -4,17 +4,18 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer live at https://firstoffer.apps.grok.bot (private). OSM local-place scanner filling empty decks worldwide.
+Auth + paywall + €5/month pass in progress on `cursor/auth-paywall-limits-884e`.
 
-- Thin/empty swipe decks pull nearby cafes, restaurants, bars, shops from OpenStreetMap (Nominatim).
-- Cards show a plain disclaimer: no public help-wanted poster found.
-- Verified Son Carrió, Manacor, Clifden, Banff, Kotor, Nakuru, Queenstown, Arosa at 100 km.
+- Subscription-aware paid checks; durable DB rate limits.
+- Cursor identity + Postgres account save/restore (`/login`, `/api/account`).
+- Pay page: €5/month EUR via Stripe Checkout.
+- OSM worldwide local cards already on main.
 
 ## Pending
 
-- Merge + publish OSM scanner PR.
-- Optional: Stripe secrets still declined (sample data).
+- Merge + publish this branch.
+- Liam adds Stripe secrets (€5 EUR monthly price) per plans/five-euro-billing.plan.md.
 
 ## Blocked
 
-Nothing.
+Nothing in code. Publish needs Stripe secrets for real charges (sample data until then).

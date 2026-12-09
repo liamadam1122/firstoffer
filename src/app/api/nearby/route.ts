@@ -6,8 +6,9 @@ import {
   PAID_NEARBY_RADIUS_KM,
 } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
-import { resolvePaidAccess } from "@/lib/paid-access";
+import { clientIp, resolvePaidAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
+import { takeToken } from "@/lib/rate-limit";
 
 function clampDistance(
   distance: number | undefined,
@@ -23,6 +24,14 @@ function clampDistance(
 }
 
 export async function GET(req: Request) {
+  const ip = clientIp(req);
+  if (!(await takeToken(`nearby:ip:${ip}`, 40, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many nearby lookups. Wait a minute." },
+      { status: 429 },
+    );
+  }
+
   const { searchParams } = new URL(req.url);
   const { lat, lng } = readCoordPair(searchParams);
   const distance = Number(searchParams.get("distance"));

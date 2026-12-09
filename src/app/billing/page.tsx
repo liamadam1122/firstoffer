@@ -49,13 +49,9 @@ function BillingInner() {
         setNote("Stripe isn’t connected, so nothing was charged.");
         return;
       }
-      if (data.ended) {
+      if (data.ended || data.active === false) {
         setBilling({ plan: "free", active: false });
-        setNote("Stripe ended the plan.");
-        return;
-      }
-      if (data.active === false) {
-        setBilling({ plan: "free", active: false });
+        setNote(data.ended ? "Stripe ended the plan." : null);
         return;
       }
       setNote(data.error || "Stripe still shows the plan as active.");
@@ -79,12 +75,12 @@ function BillingInner() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-lg py-6">
-        <p className="eyebrow">upgrade</p>
-        <h1 className="page-title mt-2">weekly or monthly</h1>
+      <div className="mx-auto w-full max-w-lg py-8">
+        <p className="eyebrow">FirstOffer</p>
+        <h1 className="page-title mt-2">€5 a month</h1>
         <p className="page-lede mt-4">
-          The first {FREE_BROWSE_CARDS} cards are free. A week is $4. A month is $12.
-          Stripe takes the payment.
+          The first {FREE_BROWSE_CARDS} cards are free. {PLAN_COPY.monthly.amountLabel}{" "}
+          opens the rest of the jobs and the full saved list. Stripe takes the card.
         </p>
 
         {canceled && (
@@ -93,20 +89,20 @@ function BillingInner() {
         {note && <p className="notice mt-6">{note}</p>}
 
         {active ? (
-          <div className="surface mt-8 px-5 py-6">
+          <div className="surface mt-8 px-6 py-7">
             <p className="eyebrow">you’re in</p>
-            <p className="mt-2 font-display text-2xl font-semibold text-[var(--ink)]">
-              {state.billing.plan} plan is on
+            <p className="mt-2 font-display text-3xl font-semibold text-[var(--ink)]">
+              {PLAN_COPY.monthly.amountLabel}
             </p>
-            <p className="mt-3 text-sm text-[var(--muted)]">
-              The rest of the jobs are open, and the saved list stays on this browser.
+            <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
+              The rest of the jobs are open, and the saved list stays with your account.
             </p>
-            <Link href="/stack" className="btn-primary mt-6 inline-flex">
+            <Link href="/stack" className="btn-primary mt-7 inline-flex">
               back to swipe
             </Link>
             <button
               type="button"
-              className="btn-ghost mt-3"
+              className="btn-ghost mt-3 w-full"
               onClick={() => void cancelPlan()}
               disabled={canceling}
             >
@@ -115,27 +111,22 @@ function BillingInner() {
           </div>
         ) : (
           <div className="mt-8 space-y-6">
-            <div className="surface px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
-              <p className="font-semibold text-[var(--ink)]">free includes</p>
-              <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the first {FREE_BROWSE_CARDS} cards</li>
-                <li>the first {FREE_TRACKER_VISIBLE} saved jobs</li>
-              </ul>
-              <p className="mt-4 font-semibold text-[var(--ink)]">paid adds</p>
-              <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the rest of the jobs</li>
-                <li>the full saved list</li>
-              </ul>
-              <p className="mt-4 text-xs">
-                {PLAN_COPY.weekly.amountLabel} for a week. {PLAN_COPY.monthly.amountLabel} for
-                a month. Both open the same rest of the jobs.
+            <div className="surface px-6 py-6">
+              <p className="font-display text-4xl font-semibold tracking-[-0.03em] text-[var(--ink)]">
+                €5
+                <span className="ml-2 text-lg font-medium text-[var(--muted)]">/ month</span>
               </p>
+              <ul className="mt-5 space-y-2 text-sm leading-relaxed text-[var(--ink-soft)]">
+                <li>free: first {FREE_BROWSE_CARDS} cards, {FREE_TRACKER_VISIBLE} saved</li>
+                <li>paid: the rest of the jobs near you</li>
+                <li>paid: the full saved list</li>
+              </ul>
             </div>
 
             <Paywall
               clientRef={state.clientRef}
-              title="pay"
-              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and you stay on the free cards."
+              title="pay with card"
+              body="Stripe opens a secure card page. Use dad’s card there — it never sits in FirstOffer."
               perks={false}
               showBillingLink={false}
             />

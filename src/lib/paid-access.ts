@@ -1,5 +1,9 @@
 import type Stripe from "stripe";
-import { normalizeClientRef, ownsCheckoutSession } from "@/lib/billing-auth";
+import {
+  normalizeClientRef,
+  ownsCheckoutSession,
+  ownsSubscription,
+} from "@/lib/billing-auth";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
 export type PaidAccess = {
@@ -7,13 +11,28 @@ export type PaidAccess = {
   plan: "weekly" | "monthly" | null;
 };
 
-function paidSession(session: Stripe.Checkout.Session): boolean {
+const LIVE = new Set(["active", "trialing"]);
+
+function paidCheckout(session: Stripe.Checkout.Session): boolean {
   if (session.status === "expired") return false;
   if (session.payment_status !== "paid") return false;
   return session.status === "complete";
 }
 
-/** Server-side paid check. Fake localStorage flags never count. */
+function planFrom(
+  session: Stripe.Checkout.Session,
+  sub?: Stripe.Subscription | null,
+): "weekly" | "monthly" | null {
+  const fromSub = sub?.metadata?.plan;
+  const fromSession = session.metadata?.plan;
+  const plan = fromSub || fromSession;
+  return plan === "weekly" || plan === "monthly" ? plan : null;
+}
+
+/**
+ * Server-side paid check. Requires an owned Checkout session whose linked
+ * Stripe subscription is still active or trialing — not a one-time complete forever.
+ */
 export async function resolvePaidAccess(input: {
   clientRef?: unknown;
   sessionId?: unknown;
@@ -31,12 +50,24 @@ export async function resolvePaidAccess(input: {
 
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (!ownsCheckoutSession(session, clientRef) || !paidSession(session)) {
+    if (!ownsCheckoutSession(session, clientRef) || !paidCheckout(session)) {
       return { paid: false, plan: null };
     }
-    const plan = session.metadata?.plan;
-    const known = plan === "weekly" || plan === "monthly" ? plan : null;
-    return { paid: known != null, plan: known };
+
+    const subRef = session.subscription;
+    const subId = typeof subRef === "string" ? subRef : subRef?.id;
+    if (!subId) return { paid: false, plan: null };
+
+    const sub = await stripe.subscriptions.retrieve(subId);
+    if (!ownsSubscription(sub, clientRef)) {
+      return { paid: false, plan: null };
+    }
+    if (!LIVE.has(sub.status)) {
+      return { paid: false, plan: null };
+    }
+
+    const plan = planFrom(session, sub);
+    return { paid: plan != null, plan };
   } catch {
     return { paid: false, plan: null };
   }

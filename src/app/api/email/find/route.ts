@@ -26,8 +26,8 @@ export async function POST(req: Request) {
   }
 
   const ip = clientIp(req);
-  const okClient = takeToken(`email-find:ref:${clientRef}`, 6, 10 * 60 * 1000);
-  const okIp = takeToken(`email-find:ip:${ip}`, 20, 10 * 60 * 1000);
+  const okClient = await takeToken(`email-find:ref:${clientRef}`, 6, 10 * 60 * 1000);
+  const okIp = await takeToken(`email-find:ip:${ip}`, 20, 10 * 60 * 1000);
   if (!okClient || !okIp) {
     return NextResponse.json({ to: "", foundOn: "", message: SLOW }, { status: 429 });
   }

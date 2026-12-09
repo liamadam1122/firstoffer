@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { readUnit, toKm, type DistanceUnit } from "@/lib/distance";
 import { FREE_BROWSE_CARDS, PAID_NEARBY_RADIUS_KM } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
-import { resolvePaidAccess } from "@/lib/paid-access";
+import { clientIp, resolvePaidAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
+import { takeToken } from "@/lib/rate-limit";
 
-/** Swipe search respects the account distance (up to paid max). Free still caps card count. */
 function clampDistance(
   distance: number | undefined,
   unit: DistanceUnit | undefined,
@@ -18,6 +18,14 @@ function clampDistance(
 }
 
 export async function GET(req: Request) {
+  const ip = clientIp(req);
+  if (!(await takeToken(`jobs:ip:${ip}`, 40, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many job lookups. Wait a minute." },
+      { status: 429 },
+    );
+  }
+
   const params = new URL(req.url).searchParams;
   const { lat, lng } = readCoordPair(params);
   const distance = Number(params.get("distance"));

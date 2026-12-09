@@ -6,6 +6,7 @@ import {
   getStripe,
   isCheckoutPlan,
   PLAN_CENTS,
+  PLAN_CURRENCY,
   priceIdFor,
   quantityAllowed,
   stripeConfigured,
@@ -47,10 +48,14 @@ export async function POST(req: Request) {
     body = {};
   }
 
-  if (!isCheckoutPlan(body.plan)) {
-    return NextResponse.json({ ok: false, error: "Choose weekly or monthly." }, { status: 400 });
+  // Sold plan is monthly (€5). Ignore other plan labels from older clients.
+  const plan: CheckoutPlan =
+    body.plan === "weekly" && process.env.STRIPE_PRICE_WEEKLY
+      ? "weekly"
+      : "monthly";
+  if (!isCheckoutPlan(plan)) {
+    return NextResponse.json({ ok: false, error: "Choose the monthly plan." }, { status: 400 });
   }
-  const plan: CheckoutPlan = body.plan;
   if (!amountAllowed(plan, body.amount) || !quantityAllowed(body.quantity)) {
     return NextResponse.json(
       { ok: false, error: "That isn’t a price we charge." },
@@ -92,7 +97,11 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
   try {
     const listed = await stripe.prices.retrieve(price);
     const expected = PLAN_CENTS[plan];
-    if (listed.unit_amount !== expected || listed.currency !== "usd") {
+    if (
+      listed.unit_amount !== expected ||
+      listed.currency !== PLAN_CURRENCY ||
+      listed.type !== "recurring"
+    ) {
       return {
         status: 400,
         body: { ok: false, error: "That isn’t a price we charge." },

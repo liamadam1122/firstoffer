@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { fetchRetry } from "@/lib/net";
 import { reverseGeocode } from "@/lib/nearby";
+import { clientIp } from "@/lib/paid-access";
 import { knownCity } from "@/lib/places";
+import { takeToken } from "@/lib/rate-limit";
 
 type Hit = {
   name: string;
@@ -18,6 +20,14 @@ function label(hit: Hit) {
 }
 
 export async function GET(req: Request) {
+  const ip = clientIp(req);
+  if (!(await takeToken(`geocode:ip:${ip}`, 30, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many city lookups. Wait a minute." },
+      { status: 429 },
+    );
+  }
+
   const params = new URL(req.url).searchParams;
   const lat = Number(params.get("lat"));
   const lng = Number(params.get("lng"));

@@ -53,14 +53,19 @@ export default function HomePage() {
               <Link href="/stack" className="btn-primary w-fit">
                 see the jobs
               </Link>
-              <Link href="/account" className="btn-ghost w-fit">
-                edit account
+              <Link href="/login" className="btn-ghost w-fit">
+                your login
               </Link>
             </>
           ) : (
-            <Link href="/account" className="btn-primary w-fit">
-              set up your account
-            </Link>
+            <>
+              <Link href="/login" className="btn-primary w-fit">
+                open your account
+              </Link>
+              <Link href="/account" className="btn-ghost w-fit">
+                set up without restore
+              </Link>
+            </>
           )}
         </motion.div>
       </section>

@@ -19,7 +19,12 @@ import {
 } from "@/lib/language";
 import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
-import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
+import {
+  persistAccountRemote,
+  setProfile,
+  useAppState,
+  useHasHydrated,
+} from "@/lib/store";
 import { profileReady } from "@/lib/types";
 
 export default function AccountPage() {
@@ -377,6 +382,7 @@ export default function AccountPage() {
       return;
     }
     clearOnboardingDraft();
+    await persistAccountRemote();
     lock.current = false;
     setBusy(false);
     router.push("/stack");

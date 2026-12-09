@@ -1,11 +1,7 @@
 import Stripe from "stripe";
 
 export function stripeConfigured(): boolean {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY &&
-      process.env.STRIPE_PRICE_WEEKLY &&
-      process.env.STRIPE_PRICE_MONTHLY,
-  );
+  return Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY);
 }
 
 export function getStripe(): Stripe | null {
@@ -27,10 +23,12 @@ export function appBaseUrl(req?: Request): string {
   return "http://127.0.0.1:3000";
 }
 
+/** Monthly is the sold plan (€5). Weekly kept for older sessions only. */
 export type CheckoutPlan = "weekly" | "monthly";
 
-/** Weekly stays $4. Monthly stays $12. Amounts are cents. */
-export const PLAN_CENTS = { weekly: 400, monthly: 1200 } as const;
+/** Amounts are cents. Monthly is €5.00 EUR. */
+export const PLAN_CENTS = { weekly: 400, monthly: 500 } as const;
+export const PLAN_CURRENCY = "eur" as const;
 
 export function isCheckoutPlan(plan: unknown): plan is CheckoutPlan {
   return plan === "weekly" || plan === "monthly";
@@ -50,7 +48,7 @@ export function amountAllowed(plan: CheckoutPlan, amount: unknown): boolean {
       : typeof amount === "string" && amount.trim() !== ""
         ? Number(amount)
         : NaN;
-  if (!Number.isFinite(n) || n <= 0 || n > 2000) return false;
+  if (!Number.isFinite(n) || n <= 0 || n > 5000) return false;
   return n === PLAN_CENTS[plan];
 }
 
