@@ -382,7 +382,14 @@ export function useHasHydrated() {
 }
 
 export function setProfile(profile: Profile): boolean {
-  const spoken = [profile.name, profile.hobbies, profile.resumeText, profile.locationPref]
+  const spoken = [
+    profile.name,
+    profile.email,
+    profile.phone,
+    profile.hobbies,
+    profile.resumeText,
+    profile.locationPref,
+  ]
     .filter((part): part is string => typeof part === "string")
     .join("\n");
   if (hasBlockedLanguage(spoken)) return false;
