@@ -93,7 +93,7 @@ function EmailForm({
 
   return (
     <form
-      className="mx-auto flex w-full max-w-md flex-col gap-4"
+      className="email-form mx-auto flex w-full max-w-md flex-col gap-4"
       onSubmit={(event) => event.preventDefault()}
     >
       {missing.length > 0 && (
@@ -186,11 +186,18 @@ function EmailForm({
   );
 }
 
-function likeDocs(): TailoredDocs {
+function likeDocs(profile: Profile, job: Job): TailoredDocs {
+  const letter = writeLetter(profile, job);
+  const wrote = [profile.resumeText.trim(), profile.hobbies?.trim()]
+    .filter(Boolean)
+    .join("\n\n");
   return {
-    resume: "",
-    coverLetter: "",
-    checklist: ["Open the posting.", "Send it on their site."],
+    resume: wrote,
+    coverLetter: letter.body,
+    checklist: [
+      "Read the posting.",
+      "If the note sounds like you, send it from the email tab.",
+    ],
     generatedAt: serverNowISO(),
   };
 }
@@ -465,7 +472,7 @@ export function StackScreen() {
     <AppShell>
       <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">first jobs</p>
+          <p className="text-base font-semibold text-[var(--ink)]">{profile.name}</p>
           <h1 className="page-title break-anywhere mt-1">
             {profile?.locationPref ? cityName(profile.locationPref) : "swipe"}
           </h1>
@@ -548,9 +555,9 @@ export function StackScreen() {
       {tab === "swipe" && ready && !error && browsedPastFree && (
         <Paywall
           clientRef={state.clientRef}
-          hook="you already have a feel for which ones fit."
+          hook="The free cards are done."
           title="want to keep going?"
-          body="Weekly is $4. Monthly is $12. Stripe runs the checkout."
+          body="A week is $4. A month is $12. Both open the rest of the jobs. Stripe takes the payment."
         />
       )}
 
@@ -573,7 +580,7 @@ export function StackScreen() {
           scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
           onWant={openWant}
           onSkip={(job) => skipJob(job.id, job)}
-          onLike={(job) => rightSwipeJob(job.id, likeDocs(), job)}
+          onLike={(job) => rightSwipeJob(job.id, likeDocs(profile, job), job)}
           emptyTitle="that’s the end of the pile"
           emptyBody="nothing else here for now."
         />

@@ -7,24 +7,6 @@ import { AppShell } from "@/components/AppShell";
 import { clearResumeDraft, readResumeDraft, writeResumeDraft } from "@/lib/draft";
 import { updateResume, useAppState, useHasHydrated } from "@/lib/store";
 
-const SAMPLE = `Liam A.
-Computer Science · Expected 2027 · NYC / remote
-
-EXPERIENCE
-Campus Product Club — Product Lead
-• Shipped an event RSVP tool used by 400+ students
-• Ran weekly user interviews and prioritized a roadmap
-
-Freelance — Web builds
-• Built 3 React sites for local shops; averaged 95 Lighthouse
-
-PROJECTS
-StudySwap — marketplace for class notes
-• Next.js + Postgres; 120 waitlist signups in 2 weeks
-
-SKILLS
-TypeScript, React, Python, SQL, Figma, writing that doesn't bore people`;
-
 export default function ResumePage() {
   const router = useRouter();
   const hydrated = useHasHydrated();
@@ -60,10 +42,12 @@ export default function ResumePage() {
   return (
     <AppShell showNav={false}>
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-8 sm:ml-0">
-        <p className="eyebrow">hey {state.profile.name.split(" ")[0]}</p>
+        <p className="text-base font-semibold text-[var(--ink)]">
+          hey {state.profile.name.split(" ")[0]}
+        </p>
         <h1 className="page-title mt-3">paste what you’ve done</h1>
         <p className="page-lede mt-4">
-          Paste the messy version. It feeds the resume, the note, and the checklist on each job.
+          Paste the messy version. It goes in the note.
         </p>
 
         <textarea
@@ -74,13 +58,6 @@ export default function ResumePage() {
         />
 
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          <button
-            type="button"
-            className="btn-ghost text-sm"
-            onClick={() => setText(SAMPLE)}
-          >
-            use sample
-          </button>
           <Link href="/onboarding" className="btn-text text-sm">
             edit your answers
           </Link>

@@ -7,7 +7,6 @@ import { AppShell } from "@/components/AppShell";
 import { getJobById } from "@/data/jobs";
 import {
   updateApplicationDocs,
-  updateApplicationStatus,
   useAppState,
   useHasHydrated,
 } from "@/lib/store";
@@ -92,7 +91,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
     <AppShell>
       <div className="mb-8 grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
         <div>
-          <p className="eyebrow">docs for</p>
+          <p className="eyebrow">note for</p>
           <h1 className="page-title mt-2">
             {job.company}
             <span className="block text-[1.15rem] font-medium tracking-normal text-[var(--muted)] sm:text-[1.25rem]">
@@ -101,7 +100,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
           </h1>
         </div>
         <p className="page-lede lg:justify-self-end lg:text-right">
-          This is a rough pass from what you wrote and the posting. Change anything that sounds off, then apply on their site.
+          This is what you wrote. Change anything that doesn’t sound like you. The posting is linked if you want to apply there.
           {job?.sourceUrl ? (
             <>
               {" "}
@@ -151,16 +150,22 @@ export function DocsClient({ jobId }: { jobId: string }) {
                   className="flex gap-4 px-4 py-4 text-sm leading-relaxed text-[var(--ink-soft)]"
                 >
                   <span className="font-display text-[var(--pop)]">{index + 1}</span>
-                  <span>{step}</span>
+                  <span>
+                    {/send it on their site/i.test(step)
+                      ? "Send the note from the email tab if it sounds like you."
+                      : step}
+                  </span>
                 </li>
               ))}
             </ol>
           ) : (
             <textarea
               className="field min-h-[22rem] resize-y rounded-none font-mono text-[0.9rem] leading-relaxed"
+              placeholder="You haven’t written this yet."
               value={
                 tab === "resume"
-                  ? application.docs.resume
+                  ? application.docs.resume ||
+                    [state.profile?.resumeText, state.profile?.hobbies].filter(Boolean).join("\n\n")
                   : application.docs.coverLetter
               }
               onChange={(e) => {
@@ -185,13 +190,8 @@ export function DocsClient({ jobId }: { jobId: string }) {
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary"
-              onClick={() => {
-                if (application.status === "ready") {
-                  updateApplicationStatus(jobId, "submitted");
-                }
-              }}
             >
-              open {job.company} careers
+              open the posting
             </a>
           </div>
         </div>
@@ -206,7 +206,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
             ) : null}
             <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{job.snippet}</p>
               <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
-              {job.requirements.map((req) => (
+              {job.requirements.filter((req) => !/posting has the details/i.test(req)).map((req) => (
                 <li key={req} className="flex gap-2">
                   <span className="text-[var(--pop)]">–</span>
                   {req}
@@ -218,7 +218,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
           <div>
             <p className="text-sm font-semibold text-[var(--ink)]">when you apply</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              Open their careers page and send it yourself.
+              Apply on the posting. Send the note from the email tab if you want it to go from here.
             </p>
             <div className="mt-4 flex flex-wrap gap-4">
               <Link href="/stack" className="btn-text text-sm">

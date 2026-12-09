@@ -23,7 +23,7 @@ function decodeEntities(input: string): string {
 function tidyMoney(raw: string): string {
   const n = Number(raw.replace(/,/g, ""));
   if (!Number.isFinite(n)) return raw.replace(/,/g, "");
-  if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+  if (Math.abs(n - Math.round(n)) < 0.001) return Math.round(n).toLocaleString("en-US");
   return n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 }
 
@@ -78,7 +78,7 @@ export function statedWage(text: string | undefined): string | undefined {
 
   const patterns: { re: RegExp; unit: string }[] = [
     {
-      re: /\$\s*([\d,.]+)\s*(?:[-–]\s*\$?\s*([\d,.]+))?\s*(?:per hour|an hour|\/\s*hr)\b/i,
+      re: /\$\s*([\d,.]+)\s*(?:[-–]\s*\$?\s*([\d,.]+))?\s*(?:per hour|an hour|\/\s*hours?)\b/i,
       unit: " / hr",
     },
     {
@@ -94,14 +94,27 @@ export function statedWage(text: string | undefined): string | undefined {
       unit: " / yr",
     },
   ];
+  const found: { index: number; text: string }[] = [];
   for (const pattern of patterns) {
-    const match = pattern.re.exec(plain);
-    if (!match || match.index == null) continue;
-    const window = plain.slice(Math.max(0, match.index - 48), match.index + match[0].length + 48);
-    if (/\b(up to|commission|uncapped)\b/i.test(window)) continue;
-    return withUnit(match[1], match[2], pattern.unit);
+    const flags = pattern.re.flags.includes("g") ? pattern.re.flags : `${pattern.re.flags}g`;
+    const re = new RegExp(pattern.re.source, flags);
+    for (const match of plain.matchAll(re)) {
+      if (match.index == null) continue;
+      const window = plain.slice(Math.max(0, match.index - 64), match.index + match[0].length + 48);
+      if (/\b(commission|uncapped)\b/i.test(window)) continue;
+      const figure = withUnit(match[1], match[2], pattern.unit);
+      if (!figure) continue;
+      const lead = /\bup to\b/i.test(window)
+        ? "up to "
+        : /\baverage\b/i.test(window)
+          ? "average "
+          : "";
+      found.push({ index: match.index, text: `${lead}${figure}` });
+    }
   }
-  return undefined;
+  if (!found.length) return undefined;
+  found.sort((a, b) => a.index - b.index);
+  return found[0].text;
 }
 
 /**
@@ -147,7 +160,15 @@ export function extractStatedPay(
   }
   if (ranges.length > 1) return undefined;
 
-  return statedWage(stripHtml(raw));
+  const plain = stripHtml(raw);
+  const city = place?.split(",")[0]?.trim();
+  if (city && /\bzone\s*\d+/i.test(plain)) {
+    const parts = plain.split(/(?=Zone\s*\d+)/i);
+    const hit = parts.find((part) => part.toLowerCase().includes(city.toLowerCase()));
+    return hit ? statedWage(hit) : undefined;
+  }
+
+  return statedWage(plain);
 }
 
 export function stripHtml(htmlOrText: string | null | undefined): string {

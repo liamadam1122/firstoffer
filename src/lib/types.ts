@@ -146,9 +146,9 @@ export function profileReady(profile: Profile | null | undefined): boolean {
 }
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
-  ready: "Not sent yet",
-  submitted: "Sent",
-  interview: "Interview",
-  offer: "Offer",
-  closed: "Closed",
+  ready: "not sent yet",
+  submitted: "sent",
+  interview: "interview",
+  offer: "offer",
+  closed: "closed",
 };
