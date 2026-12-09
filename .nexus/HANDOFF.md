@@ -8,8 +8,8 @@ Pull home and account main content up on phone so the frame under the header is 
 
 ## Done
 
-- Phone spacing fix on branch `cursor/phone-top-spacing-e67d`: AppShell top padding, home hero alignment/min-height.
-- Verified on 390×844: home brand and account title sit close under the header; no empty hero band.
+- PR #17 merged to `main` (`89860e1`): AppShell phone top padding + home hero no empty band.
+- `walkthrough.mp4` re-recorded (~51s phone). `github-open.mp4` kept as-is.
 
 ## Check
 
@@ -17,5 +17,4 @@ Open `/` and `/account` on a phone viewport: content starts under the brand bar 
 
 ## Next
 
-- Land the PR, re-record `walkthrough.mp4` (~50s, phone), keep `github-open.mp4`.
-- Optional later polish: pipe/spam job titles, letter voice, hobby echo, flat scores.
+Optional later polish: pipe/spam job titles, letter voice, hobby echo, flat scores.
