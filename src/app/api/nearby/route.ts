@@ -7,6 +7,7 @@ import {
 } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
 import { resolvePaidAccess } from "@/lib/paid-access";
+import { readCoordPair } from "@/lib/query-coords";
 
 function clampDistance(
   distance: number | undefined,
@@ -23,16 +24,12 @@ function clampDistance(
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const lat = Number(searchParams.get("lat"));
-  const lng = Number(searchParams.get("lng"));
+  const { lat, lng } = readCoordPair(searchParams);
   const distance = Number(searchParams.get("distance"));
   const unit = readUnit(searchParams.get("unit")) ?? "km";
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+  if (lat == null || lng == null) {
     return NextResponse.json({ error: "I need a location to look nearby." }, { status: 400 });
-  }
-  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-    return NextResponse.json({ error: "That location doesn’t look right." }, { status: 400 });
   }
 
   const access = await resolvePaidAccess({
