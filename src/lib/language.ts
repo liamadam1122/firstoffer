@@ -43,15 +43,39 @@ function token(piece: string): string {
     .replace(/[^a-z]/g, "");
 }
 
+/** Whole words, plus letters spelled out with spaces ("f u c k"). */
+function wordsOf(input: string): string[] {
+  const words: string[] = [];
+  let letters: string[] = [];
+  const flush = () => {
+    if (!letters.length) return;
+    words.push(letters.join(""));
+    letters = [];
+  };
+  for (const piece of input.split(/\s+/)) {
+    const word = token(piece);
+    if (!word) {
+      flush();
+      continue;
+    }
+    if (word.length === 1) {
+      letters.push(word);
+      continue;
+    }
+    flush();
+    words.push(word);
+  }
+  flush();
+  return words;
+}
+
+function blockedWord(word: string): boolean {
+  return TOKEN.some((pattern) => pattern.test(word));
+}
+
 /** True when the text contains a slur or a swear. Ordinary words stay. */
 export function hasBlockedLanguage(input: string): boolean {
-  const parts = input.split(/\s+/);
-  for (const piece of parts) {
-    const word = token(piece);
-    if (!word) continue;
-    if (TOKEN.some((pattern) => pattern.test(word))) return true;
-  }
-  return false;
+  return wordsOf(input).some((word) => blockedWord(word));
 }
 
 /**
@@ -59,17 +83,39 @@ export function hasBlockedLanguage(input: string): boolean {
  * The notice is separate, so the blocked word is not the message.
  */
 export function withoutBlockedLanguage(input: string): string {
-  const cleaned = input
-    .split(/(\s+)/)
-    .filter((piece) => {
-      if (/^\s+$/.test(piece)) return true;
-      const word = token(piece);
-      if (!word) return true;
-      return !TOKEN.some((pattern) => pattern.test(word));
-    })
+  const parts = input.split(/(\s+)/);
+  const out: string[] = [];
+  let buf: string[] = [];
+  let letters: string[] = [];
+  const flush = () => {
+    const spelled = letters.join("");
+    const drop = letters.length >= 2 && blockedWord(spelled);
+    if (!drop) out.push(...buf);
+    buf = [];
+    letters = [];
+  };
+  for (const piece of parts) {
+    if (/^\s+$/.test(piece)) {
+      if (letters.length) buf.push(piece);
+      else out.push(piece);
+      continue;
+    }
+    const word = token(piece);
+    if (word.length === 1) {
+      buf.push(piece);
+      letters.push(word);
+      continue;
+    }
+    flush();
+    if (word && blockedWord(word)) continue;
+    out.push(piece);
+  }
+  flush();
+  const cleaned = out
     .join("")
     .replace(/[^\S\n]{2,}/g, " ")
-    .replace(/^[^\S\n]+/, "");
+    .replace(/^[^\S\n]+/, "")
+    .replace(/[^\S\n]+$/, "");
   return cleaned.trim() ? cleaned : "";
 }
 
@@ -79,7 +125,7 @@ export function withoutBlockedLanguage(input: string): string {
  * The blocked word is not repeated.
  */
 export const BLOCKED_LANGUAGE_NOTE =
-  "That language isn’t allowed. I removed it. Change the text to continue.";
+  "I took that word out. Leave it out, then you can keep going.";
 
 const PRACTICE_LINES: { words: RegExp; line: string }[] = [
   {
@@ -105,6 +151,10 @@ const OTHER_PRACTICE_LINE = "That’s a lot of time put into it.";
 export function practiceLine(input: string): string | null {
   const text = input.trim();
   if (text.length < 12 || hasBlockedLanguage(text)) return null;
+  // "I hate cooking" is not a compliment about the kitchen.
+  if (/\b(hate|hates|hated|don't|dont|do not|can't|cannot|never|not|dislike|boring)\b/i.test(text)) {
+    return null;
+  }
   const match = text.match(/\b(\d+)\s*(?:\+\s*)?(?:years?|yrs?)\b/i);
   if (!match) return null;
   const years = Number(match[1]);
