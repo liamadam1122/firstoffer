@@ -96,12 +96,17 @@ const FLOOR_JOB =
   /\b(?:baristas?|servers?|wait(?:er|ress)(?:es|s)?|bussers?|busboys?|hosts?|hostesses|dishwashers?|cashiers?|stockers?|baggers?|clerks?|supermarket|grocery|grocers?|retail|winkel(?:medewerker)?|kassamedewerker|vakkenvuller|horeca(?:medewerker)?|bediening|afwasser|fietskoerier|bezorger|bijbaan|crew members?|team members?|sales associates?|line cooks?|prep cooks?|cooks?|bakers?|deli|bakery|sandwich|pizza|café|cafe|coffee|food runners?|counter help|counter staff)\b/i;
 
 const NOT_A_FLOOR_JOB =
-  /\b(?:cdl|class a|otr|reefer|trucks?|truckers?|drivers?|engineers?|developers?|software|programmers?|analysts?|audit|accounting|attorneys?|lawyers?|nurses?|physicians?|pharmacists?|administrators?|admins?|technicians?|mechanics?|owner[- ]?ops?|commission|real estate|intern(?:ship)?s?|data scien(?:ce|tist)|showgirls?|strippers?|exotic dancers?|gentlemen'?s club|adult entertain)\b/i;
+  /\b(?:cdl|class a|otr|reefer|trucks?|truckers?|drivers?|engineers?|developers?|software|programmers?|analysts?|audit|accounting|attorneys?|lawyers?|nurses?|physicians?|pharmacists?|administrators?|admins?|technicians?|mechanics?|owner[- ]?ops?|commission|real estate|intern(?:ship)?s?|data scien(?:ce|tist)|showgirls?|strippers?|exotic dancers?|gentlemen'?s club|adult entertain|bartenders?|bartending|mixologists?|cocktail|barbacks?)\b/i;
+
+/** Late-night and alcohol-bar shifts are not a school-friendly first job. */
+const NOT_TEEN_HOURS =
+  /\blate[\s-]?night\b|\bovernight\b|\bafter[\s-]?hours\b|\bgraveyard\b|\bnight\s+shift\b|\bclosing\s+shift\b|\b\d{1,2}\s*(?::\d{2})?\s*(?:p\.?m\.?|pm)\s*[-–]\s*\d{1,2}/i;
 
 export function isFirstJobTitle(title: string, company = ""): boolean {
   const blob = `${title}\n${company}`;
   if (!title.trim()) return false;
   if (isUnpaidText(blob) || isSeniorTitle(title)) return false;
   if (NOT_A_FLOOR_JOB.test(blob)) return false;
+  if (NOT_TEEN_HOURS.test(title)) return false;
   return FLOOR_JOB.test(title);
 }

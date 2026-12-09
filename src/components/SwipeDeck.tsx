@@ -205,9 +205,20 @@ export function JobCardStatic({
           )}
         </div>
         {help ? <p className="help-line">{help}</p> : null}
+        {children}
+        <div className="card-title min-w-0">
+          <h2 className="break-anywhere font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
+            {job.company}
+          </h2>
+          {job.title && job.title !== job.company ? (
+            <h3 className="break-anywhere mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
+              {job.title}
+            </h3>
+          ) : null}
+        </div>
         {score && (
-          <div className="flex items-center justify-between gap-3">
-            <p className="score-num" data-score={outOfTen(score.total)}>
+          <div className="flex items-baseline gap-3">
+            <p className="score-num text-[1.25rem]" data-score={outOfTen(score.total)}>
               {outOfTen(score.total)}/10
             </p>
             <button
@@ -232,17 +243,6 @@ export function JobCardStatic({
             <li>how close {score.distance == null ? "—" : `${outOfTen(score.distance)}/10`}</li>
           </ul>
         )}
-        {children}
-        <div className="card-title min-w-0">
-          <h2 className="break-anywhere font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
-            {job.company}
-          </h2>
-          {job.title && job.title !== job.company ? (
-            <h3 className="break-anywhere mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
-              {job.title}
-            </h3>
-          ) : null}
-        </div>
         <div className={locked ? "select-none blur-[2px]" : ""}>
           {job.payBand ? (
             <p className="pay-stamp break-anywhere">{job.payBand}</p>

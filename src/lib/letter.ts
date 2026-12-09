@@ -47,13 +47,28 @@ function cityName(label: string): string {
   return label.split(",")[0]?.trim() ?? "";
 }
 
-/** The role name, without the pay and shift notes packed after a bar. */
-function shortTitle(title: string): string {
+/** The role name, without pay notes or a workplace already named as the company. */
+function shortTitle(title: string, company = ""): string {
   let lead = title.split(/\s*[|•]\s*/)[0]?.trim() || title;
   lead = lead
     .replace(/^(?:now\s+)?hiring\s+/i, "")
     .replace(/\s+wanted\b/i, "")
     .trim();
+  // Drop broken or full parentheticals (often the workplace name again).
+  if (/\([^)]*$/.test(lead) && !/\([^)]+\)$/.test(lead)) {
+    lead = lead.replace(/\s*\([^)]*$/, "").trim();
+  }
+  lead = lead.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+  // Drop a trailing "at Company" when the company is already named separately.
+  const firm = company.trim();
+  if (firm) {
+    const escaped = firm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    lead = lead.replace(new RegExp(`\\s+at\\s+${escaped}\\s*$`, "i"), "").trim();
+    const atFirmMid = new RegExp(`\\s+at\\s+${escaped}(?=\\s|$)`, "i");
+    if (atFirmMid.test(lead)) lead = lead.replace(atFirmMid, "").trim();
+    // Drop slash-roles that just restate the bar (Barista/Bartender → Barista).
+    lead = lead.replace(/\/\s*bartenders?\b/gi, "").trim();
+  }
   return lead.length > 70 ? `${lead.slice(0, 67).trim()}…` : lead;
 }
 
@@ -194,14 +209,20 @@ export function writeLetter(
   job: Pick<Job, "title" | "company" | "location" | "tags" | "snippet">,
 ): { subject: string; body: string } {
   const name = oneLine(profile.name);
-  const title = shortTitle(oneLine(job.title));
   const company = oneLine(job.company);
+  const title = shortTitle(oneLine(job.title), company);
   const city = cityName(oneLine(profile.locationPref));
   const place = city.toLowerCase();
   const jobPlace = cityName(oneLine(job.location || "")).toLowerCase();
+  const companyKey = company.toLowerCase().replace(/^(?:now\s+)?hiring\s+/i, "").trim();
+  const titleKey = title.toLowerCase();
+  const rawTitleKey = oneLine(job.title).toLowerCase();
   const namedEmployer =
     Boolean(company) &&
-    company.toLowerCase() !== title.toLowerCase() &&
+    companyKey !== titleKey &&
+    company.toLowerCase() !== titleKey &&
+    company.toLowerCase() !== rawTitleKey &&
+    companyKey !== rawTitleKey.replace(/^(?:now\s+)?hiring\s+/i, "").trim() &&
     company.toLowerCase() !== place &&
     company.toLowerCase() !== jobPlace;
 

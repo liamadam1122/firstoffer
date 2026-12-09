@@ -109,7 +109,8 @@ function cleanEmail(value: unknown): string | undefined {
 function cleanPhone(value: unknown): string | undefined {
   const text = cleanText(value, 40).trim();
   if (!text || /\[|\]/.test(text)) return undefined;
-  if (!/\d/.test(text)) return undefined;
+  const digits = text.replace(/\D/g, "");
+  if (digits.length < 7) return undefined;
   return text;
 }
 
@@ -382,7 +383,14 @@ export function useHasHydrated() {
 }
 
 export function setProfile(profile: Profile): boolean {
-  const spoken = [profile.name, profile.hobbies, profile.resumeText, profile.locationPref]
+  const spoken = [
+    profile.name,
+    profile.email,
+    profile.phone,
+    profile.hobbies,
+    profile.resumeText,
+    profile.locationPref,
+  ]
     .filter((part): part is string => typeof part === "string")
     .join("\n");
   if (hasBlockedLanguage(spoken)) return false;

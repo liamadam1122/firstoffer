@@ -5,10 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SwipeDeck } from "@/components/SwipeDeck";
-import { Paywall } from "@/components/Paywall";
-import { useStripeBilling } from "@/lib/billing-sync";
 import { serverNowISO } from "@/lib/clock";
-import { entitlementsFor } from "@/lib/entitlements";
 import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
 import { cardScore } from "@/lib/score";
@@ -70,6 +67,7 @@ function emptyFields(profile: Profile): string[] {
   const missing: string[] = [];
   if (!profile.name.trim()) missing.push("a name");
   if (!profile.email?.trim()) missing.push("your email");
+  if (!profile.phone?.trim()) missing.push("your phone");
   if (!profile.maxDistance || !profile.distanceUnit) missing.push("how far");
   if (!profile.locationPref.trim() && !profile.geo) missing.push("city");
   return missing;
@@ -294,11 +292,6 @@ export function StackScreen() {
   const router = useRouter();
   const hydrated = useHasHydrated();
   const state = useAppState();
-  const billingReady = useStripeBilling();
-  const entitlements = entitlementsFor(
-    billingReady && state.billing.active ? state.billing.plan : "free",
-    billingReady && state.billing.active,
-  );
   const [jobs, setJobs] = useState<Job[]>([]);
   const [note, setNote] = useState("looking…");
   const [ready, setReady] = useState(false);
@@ -326,7 +319,7 @@ export function StackScreen() {
   useEffect(() => {
     if (!hydrated) return;
     if (!profileReady(profile)) {
-      router.replace(profile ? "/onboarding" : "/");
+      router.replace(profile ? "/account" : "/");
     }
   }, [hydrated, profile, router]);
 
@@ -423,12 +416,7 @@ export function StackScreen() {
       });
   }, [jobs, seen, profile, likedTags, skippedTags]);
 
-  const freeLeft = entitlements.active
-    ? ranked.length
-    : Math.max(0, entitlements.browseCards - seen.size);
-  const queue = ranked.slice(0, freeLeft);
-  const browsedPastFree =
-    !entitlements.active && freeLeft === 0 && ranked.length > 0;
+  const queue = ranked;
 
   const wantedIds = useMemo(
     () => state.wanted.map((item) => item.jobId),
@@ -461,6 +449,10 @@ export function StackScreen() {
       filled.availability !== profile.availability
     ) {
       setProfile(filled);
+    }
+    // Writing a note also keeps the job in Saved.
+    if (!state.applications.some((app) => app.jobId === job.id)) {
+      rightSwipeJob(job.id, likeDocs(filled, job), job);
     }
     const existing = state.wanted.find((item) => item.jobId === job.id);
     let draft = existing ?? writeEmail(filled, job);
@@ -521,17 +513,28 @@ export function StackScreen() {
   function saveFromEmail(raw: string) {
     if (!profile) return;
     const next = tidyEmail(raw).slice(0, 120);
-    const email = isEmail(next) ? next.toLowerCase() : undefined;
+    if (!next) {
+      // Explicit clear only.
+      setProfile({ ...profile, email: undefined });
+      const draft =
+        readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
+      if (!draft || !emailJob) return;
+      const body = draft.body.replace(/^Email:\s*\S.*$/m, "Email: [your email address]");
+      if (body !== draft.body) {
+        saveWantedEmail({ ...draft, body, sentAt: undefined }, emailJob);
+      }
+      return;
+    }
+    if (!isEmail(next)) {
+      // Keep the last good account email while they are still typing.
+      return;
+    }
+    const email = next.toLowerCase();
     setProfile({ ...profile, email });
     const draft =
       readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
     if (!draft || !emailJob) return;
-    let body = draft.body;
-    if (email) {
-      body = withEmailInBody(body, email);
-    } else {
-      body = body.replace(/^Email:\s*\S.*$/m, "Email: [your email address]");
-    }
+    const body = withEmailInBody(draft.body, email);
     if (body !== draft.body) {
       saveWantedEmail({ ...draft, body, sentAt: undefined }, emailJob);
     }
@@ -558,11 +561,6 @@ export function StackScreen() {
       readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
     if (!draft || !emailJob || !profile) return;
     setMailNote(null);
-    const to = tidyEmail(draft.to);
-    if (!isEmail(to)) {
-      setMailNote("Add the employer’s email in “to” first.");
-      return;
-    }
     if (!isEmail(profile.email || "")) {
       setMailNote("Add your email under “from your account” first.");
       return;
@@ -575,10 +573,12 @@ export function StackScreen() {
       );
       return;
     }
+    const to = tidyEmail(draft.to);
+    const hasTo = isEmail(to);
     setSending(true);
     try {
       const href = mailtoHref({
-        to,
+        to: hasTo ? to : "",
         subject: draft.subject,
         body,
       });
@@ -588,13 +588,17 @@ export function StackScreen() {
         {
           ...draft,
           body,
-          to,
+          to: hasTo ? to : draft.to,
           sentAt: serverNowISO(),
           foundOn: draft.foundOn,
         },
         emailJob,
       );
-      setMailNote("Your email app should open with this letter.");
+      setMailNote(
+        hasTo
+          ? "Your email app should open with this letter."
+          : "Your email app should open. Add their address there — none was public on the posting.",
+      );
     } catch {
       setMailNote("I couldn’t open your email app. Copy the letter and send it yourself.");
     } finally {
@@ -612,37 +616,33 @@ export function StackScreen() {
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-4 flex items-end justify-between gap-3">
         <div>
-          <p className="text-base font-semibold text-[var(--ink)]">{profile.name}</p>
-          <h1 className="page-title break-anywhere mt-1">
+          <p className="text-sm font-semibold text-[var(--ink)]">{profile.name}</p>
+          <h1 className="page-title break-anywhere mt-1 text-[1.7rem] sm:text-[2.1rem]">
             {profile?.locationPref ? cityName(profile.locationPref) : "swipe"}
           </h1>
         </div>
-        {!entitlements.active && (
-          <Link href="/billing" className="btn-text text-sm">
-            the rest of the jobs, $4 a week
-          </Link>
-        )}
+        <Link href="/account" className="btn-text shrink-0 text-sm">
+          edit account
+        </Link>
       </div>
 
-      <div className="mb-5 flex gap-2" role="tablist" aria-label="Swipe or email">
+      <div className="mode-tabs mb-5" role="tablist" aria-label="Swipe or email">
         <button
           type="button"
-          className="chip"
+          className="mode-tab"
           role="tab"
           aria-selected={tab === "swipe"}
-          data-active={tab === "swipe"}
           onClick={() => setTab("swipe")}
         >
           swipe
         </button>
         <button
           type="button"
-          className="chip"
+          className="mode-tab"
           role="tab"
           aria-selected={tab === "email"}
-          data-active={tab === "email"}
           onClick={() => setTab("email")}
         >
           email
@@ -697,28 +697,19 @@ export function StackScreen() {
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && browsedPastFree && (
-        <Paywall
-          clientRef={state.clientRef}
-          hook="The free cards are done."
-          title="want to keep going?"
-          body="A week is $4. A month is $12. Both open the rest of the jobs. Stripe takes the payment."
-        />
-      )}
-
-      {tab === "swipe" && ready && !error && !browsedPastFree && queue.length === 0 && (
+      {tab === "swipe" && ready && !error && queue.length === 0 && (
         <div className="empty-state">
           <p className="page-title">nothing close enough</p>
           <p className="page-lede mt-3">
             {note || `Nothing within that distance of ${profile?.locationPref}.`}
           </p>
-          <Link href="/onboarding" className="btn-primary mt-6 w-fit">
+          <Link href="/account" className="btn-primary mt-6 w-fit">
             change the city or how far
           </Link>
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && !browsedPastFree && queue.length > 0 && (
+      {tab === "swipe" && ready && !error && queue.length > 0 && (
         <SwipeDeck
           jobs={queue}
           wantedIds={wantedIds}

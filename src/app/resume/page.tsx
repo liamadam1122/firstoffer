@@ -18,7 +18,7 @@ export default function ResumePage() {
   useEffect(() => {
     if (!hydrated || seeded) return;
     if (!state.profile) {
-      router.replace("/onboarding");
+      router.replace("/account");
       return;
     }
     const draft = readResumeDraft();
@@ -58,8 +58,8 @@ export default function ResumePage() {
         />
 
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          <Link href="/onboarding" className="btn-text text-sm">
-            edit your answers
+          <Link href="/account" className="btn-text text-sm">
+            edit account
           </Link>
         </div>
 
