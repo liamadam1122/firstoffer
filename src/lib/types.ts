@@ -66,6 +66,12 @@ export type Profile = {
   hobbies?: string;
   /** Small data URL. Absent when they skipped the photo. */
   photo?: string;
+  /** Their email, kept after the first time they type it. */
+  email?: string;
+  /** Phone from a prior note, reused on later letters. */
+  phone?: string;
+  /** Hours from a prior note, reused on later letters. */
+  availability?: string;
   resumeText: string;
   createdAt: string;
   /** Browser geolocation when the user shares it */
