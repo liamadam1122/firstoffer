@@ -4,17 +4,17 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer UX rebuild is on `main`. Release blocked once by security review; fixes in progress on `cursor/billing-email-security-884e`.
+FirstOffer is live at https://firstoffer.apps.grok.bot (private). Follow-up security fixes in progress for republish.
 
-- Home hero fills the space under the brand header and centers there (`flush` shell + `justify-center`).
-- Billing status/cancel require matching `clientRef` (one browser owns one paid plan).
-- Unused `/api/email/send` SMTP relay removed.
+- Server APIs check Stripe ownership for paid job/nearby volume.
+- Billing sync fails closed on status network errors.
+- `/api/email/find` requires clientRef and is rate-limited.
 
 ## Pending
 
-- Publish FirstOffer after security fixes land and Liam confirms the publish dialog.
-- Optional polish leftovers (pipe-spam titles, stiff letter voice) left for a later slice.
+- Republish after this security pass confirms.
+- Optional polish leftovers (pipe-spam titles, stiff letter voice).
 
 ## Blocked
 
-Nothing once the security branch is published.
+Nothing.

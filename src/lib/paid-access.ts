@@ -1,0 +1,54 @@
+import type Stripe from "stripe";
+import { normalizeClientRef, ownsCheckoutSession } from "@/lib/billing-auth";
+import { getStripe, stripeConfigured } from "@/lib/stripe";
+
+export type PaidAccess = {
+  paid: boolean;
+  plan: "weekly" | "monthly" | null;
+};
+
+function paidSession(session: Stripe.Checkout.Session): boolean {
+  if (session.status === "expired") return false;
+  if (session.payment_status !== "paid") return false;
+  return session.status === "complete";
+}
+
+/** Server-side paid check. Fake localStorage flags never count. */
+export async function resolvePaidAccess(input: {
+  clientRef?: unknown;
+  sessionId?: unknown;
+}): Promise<PaidAccess> {
+  const clientRef = normalizeClientRef(input.clientRef);
+  const sessionId =
+    typeof input.sessionId === "string" ? input.sessionId.trim().slice(0, 200) : "";
+
+  if (!stripeConfigured() || !clientRef || !sessionId) {
+    return { paid: false, plan: null };
+  }
+
+  const stripe = getStripe();
+  if (!stripe) return { paid: false, plan: null };
+
+  try {
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!ownsCheckoutSession(session, clientRef) || !paidSession(session)) {
+      return { paid: false, plan: null };
+    }
+    const plan = session.metadata?.plan;
+    const known = plan === "weekly" || plan === "monthly" ? plan : null;
+    return { paid: known != null, plan: known };
+  } catch {
+    return { paid: false, plan: null };
+  }
+}
+
+export function clientIp(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first.slice(0, 80);
+  }
+  const real = req.headers.get("x-real-ip")?.trim();
+  if (real) return real.slice(0, 80);
+  return "unknown";
+}
