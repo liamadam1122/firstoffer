@@ -64,7 +64,7 @@ export const PLAN_COPY = {
   },
   monthly: {
     label: "monthly",
-    blurb: "the same jobs, cheaper for the month",
+    blurb: "the rest of the jobs for the month",
     amountLabel: "$12 / month",
     outcome: "the rest of the jobs and the full saved list",
   },

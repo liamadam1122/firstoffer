@@ -50,7 +50,7 @@ export default function TrackerPage() {
       <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="page-title">saved</h1>
-          <p className="page-lede mt-4">Jobs you said were more like what you want.</p>
+          <p className="page-lede mt-4">Jobs you kept on this phone.</p>
         </div>
         <div className="btn-row flex gap-2">
           <Link href="/stack" className="btn-primary text-sm">
@@ -64,7 +64,7 @@ export default function TrackerPage() {
                 if (window.confirm("Clear the jobs and answers saved in this browser?")) resetAppState();
               }}
             >
-              reset
+              clear this phone
             </button>
           )}
         </div>
@@ -94,10 +94,7 @@ export default function TrackerPage() {
                 <li key={app.jobId} className="py-5 sm:py-6">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
-                      <p className="eyebrow">
-                        first job
-                        {job.payBand ? ` · ${job.payBand}` : ""}
-                      </p>
+                      <p className="eyebrow">{job.payBand || "saved"}</p>
                       <h2 className="break-anywhere mt-1 font-display text-2xl font-semibold text-[var(--ink)]">
                         {job.company}
                       </h2>
@@ -130,7 +127,10 @@ export default function TrackerPage() {
                           )
                         }
                       >
-                        {STATUSES.map((status) => (
+                        {(state.wanted.some((item) => item.jobId === app.jobId && item.sentAt)
+                          ? STATUSES
+                          : (["ready", "closed"] as ApplicationStatus[])
+                        ).map((status) => (
                           <option key={status} value={status}>
                             {STATUS_LABELS[status]}
                           </option>
@@ -138,7 +138,7 @@ export default function TrackerPage() {
                       </select>
                       <div className="flex gap-4 pt-1">
                         <Link href={`/docs/${app.jobId}`} className="btn-text text-sm">
-                          docs
+                          the note
                         </Link>
                         <a
                           href={job.applyUrl}

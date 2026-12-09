@@ -31,4 +31,8 @@ Stripe keys still belong in `.env.local` when Liam wants a live charge. Outbound
 
 ## Next
 
-The next slice waits for the next prompt.
+The job filter is a separate pass. This pass left that code alone.
+
+## Later the same day
+
+Copy, pay stamps, the welcome, the score, the note page, and the send button. The deck filter was not edited.

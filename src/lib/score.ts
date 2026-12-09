@@ -67,7 +67,8 @@ function payScore(payBand: string | undefined): number | null {
 
 function distanceScore(job: Job, maxKm: number | null): number | null {
   if (job.distanceKm == null || maxKm == null || maxKm <= 0) return null;
-  return clamp(Math.round(100 - (job.distanceKm / maxKm) * 30), 0, 100);
+  const ratio = Math.min(1, job.distanceKm / maxKm);
+  return clamp(Math.round(100 * (1 - ratio)), 0, 100);
 }
 
 function hoursAdjust(job: Job, wanted: HoursWanted | undefined): number {
@@ -118,6 +119,29 @@ function textRelates(text: string, tags: Set<string>): boolean {
   return false;
 }
 
+const PERSON_JOB: { person: RegExp; job: RegExp }[] = [
+  {
+    person: /\b(bak\w*|cook\w*|kitchen|pastry|cafe|coffee)\b/i,
+    job: /\b(bak\w*|cook\w*|kitchen|cafe|coffee|barista|dish|food|restaurant|deli|prep|server|host)\b/i,
+  },
+  {
+    person: /\b(babysit\w*|nanny|child\w*)\b/i,
+    job: /\b(babysit\w*|nanny|child\w*|kids?|camp|tutor|daycare)\b/i,
+  },
+  {
+    person: /\b(soccer|sport\w*|coach)\b/i,
+    job: /\b(soccer|sport\w*|coach|camp|gym|rec)\b/i,
+  },
+];
+
+/** Their hobbies and what they’ve done, against the words on the posting. */
+function relatesToThem(profile: Profile, job: Job): boolean {
+  const said = `${profile.hobbies || ""} ${profile.resumeText || ""}`;
+  const posting = `${job.title} ${job.company} ${job.snippet} ${job.effort || ""} ${job.tags.join(" ")}`;
+  if (textRelates(said, new Set(job.tags))) return true;
+  return PERSON_JOB.some((pair) => pair.person.test(said) && pair.job.test(posting));
+}
+
 export function outOfTen(n: number): number {
   return clamp(Math.round(n / 10), 0, 10);
 }
@@ -132,8 +156,7 @@ export function cardScore(
   const tags = new Set(job.tags);
   const likes = profile.likes ?? [];
   const will = profile.willDo ?? [];
-  let fit = 46;
-  if (textRelates(`${profile.hobbies || ""} ${profile.resumeText || ""}`, tags)) fit += 30;
+  let fit = relatesToThem(profile, job) ? 72 : 28;
   fit += Math.round(laneHits(likes, tags) * 24);
   fit += Math.round(laneHits(will, tags) * 16);
   fit += hoursAdjust(job, profile.hoursWanted);

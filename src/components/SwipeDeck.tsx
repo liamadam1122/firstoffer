@@ -137,8 +137,8 @@ function SwipeCard({
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.85}
         onDragEnd={(_, info) => {
-          if (info.offset.x > 72 || info.velocity.x > 500) onLike();
-          else if (info.offset.x < -72 || info.velocity.x < -500) onSkip();
+          if (info.offset.x > 150 || info.velocity.x > 900) onLike();
+          else if (info.offset.x < -150 || info.velocity.x < -900) onSkip();
         }}
         animate={
           exitDir === "left"
@@ -158,13 +158,13 @@ function SwipeCard({
         >
           <motion.div
             style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute left-3 top-3 border-2 border-[var(--ink)] bg-[var(--pop)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
+            className="pointer-events-none absolute bottom-24 left-4 border-2 border-[var(--ink)] bg-[var(--pop)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
           >
             yes
           </motion.div>
           <motion.div
             style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute right-3 top-3 border-2 border-[var(--ink)] bg-[var(--paper)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
+            className="pointer-events-none absolute bottom-24 right-4 border-2 border-[var(--ink)] bg-[var(--paper)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
           >
             no
           </motion.div>
