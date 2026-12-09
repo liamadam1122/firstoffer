@@ -152,6 +152,38 @@ export function openBlanks(body: string): string[] {
   return found;
 }
 
+function filledLine(body: string, label: string): string | undefined {
+  const match = body.match(new RegExp(`^${label}:\\s*(.+)$`, "im"));
+  const value = match?.[1]?.trim();
+  if (!value || /\[[^\]]+\]/.test(value)) return undefined;
+  return value;
+}
+
+/** Phone, email, and hours already typed into a prior note. */
+export function contactFromBody(body: string): {
+  phone?: string;
+  email?: string;
+  availability?: string;
+} {
+  const phone = filledLine(body, "Phone");
+  const email = filledLine(body, "Email");
+  const availability = filledLine(body, "Availability");
+  return {
+    phone: phone || undefined,
+    email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.toLowerCase() : undefined,
+    availability: availability || undefined,
+  };
+}
+
+/** Apply a known email into the letter body without inventing one. */
+export function withEmailInBody(body: string, email: string): string {
+  const mail = oneLine(email);
+  if (!mail) return body;
+  return body
+    .replace(/^Email:.*$/m, `Email: ${mail}`)
+    .replaceAll("[your email address]", mail);
+}
+
 /**
  * A formal application email.
  * Only job-related experience goes in. Unrelated hobbies are left out.
@@ -207,10 +239,14 @@ export function writeLetter(
   }
 
   lines.push("You can reach me here:");
-  lines.push(`Phone: ${LETTER_BLANKS[0].token}`);
+  const phone = oneLine(profile.phone || "");
+  lines.push(phone ? `Phone: ${phone}` : `Phone: ${LETTER_BLANKS[0].token}`);
   const mail = oneLine(profile.email || "");
   lines.push(mail ? `Email: ${mail}` : "Email: [your email address]");
-  lines.push(`Availability: ${LETTER_BLANKS[1].token}`);
+  const hours = oneLine(profile.availability || "");
+  lines.push(
+    hours ? `Availability: ${hours}` : `Availability: ${LETTER_BLANKS[1].token}`,
+  );
   lines.push("");
   lines.push("Thank you for your time and consideration.");
   lines.push("");

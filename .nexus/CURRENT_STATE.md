@@ -13,7 +13,7 @@ FirstOffer is a first-job swipe app on this branch.
 - The deck is paid in-person floor first jobs within the distance they set: barista, server, cashier, supermarket, shop, kitchen, and the same kind of role. Software internships, office internships, and CDL jobs are left out. Those tech boards are not fetched. A posting with no public place is left out. Remote and online-only roles are left out. A city-center-only pin is left out.
 - A mile count is shown only when the posting’s place is not just the city center. Pay shows the figure for that place, and keeps up to, average, and the unit. A zone that is not this city is not blended in. Commission is not shown as the wage.
 - The number on the card does not rise above how well the job fits. What’s in the score opens how it fits, pay, and how close. “They asked for help” shows only when the post says that.
-- Each card has write a note. The letter is a formal application draft: related hobbies and experience only, bracket blanks for phone, availability, and reason, a fill-in checklist, and Open in your email via mailto so it sends from their signed-in account. Unrelated hobbies stay out.
+- Each card has write a note. The letter is a formal application draft: related hobbies and experience only, bracket blanks for phone, availability, and reason when those are not already known, and Open in your email via mailto. Their email is filled from the stored account address after they type it once (and phone or hours from a prior note when those were filled). The copy does not boast about senders.
 - Stripe weekly is $4 and monthly is $12 after the free cards. Other amounts are rejected. With no keys, checkout and cancel say Stripe isn’t connected and do not mark a charge paid.
 
 ## Nexus
