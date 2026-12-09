@@ -41,7 +41,8 @@ export function useStripeBilling(): boolean {
         }
         if (billing.active) setBilling({ plan: "free", active: false });
       } catch {
-        // The status call already retried once. Leave the saved flag.
+        // Fail closed: a network error must not keep a local paid flag.
+        if (!cancel && billing.active) setBilling({ plan: "free", active: false });
       } finally {
         if (!cancel) setReady(true);
       }

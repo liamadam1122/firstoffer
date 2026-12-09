@@ -4,19 +4,18 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Objective
 
-Unblock FirstOffer publish: one person per paid account, close open email relay, republish.
+Clear non-blocking-then-blocking security notes: server entitlement, fail-closed billing flag, email-find rate limits. Republish.
 
 ## Done
 
-- Status and cancel require `clientRef` that matches Stripe `client_reference_id` / metadata before granting paid or canceling.
-- Checkout rejects missing/invalid `clientRef` (no shared `anon` owner).
-- Client status/cancel/success pass `clientRef`.
-- Removed unused `/api/email/send` and `send-mail.ts`.
+- `/api/jobs` and `/api/nearby` verify Stripe session+clientRef; free callers get truncated results and free radius.
+- `/api/email/find` requires `clientRef` and rate-limits per ref and IP.
+- `useStripeBilling` clears paid on status network failure.
 
 ## Check
 
-`npm run build`. Cancel/status without matching `clientRef` must not mutate Stripe or mark paid. No `/api/email/send` route.
+`npm run build`. Unpaid requests get ≤ free browse/nearby caps. Email find without clientRef → 401; burst → 429.
 
 ## Next
 
-Push branch, open/merge if needed, call publish-app again, confirm live URL.
+Push, publish-app again, confirm live URL.
