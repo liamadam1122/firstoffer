@@ -4,19 +4,19 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Objective
 
-Stop “nothing close enough” when the user sets city + 100 km: swipe search must honor account distance.
+Stop empty decks in small towns (Son Carrió / Manacor and worldwide) by scanning nearby first-job places from free OSM data, with an honest no-public-help-wanted disclaimer.
 
 ## Done
 
-- `/api/jobs` honors account distance (up to paid max); free still gets only FREE_BROWSE_CARDS.
-- Fixed missing lat/lng becoming `0,0` (`Number(null)`), which made city-only search empty.
-- `/api/nearby` still uses FREE_NEARBY_RADIUS_KM for the nearby preview entitlement.
-- Google Maps AI shop crawl deferred (needs paid Maps keys; against Nexus paid-call rule).
+- `loadLocalPlaces` via Nominatim (cafes, restaurants, bars, fast food, supermarket, bakery).
+- Wired into `loadFirstJobs` when posted jobs are thin (&lt; 8).
+- Card + note disclaimer; “open the map” for local places.
+- Checks at 100 km: Son Carrió, Manacor, Clifden, Banff, Kotor, Nakuru, Queenstown NZ, Arosa — all returned local cards.
 
 ## Check
 
-`npm run build`. `GET /api/jobs?city=Amsterdam&distance=100&unit=km` returns jobs without lat/lng.
+`GET /api/jobs?city=Manacor&distance=100&unit=km` returns localPlace cards with disclaimer. Same for other small cities.
 
 ## Next
 
-Push, merge, publish-app from main.
+PR → merge → publish-app.

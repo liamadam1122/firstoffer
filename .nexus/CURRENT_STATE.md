@@ -4,16 +4,16 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer is live at https://firstoffer.apps.grok.bot (private). Fixing swipe search: free was wrongly capped to 25 km so city+100 km looked empty.
+FirstOffer live at https://firstoffer.apps.grok.bot (private). OSM local-place scanner filling empty decks worldwide.
 
-- `/api/jobs` uses the account distance (up to paid max); free still gets only FREE_BROWSE_CARDS.
-- `/api/nearby` keeps the free radius clamp.
-- Server paid checks, fail-closed billing sync, rate-limited email find remain.
+- Thin/empty swipe decks pull nearby cafes, restaurants, bars, shops from OpenStreetMap (Nominatim).
+- Cards show a plain disclaimer: no public help-wanted poster found.
+- Verified Son Carrió, Manacor, Clifden, Banff, Kotor, Nakuru, Queenstown, Arosa at 100 km.
 
 ## Pending
 
-- Ship radius fix + republish when confirm/dialog allows.
-- Optional polish leftovers (pipe-spam titles, stiff letter voice).
+- Merge + publish OSM scanner PR.
+- Optional: Stripe secrets still declined (sample data).
 
 ## Blocked
 
