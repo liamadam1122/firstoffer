@@ -199,9 +199,11 @@ export function DocsClient({ jobId }: { jobId: string }) {
         <aside className="space-y-8 lg:border-l lg:border-[var(--line)] lg:pl-8">
           <div>
             <p className="font-display text-xl font-semibold text-[var(--ink)]">why this one</p>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--ink-soft)]">
-              {job.matchWhy}
-            </p>
+            {job.matchWhy ? (
+              <p className="mt-3 text-sm leading-relaxed text-[var(--ink-soft)]">
+                {job.matchWhy}
+              </p>
+            ) : null}
             <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{job.snippet}</p>
               <ul className="mt-5 space-y-2 text-sm text-[var(--ink-soft)]">
               {job.requirements.map((req) => (

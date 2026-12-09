@@ -13,7 +13,6 @@ import { readDistance, type DistanceUnit } from "@/lib/distance";
 import {
   BLOCKED_LANGUAGE_NOTE,
   hasBlockedLanguage,
-  practiceLine,
   withoutBlockedLanguage,
 } from "@/lib/language";
 import { fetchRetry } from "@/lib/net";
@@ -22,10 +21,10 @@ import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
 
 const STEPS = [
   { title: "what’s your name?" },
-  { title: "got a photo?" },
-  { title: "any hobbies that fit the job?" },
+  { title: "a photo for the note?" },
+  { title: "what do you like doing?" },
   { title: "what have you done so far?" },
-  { title: "how far will you go?" },
+  { title: "how far can you travel for a job?" },
   { title: "where are you?" },
 ] as const;
 
@@ -56,9 +55,9 @@ export default function OnboardingPage() {
   const locating = useRef(false);
   const holdUntil = useRef(0);
   const heldValue = useRef("");
-  const askedGeo = useRef(false);
+  const stepGate = useRef(false);
+  const saveGen = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
-  const shareRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!hydrated || seeded) return;
@@ -106,7 +105,7 @@ export default function OnboardingPage() {
     setBlocked(false);
     if (!navigator.geolocation) {
       locating.current = false;
-      say("this browser can’t share your location. type the city instead.", true);
+      say("This browser won’t share where you are. Type the city.", true);
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -134,19 +133,15 @@ export default function OnboardingPage() {
       },
       () => {
         locating.current = false;
-        say("location is blocked. type the city instead.", true);
+        say("Location is blocked. Type the city.", true);
       },
       { enableHighAccuracy: false, timeout: 10000 },
     );
   }
 
-  shareRef.current = shareLocation;
-
   useEffect(() => {
-    if (!seeded || step !== LAST || askedGeo.current) return;
-    askedGeo.current = true;
-    shareRef.current();
-  }, [seeded, step]);
+    stepGate.current = false;
+  }, [step]);
 
   function take(value: string, apply: (next: string) => void) {
     if (hasBlockedLanguage(value)) {
@@ -219,6 +214,7 @@ export default function OnboardingPage() {
   }
 
   async function finish() {
+    const gen = ++saveGen.current;
     const labelStart = city.trim();
     if ((!labelStart && !geo) || lock.current) return;
     if (hasBlockedLanguage([name, hobbies, done, howFar, labelStart].join("\n"))) {
@@ -248,6 +244,7 @@ export default function OnboardingPage() {
           label?: string;
           error?: string;
         };
+        if (gen !== saveGen.current) return;
         if (!res.ok || typeof data.lat !== "number" || typeof data.lng !== "number") {
           say(data.error || "I couldn’t find that city.", true);
           lock.current = false;
@@ -256,8 +253,9 @@ export default function OnboardingPage() {
         }
         lat = data.lat;
         lng = data.lng;
-        label = data.label || label;
+        label = (data.label || label).split(",")[0]?.trim() || label;
       } catch {
+        if (gen !== saveGen.current) return;
         say("I couldn’t look that city up.", true);
         lock.current = false;
         setBusy(false);
@@ -265,7 +263,11 @@ export default function OnboardingPage() {
       }
     }
 
+    if (gen !== saveGen.current) return;
+    label = label.split(",")[0]?.trim() || label;
+
     await syncServerClock();
+    if (gen !== saveGen.current) return;
     const saved = setProfile({
       name: name.trim(),
       locationPref: label || geo?.label || "",
@@ -287,8 +289,9 @@ export default function OnboardingPage() {
             }
           : undefined,
     });
+    if (gen !== saveGen.current) return;
     if (!saved) {
-      say("type a city so I know where to look.", true);
+      say("Type a city so I know where to look.", true);
       lock.current = false;
       setBusy(false);
       return;
@@ -297,7 +300,17 @@ export default function OnboardingPage() {
     router.push("/stack");
   }
 
+  function goBack() {
+    saveGen.current += 1;
+    lock.current = false;
+    setBusy(false);
+    setBlocked(false);
+    say(null);
+    setStep((n) => Math.max(0, n - 1));
+  }
+
   function goNext() {
+    if (stepGate.current || busy || lock.current) return;
     const current =
       step === 0 ? name : step === 2 ? hobbies : step === 3 ? done : step === 4 ? howFar : step === 5 ? city : "";
     if (hasBlockedLanguage(current)) {
@@ -307,12 +320,13 @@ export default function OnboardingPage() {
     }
     if (step === 4 && (readDistance(howFar) == null || (unit !== "mi" && unit !== "km"))) {
       setBlocked(false);
-      say("Use a number from 1 to 100, like 10, and pick miles or kilometers.", true);
+      say("I need a number from 1 to 100, like 10, and miles or kilometers.", true);
       return;
     }
     setBlocked(false);
     say(null);
     if (step < LAST) {
+      stepGate.current = true;
       setStep(step + 1);
       return;
     }
@@ -329,10 +343,6 @@ export default function OnboardingPage() {
 
   const fieldText =
     step === 0 ? name : step === 2 ? hobbies : step === 3 ? done : step === 4 ? howFar : step === 5 ? city : "";
-  const reaction =
-    blocked || (step !== 2 && step !== 3)
-      ? null
-      : practiceLine(step === 2 ? hobbies : done);
   const cityReady = city.trim().length > 1 || Boolean(geo);
   const onCity = step === LAST;
   const nextDisabled =
@@ -373,7 +383,8 @@ export default function OnboardingPage() {
 
         {step === 1 && (
           <div className="mt-8">
-            <div className="photo-slot">
+            <p className="page-lede">It goes on the note you send. You can skip it.</p>
+            <div className="photo-slot mt-4">
               {photo ? (
                 <img src={photo} alt="your photo" />
               ) : (
@@ -409,8 +420,8 @@ export default function OnboardingPage() {
             value={hobbies}
             autoFocus
             maxLength={500}
-            placeholder="cooking, for a few years"
-            aria-label="any hobbies that fit the job?"
+            placeholder="baking, soccer"
+            aria-label="what do you like doing?"
             onChange={(event) => take(event.target.value, setHobbies)}
           />
         )}
@@ -438,7 +449,7 @@ export default function OnboardingPage() {
               inputMode="numeric"
               maxLength={40}
               placeholder="10"
-              aria-label="how far will you go?"
+              aria-label="how far can you travel for a job?"
               onChange={(event) => take(event.target.value, setHowFar)}
             />
             <div className="mt-4 flex gap-2">
@@ -484,7 +495,6 @@ export default function OnboardingPage() {
           </div>
         )}
 
-        {reaction && <p className="mt-4 text-base text-[var(--ink)]">{reaction}</p>}
         {note && alert && (
           <p className="notice mt-4" role="alert">
             {note}
@@ -499,11 +509,7 @@ export default function OnboardingPage() {
             <button
               type="button"
               className="btn-text"
-              onClick={() => {
-                setBlocked(false);
-                say(null);
-                setStep((n) => Math.max(0, n - 1));
-              }}
+              onClick={goBack}
             >
               back
             </button>
