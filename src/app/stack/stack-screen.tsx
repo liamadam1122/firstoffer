@@ -5,10 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SwipeDeck } from "@/components/SwipeDeck";
-import { Paywall } from "@/components/Paywall";
-import { useStripeBilling } from "@/lib/billing-sync";
 import { serverNowISO } from "@/lib/clock";
-import { entitlementsFor } from "@/lib/entitlements";
 import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
 import { cardScore } from "@/lib/score";
@@ -70,6 +67,7 @@ function emptyFields(profile: Profile): string[] {
   const missing: string[] = [];
   if (!profile.name.trim()) missing.push("a name");
   if (!profile.email?.trim()) missing.push("your email");
+  if (!profile.phone?.trim()) missing.push("your phone");
   if (!profile.maxDistance || !profile.distanceUnit) missing.push("how far");
   if (!profile.locationPref.trim() && !profile.geo) missing.push("city");
   return missing;
@@ -294,11 +292,6 @@ export function StackScreen() {
   const router = useRouter();
   const hydrated = useHasHydrated();
   const state = useAppState();
-  const billingReady = useStripeBilling();
-  const entitlements = entitlementsFor(
-    billingReady && state.billing.active ? state.billing.plan : "free",
-    billingReady && state.billing.active,
-  );
   const [jobs, setJobs] = useState<Job[]>([]);
   const [note, setNote] = useState("looking…");
   const [ready, setReady] = useState(false);
@@ -326,7 +319,7 @@ export function StackScreen() {
   useEffect(() => {
     if (!hydrated) return;
     if (!profileReady(profile)) {
-      router.replace(profile ? "/onboarding" : "/");
+      router.replace(profile ? "/account" : "/");
     }
   }, [hydrated, profile, router]);
 
@@ -423,12 +416,7 @@ export function StackScreen() {
       });
   }, [jobs, seen, profile, likedTags, skippedTags]);
 
-  const freeLeft = entitlements.active
-    ? ranked.length
-    : Math.max(0, entitlements.browseCards - seen.size);
-  const queue = ranked.slice(0, freeLeft);
-  const browsedPastFree =
-    !entitlements.active && freeLeft === 0 && ranked.length > 0;
+  const queue = ranked;
 
   const wantedIds = useMemo(
     () => state.wanted.map((item) => item.jobId),
@@ -618,12 +606,11 @@ export function StackScreen() {
           <h1 className="page-title break-anywhere mt-1">
             {profile?.locationPref ? cityName(profile.locationPref) : "swipe"}
           </h1>
+          <p className="page-lede mt-2">First jobs within the distance you set.</p>
         </div>
-        {!entitlements.active && (
-          <Link href="/billing" className="btn-text text-sm">
-            the rest of the jobs, $4 a week
-          </Link>
-        )}
+        <Link href="/account" className="btn-text text-sm">
+          edit account
+        </Link>
       </div>
 
       <div className="mb-5 flex gap-2" role="tablist" aria-label="Swipe or email">
@@ -697,28 +684,19 @@ export function StackScreen() {
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && browsedPastFree && (
-        <Paywall
-          clientRef={state.clientRef}
-          hook="The free cards are done."
-          title="want to keep going?"
-          body="A week is $4. A month is $12. Both open the rest of the jobs. Stripe takes the payment."
-        />
-      )}
-
-      {tab === "swipe" && ready && !error && !browsedPastFree && queue.length === 0 && (
+      {tab === "swipe" && ready && !error && queue.length === 0 && (
         <div className="empty-state">
           <p className="page-title">nothing close enough</p>
           <p className="page-lede mt-3">
             {note || `Nothing within that distance of ${profile?.locationPref}.`}
           </p>
-          <Link href="/onboarding" className="btn-primary mt-6 w-fit">
+          <Link href="/account" className="btn-primary mt-6 w-fit">
             change the city or how far
           </Link>
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && !browsedPastFree && queue.length > 0 && (
+      {tab === "swipe" && ready && !error && queue.length > 0 && (
         <SwipeDeck
           jobs={queue}
           wantedIds={wantedIds}
