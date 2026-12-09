@@ -61,7 +61,7 @@ function SuccessInner() {
   if (!hydrated) {
     return (
       <AppShell>
-        <p className="py-24 text-[var(--muted)]">confirming…</p>
+        <p className="py-24 text-[var(--muted)]">Confirming…</p>
       </AppShell>
     );
   }
@@ -71,36 +71,36 @@ function SuccessInner() {
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
         {status === "checking" && (
           <>
-            <h1 className="page-title">checking with Stripe…</h1>
+            <h1 className="page-title">Confirming your payment…</h1>
             <p className="page-lede mt-4">
-              Waiting on Stripe to confirm this checkout.
+              This takes a second or two.
             </p>
           </>
         )}
         {status === "ok" && (
           <>
-            <h1 className="page-title">you’re in</h1>
+            <h1 className="page-title">You’re <em>in</em>.</h1>
             <p className="page-lede mt-4">
-              The rest of the jobs and the full saved list are open on this browser.
+              Every job near you is unlocked. Go find your first offer.
             </p>
             <button
               type="button"
-              className="btn-primary mt-8 w-fit"
+              className="btn-pop mt-8 w-fit"
               onClick={() => router.push("/stack")}
             >
-              back to the jobs
+              Start swiping
             </button>
           </>
         )}
         {status === "fail" && (
           <>
-            <h1 className="page-title">couldn’t confirm the payment</h1>
+            <h1 className="page-title">We couldn’t confirm the payment</h1>
             <p className="page-lede mt-4">
-              Stripe didn’t report a paid session. If you were charged, refresh this page
-              or open plans.
+              Stripe didn’t report a finished payment. If you were charged, refresh this
+              page in a minute.
             </p>
             <Link href="/billing" className="btn-primary mt-8 w-fit">
-              billing
+              Back to your plan
             </Link>
           </>
         )}
@@ -114,7 +114,7 @@ export default function BillingSuccessPage() {
     <Suspense
       fallback={
         <AppShell>
-          <p className="py-24 text-[var(--muted)]">confirming…</p>
+          <p className="py-24 text-[var(--muted)]">Confirming…</p>
         </AppShell>
       }
     >

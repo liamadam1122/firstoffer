@@ -4,7 +4,7 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer live at https://firstoffer.apps.grok.bot (private). OSM local-place scanner filling empty decks worldwide.
+FirstOffer live at https://firstoffer.apps.grok.bot (private). Overhaul PR open: paid-only $5/month, new design.
 
 - Thin/empty swipe decks pull nearby cafes, restaurants, bars, shops from OpenStreetMap (Nominatim).
 - Cards show a plain disclaimer: no public help-wanted poster found.

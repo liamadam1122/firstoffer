@@ -7,6 +7,7 @@ const display = Fraunces({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["600", "700"],
+  style: ["normal", "italic"],
 });
 
 const body = Manrope({
@@ -22,14 +23,15 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "firstoffer",
-  description: "Swipe first jobs near you and email the ones you want from your own account.",
+  title: "firstoffer · first jobs near you",
+  description:
+    "Swipe cafés, shops and restaurants hiring near you. Save the ones you like and firstoffer writes the application email.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#EEF5F2",
+  themeColor: "#F3EFE6",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

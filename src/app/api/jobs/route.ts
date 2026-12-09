@@ -49,6 +49,8 @@ export async function GET(req: Request) {
   return NextResponse.json({
     ...payload,
     jobs,
+    /** Cards that exist near them but stay behind the plan. Never invented. */
+    locked: payload.jobs.length - jobs.length,
     paid: access.paid,
     plan: access.plan,
   });

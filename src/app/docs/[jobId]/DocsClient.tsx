@@ -40,14 +40,14 @@ export function DocsClient({ jobId }: { jobId: string }) {
     return (
       <AppShell>
         <div className="flex flex-1 flex-col justify-center">
-          <p className="page-title">nothing here yet</p>
-          <p className="page-lede mt-3">Swipe this one right on the jobs screen first.</p>
+          <p className="page-title">Nothing here yet</p>
+          <p className="page-lede mt-3">Save this job on the jobs screen first.</p>
           <button
             type="button"
             className="btn-primary mt-6 w-fit"
             onClick={() => router.push("/stack")}
           >
-            back to the jobs
+            Back to my jobs
           </button>
         </div>
       </AppShell>
@@ -91,7 +91,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
     <AppShell>
       <div className="mb-8 grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
         <div>
-          <p className="eyebrow">note for</p>
+          <p className="eyebrow">your application to</p>
           <h1 className="page-title mt-2">
             {job.company}
             <span className="block text-[1.15rem] font-medium tracking-normal text-[var(--muted)] sm:text-[1.25rem]">
@@ -100,39 +100,24 @@ export function DocsClient({ jobId }: { jobId: string }) {
           </h1>
         </div>
         <p className="page-lede lg:justify-self-end lg:text-right">
-          This is what you wrote. Change anything that doesn’t sound like you. The posting is linked if you want to apply there.
-          {job?.sourceUrl ? (
-            <>
-              {" "}
-              <a
-                href={job.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[var(--pop)] underline-offset-2 hover:underline"
-              >
-                posting
-              </a>
-            </>
-          ) : null}
+          Change anything that doesn’t sound like you. Edits save as you type.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-4">
+      <div className="flex flex-wrap gap-2">
         {(
           [
-            ["resume", "resume"],
-            ["cover", "cover letter"],
-            ["checklist", "checklist"],
+            ["resume", "Experience"],
+            ["cover", "Email"],
+            ["checklist", "Checklist"],
           ] as const
         ).map(([id, label]) => (
           <button
             key={id}
             type="button"
-            className={`-mb-px border-b-2 px-1 pb-2 text-sm transition ${
-              tab === id
-                ? "border-[var(--pop)] font-semibold text-[var(--ink)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"
-            }`}
+            className="chip"
+            data-active={tab === id}
+            aria-pressed={tab === id}
             onClick={() => setTab(id)}
           >
             {label}
@@ -147,12 +132,12 @@ export function DocsClient({ jobId }: { jobId: string }) {
               {application.docs.checklist.map((step, index) => (
                 <li
                   key={step}
-                  className="flex gap-4 px-4 py-4 text-sm leading-relaxed text-[var(--ink-soft)]"
+                  className="flex items-center gap-4 bg-[var(--panel)] px-4 py-4 text-sm leading-relaxed text-[var(--ink-soft)]"
                 >
-                  <span className="font-display text-[var(--pop)]">{index + 1}</span>
+                  <span className="step-num h-7! w-7! shrink-0 text-xs!">{index + 1}</span>
                   <span>
                     {/send it on their site/i.test(step)
-                      ? "Send the note from the email tab if it sounds like you."
+                      ? "Send it from the Emails tab once it sounds like you."
                       : step}
                   </span>
                 </li>
@@ -160,7 +145,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
             </ol>
           ) : (
             <textarea
-              className="field min-h-[22rem] resize-y rounded-none font-mono text-[0.9rem] leading-relaxed"
+              className="field min-h-[22rem] resize-y text-[0.95rem] leading-relaxed"
               placeholder="You haven’t written this yet."
               value={
                 tab === "resume"
@@ -180,7 +165,7 @@ export function DocsClient({ jobId }: { jobId: string }) {
 
           <div className="btn-row mt-5 flex flex-wrap gap-3">
             <button type="button" className="btn-ghost" onClick={copyActive}>
-              {copied ? "copied" : "copy"}
+              {copied ? "Copied" : "Copy text"}
             </button>
             {copyError && (
               <p className="notice w-full">Couldn’t copy that. Select the text and copy it yourself.</p>
@@ -191,14 +176,14 @@ export function DocsClient({ jobId }: { jobId: string }) {
               rel="noopener noreferrer"
               className="btn-primary"
             >
-              open the posting
+              Open the posting
             </a>
           </div>
         </div>
 
         <aside className="space-y-8 lg:border-l lg:border-[var(--line)] lg:pl-8">
           <div>
-            <p className="font-display text-xl font-semibold text-[var(--ink)]">why this one</p>
+            <p className="font-display text-xl font-bold text-[var(--ink)]">About this job</p>
             {job.matchWhy ? (
               <p className="mt-3 text-sm leading-relaxed text-[var(--ink-soft)]">
                 {job.matchWhy}
@@ -216,16 +201,16 @@ export function DocsClient({ jobId }: { jobId: string }) {
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[var(--ink)]">when you apply</p>
+            <p className="text-sm font-bold text-[var(--ink)]">When you apply</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              Apply on the posting. Send the note from the email tab if you want it to go from here.
+              Apply on the posting, or send this email from the Emails tab. Either works; doing both is fine too.
             </p>
             <div className="mt-4 flex flex-wrap gap-4">
               <Link href="/stack" className="btn-text text-sm">
-                back to the jobs
+                Back to my jobs
               </Link>
               <Link href="/tracker" className="btn-text text-sm">
-                saved
+                Saved jobs
               </Link>
             </div>
           </div>
