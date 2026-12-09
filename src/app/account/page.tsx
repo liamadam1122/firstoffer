@@ -408,7 +408,7 @@ export default function AccountPage() {
     <AppShell showNav={alreadyReady}>
       <form className="mx-auto flex w-full max-w-lg flex-1 flex-col" onSubmit={saveAccount}>
         <h1 className="page-title">your account</h1>
-        <p className="page-lede mt-3">
+        <p className="page-lede mt-2">
           {showSearch && !showYou
             ? "What you like, what you’ve done, and how far you’re willing to travel."
             : "Name, email, phone, and a photo go on the notes you send."}
@@ -416,8 +416,8 @@ export default function AccountPage() {
 
         {!alreadyReady && (
           <>
-            <p className="eyebrow mt-6">{panel === "you" ? "1 of 2" : "2 of 2"}</p>
-            <div className="progress-track mt-3" aria-hidden="true">
+            <p className="eyebrow mt-4">{panel === "you" ? "1 of 2" : "2 of 2"}</p>
+            <div className="progress-track mt-2" aria-hidden="true">
               <div
                 className="progress-fill"
                 style={{ width: panel === "you" ? "50%" : "100%" }}
@@ -428,7 +428,7 @@ export default function AccountPage() {
 
         {showYou && (
           <>
-            <label className="mt-8 text-sm font-semibold text-[var(--ink)]" htmlFor="account-name">
+            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-name">
               full name
             </label>
             <input
