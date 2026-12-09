@@ -34,6 +34,11 @@ export type Job = {
   /** Distance in the unit they picked, when the posting has a public place. */
   travelLabel?: string;
   verifiedAt?: string;
+  /**
+   * Nearby cafe/shop/bar from the map — not a public help-wanted ad.
+   * Cards must show the no-public-poster disclaimer.
+   */
+  localPlace?: boolean;
 };
 
 export function companyAccent(name: string): string {
