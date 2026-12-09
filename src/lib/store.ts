@@ -16,7 +16,7 @@ import type {
   WantedEmail,
   WorkStyle,
 } from "./types";
-import { tidyEmail } from "@/lib/email";
+import { isEmail, tidyEmail } from "@/lib/email";
 import { hasBlockedLanguage } from "@/lib/language";
 
 const STORAGE_KEY = "firstoffer-state-v2";
@@ -99,6 +99,26 @@ function asPhoto(value: unknown): string | undefined {
   return value;
 }
 
+function cleanEmail(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const email = tidyEmail(value).slice(0, 120).toLowerCase();
+  if (!isEmail(email) || hasBlockedLanguage(email)) return undefined;
+  return email;
+}
+
+function cleanPhone(value: unknown): string | undefined {
+  const text = cleanText(value, 40).trim();
+  if (!text || /\[|\]/.test(text)) return undefined;
+  if (!/\d/.test(text)) return undefined;
+  return text;
+}
+
+function cleanAvailability(value: unknown): string | undefined {
+  const text = cleanText(value, 120).trim();
+  if (!text || /\[|\]/.test(text)) return undefined;
+  return text;
+}
+
 function asDistance(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   const n = Math.round(value);
@@ -163,6 +183,9 @@ export function sanitizeProfile(input: unknown): Profile | null {
     distanceUnit: maxDistance ? distanceUnit : undefined,
     hobbies: cleanText(profile.hobbies, 500),
     photo: asPhoto(profile.photo),
+    email: cleanEmail(profile.email),
+    phone: cleanPhone(profile.phone),
+    availability: cleanAvailability(profile.availability),
     resumeText: cleanText(profile.resumeText, 4000),
     createdAt: asString(profile.createdAt) || serverNowISO(),
     geo,

@@ -13,6 +13,7 @@ import { readDistance, type DistanceUnit } from "@/lib/distance";
 import {
   BLOCKED_LANGUAGE_NOTE,
   hasBlockedLanguage,
+  practiceLine,
   withoutBlockedLanguage,
 } from "@/lib/language";
 import { fetchRetry } from "@/lib/net";
@@ -343,6 +344,10 @@ export default function OnboardingPage() {
 
   const fieldText =
     step === 0 ? name : step === 2 ? hobbies : step === 3 ? done : step === 4 ? howFar : step === 5 ? city : "";
+  const reaction =
+    blocked || (step !== 2 && step !== 3)
+      ? null
+      : practiceLine(step === 2 ? hobbies : done);
   const cityReady = city.trim().length > 1 || Boolean(geo);
   const onCity = step === LAST;
   const nextDisabled =
@@ -495,6 +500,7 @@ export default function OnboardingPage() {
           </div>
         )}
 
+        {reaction && <p className="mt-4 text-base text-[var(--ink)]">{reaction}</p>}
         {note && alert && (
           <p className="notice mt-4" role="alert">
             {note}

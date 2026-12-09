@@ -17,18 +17,42 @@ import {
   rememberJobs,
   rightSwipeJob,
   saveWantedEmail,
+  setProfile,
   skipJob,
   useAppState,
   useHasHydrated,
 } from "@/lib/store";
-import { tidyEmail } from "@/lib/email";
-import { writeLetter } from "@/lib/letter";
+import { isEmail, tidyEmail } from "@/lib/email";
+import {
+  LETTER_BLANKS,
+  contactFromBody,
+  mailtoHref,
+  openBlanks,
+  withEmailInBody,
+  writeLetter,
+} from "@/lib/letter";
 import {
   profileReady,
   type Profile,
   type TailoredDocs,
   type WantedEmail,
 } from "@/lib/types";
+
+function rememberedProfile(profile: Profile, wanted: WantedEmail[]): Profile {
+  let next = { ...profile };
+  if (!next.email || !next.phone || !next.availability) {
+    for (const note of wanted) {
+      const found = contactFromBody(note.body);
+      if (!next.email && found.email) next = { ...next, email: found.email };
+      if (!next.phone && found.phone) next = { ...next, phone: found.phone };
+      if (!next.availability && found.availability) {
+        next = { ...next, availability: found.availability };
+      }
+      if (next.email && next.phone && next.availability) break;
+    }
+  }
+  return next;
+}
 
 function emailBoxHeight(body: string): string {
   const rows = body.split("\n").reduce(
@@ -45,9 +69,7 @@ function cityName(label: string): string {
 function emptyFields(profile: Profile): string[] {
   const missing: string[] = [];
   if (!profile.name.trim()) missing.push("a name");
-  if (!profile.photo) missing.push("a photo");
-  if (!profile.hobbies?.trim()) missing.push("what you like doing");
-  if (!profile.resumeText.trim()) missing.push("what you’ve done");
+  if (!profile.email?.trim()) missing.push("your email");
   if (!profile.maxDistance || !profile.distanceUnit) missing.push("how far");
   if (!profile.locationPref.trim() && !profile.geo) missing.push("city");
   return missing;
@@ -70,6 +92,7 @@ function EmailForm({
   sending,
   note,
   onChange,
+  onFromEmail,
   onSend,
 }: {
   draft: WantedEmail | null;
@@ -78,29 +101,92 @@ function EmailForm({
   sending: boolean;
   note: string | null;
   onChange: (next: WantedEmail) => void;
+  onFromEmail: (email: string) => void;
   onSend: () => void;
 }) {
+  const [fromEmail, setFromEmail] = useState(profile?.email || "");
+  useEffect(() => {
+    setFromEmail(profile?.email || "");
+  }, [profile?.email]);
+  const missing = profile ? emptyFields(profile) : [];
+  const blanks = draft ? openBlanks(draft.body) : [];
+
   if (!draft) {
     return (
       <div className="empty-state">
-        <p className="page-title">no note yet</p>
-        <p className="page-lede mt-3">Hit write a note on a job and it shows up here.</p>
+        <p className="page-title">no email yet</p>
+        <p className="page-lede mt-3">
+          Hit write a note on a job. A formal draft shows up here for you to finish
+          and open in your email.
+        </p>
       </div>
     );
   }
-
-  const missing = profile ? emptyFields(profile) : [];
 
   return (
     <form
       className="email-form mx-auto flex w-full max-w-md flex-col gap-4"
       onSubmit={(event) => event.preventDefault()}
     >
+      <p className="page-lede">
+        This draft only keeps experience that fits the job. Fill every{" "}
+        <span className="blank-mark">[bracket]</span>, then open it in your email.
+      </p>
+
       {missing.length > 0 && (
         <p className="notice">
-          You haven’t added {missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} or ${missing.at(-1)}`} yet.
+          You haven’t added{" "}
+          {missing.length === 1
+            ? missing[0]
+            : `${missing.slice(0, -1).join(", ")} or ${missing.at(-1)}`}{" "}
+          yet.
         </p>
       )}
+
+      <div className="blank-guide" aria-label="Parts to fill in">
+        <p className="text-sm font-semibold text-[var(--ink)]">Fill these in</p>
+        <ul className="mt-2 space-y-2">
+          {LETTER_BLANKS.map((blank) => {
+            const open = draft.body.includes(blank.token);
+            return (
+              <li key={blank.token} className="text-sm leading-snug text-[var(--ink-soft)]">
+                <span className={open ? "blank-mark" : "blank-done"}>
+                  {open ? blank.token : `✓ ${blank.label}`}
+                </span>
+                <span className="mt-0.5 block text-[var(--muted)]">{blank.hint}</span>
+              </li>
+            );
+          })}
+        </ul>
+        {blanks.length > 0 && (
+          <p className="mt-3 text-sm text-[var(--muted)]">
+            Still open: {blanks.join(", ")}.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-from">
+          from your account
+        </label>
+        <input
+          id="email-from"
+          className="field mt-2"
+          type="email"
+          value={fromEmail}
+          autoComplete="email"
+          name="email"
+          inputMode="email"
+          placeholder="you@gmail.com"
+          onChange={(event) => {
+            const value = event.target.value;
+            setFromEmail(value);
+            if (isEmail(value) || value.trim() === "") onFromEmail(value);
+          }}
+          onBlur={() => onFromEmail(fromEmail)}
+        />
+      </div>
+
       <div>
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
           to
@@ -150,12 +236,14 @@ function EmailForm({
         <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-body">
           email
         </label>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Replace each <span className="blank-mark">[bracket]</span> with your own
+          words. Unrelated hobbies are already left out.
+        </p>
         {profile?.photo ? (
-          <img
-            src={profile.photo}
-            alt={profile.name.trim() ? `${profile.name.trim()} photo` : "photo"}
-            className="email-photo mt-2"
-          />
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Attach your photo in your mail app if you want it on the letter.
+          </p>
         ) : null}
         <textarea
           id="email-body"
@@ -179,7 +267,7 @@ function EmailForm({
           disabled={looking || sending}
           onClick={onSend}
         >
-          {sending ? "sending…" : "send the note"}
+          {sending ? "opening your email…" : "open in your email"}
         </button>
       </div>
     </form>
@@ -353,10 +441,34 @@ export function StackScreen() {
     ? (state.jobCatalog[openDraft.jobId] ?? jobs.find((job) => job.id === openDraft.jobId) ?? null)
     : null;
 
+  useEffect(() => {
+    if (!hydrated || !profile || !openDraft || !emailJob) return;
+    const mail = profile.email?.trim();
+    if (!mail || !isEmail(mail)) return;
+    if (!openDraft.body.includes("[your email address]")) return;
+    saveWantedEmail(
+      { ...openDraft, body: withEmailInBody(openDraft.body, mail), sentAt: undefined },
+      emailJob,
+    );
+  }, [hydrated, profile?.email, openDraft?.jobId, openDraft?.body, emailJob?.id]);
+
   function openWant(job: Job) {
     if (!profile) return;
+    const filled = rememberedProfile(profile, state.wanted);
+    if (
+      filled.email !== profile.email ||
+      filled.phone !== profile.phone ||
+      filled.availability !== profile.availability
+    ) {
+      setProfile(filled);
+    }
     const existing = state.wanted.find((item) => item.jobId === job.id);
-    const draft = existing ?? writeEmail(profile, job);
+    let draft = existing ?? writeEmail(filled, job);
+    if (!existing && filled.email) {
+      draft = { ...draft, body: withEmailInBody(draft.body, filled.email) };
+    } else if (existing && filled.email && draft.body.includes("[your email address]")) {
+      draft = { ...draft, body: withEmailInBody(draft.body, filled.email) };
+    }
     saveWantedEmail(draft, job);
     setEmailJobId(job.id);
     setTab("email");
@@ -406,55 +518,85 @@ export function StackScreen() {
     })();
   }
 
-  async function sendOpenLetter() {
+  function saveFromEmail(raw: string) {
+    if (!profile) return;
+    const next = tidyEmail(raw).slice(0, 120);
+    const email = isEmail(next) ? next.toLowerCase() : undefined;
+    setProfile({ ...profile, email });
+    const draft =
+      readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
+    if (!draft || !emailJob) return;
+    let body = draft.body;
+    if (email) {
+      body = withEmailInBody(body, email);
+    } else {
+      body = body.replace(/^Email:\s*\S.*$/m, "Email: [your email address]");
+    }
+    if (body !== draft.body) {
+      saveWantedEmail({ ...draft, body, sentAt: undefined }, emailJob);
+    }
+  }
+
+  function rememberFilledContacts(body: string) {
+    if (!profile) return;
+    const found = contactFromBody(body);
+    const phone = found.phone || profile.phone;
+    const availability = found.availability || profile.availability;
+    const email = found.email || profile.email;
+    if (
+      phone === profile.phone &&
+      availability === profile.availability &&
+      email === profile.email
+    ) {
+      return;
+    }
+    setProfile({ ...profile, phone, availability, email });
+  }
+
+  function sendOpenLetter() {
     const draft =
       readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
     if (!draft || !emailJob || !profile) return;
-    setSending(true);
     setMailNote(null);
-    try {
-      const res = await fetchRetry(
-        "/api/email/send",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sourceUrl: emailJob.sourceUrl,
-            company: emailJob.company,
-            to: draft.to,
-            subject: draft.subject,
-            body: draft.body,
-            fromName: profile.name,
-            photo: profile.photo,
-          }),
-        },
-        50000,
+    const to = tidyEmail(draft.to);
+    if (!isEmail(to)) {
+      setMailNote("Add the employer’s email in “to” first.");
+      return;
+    }
+    if (!isEmail(profile.email || "")) {
+      setMailNote("Add your email under “from your account” first.");
+      return;
+    }
+    const body = withEmailInBody(draft.body, profile.email || "");
+    const left = openBlanks(body);
+    if (left.length) {
+      setMailNote(
+        `Fill the brackets first: ${left.join(", ")}. Then open it in your email.`,
       );
-      const data = (await res.json()) as {
-        sent?: boolean;
-        message?: string;
-        foundOn?: string;
-      };
-      const current =
-        readAppState().wanted.find((item) => item.jobId === draft.jobId) ?? draft;
-      if (data.sent) {
-        saveWantedEmail(
-          {
-            ...current,
-            sentAt: serverNowISO(),
-            foundOn: data.foundOn || current.foundOn,
-          },
-          emailJob,
-        );
-        setMailNote("It’s sent.");
-      } else {
-        saveWantedEmail({ ...current, sentAt: undefined }, emailJob);
-        setMailNote(data.message || "The letter didn’t send.");
-      }
+      return;
+    }
+    setSending(true);
+    try {
+      const href = mailtoHref({
+        to,
+        subject: draft.subject,
+        body,
+      });
+      window.location.href = href;
+      rememberFilledContacts(body);
+      saveWantedEmail(
+        {
+          ...draft,
+          body,
+          to,
+          sentAt: serverNowISO(),
+          foundOn: draft.foundOn,
+        },
+        emailJob,
+      );
+      setMailNote("Your email app should open with this letter.");
     } catch {
-      const current = readAppState().wanted.find((item) => item.jobId === draft.jobId);
-      if (current) saveWantedEmail({ ...current, sentAt: undefined }, emailJob);
-      setMailNote("The letter didn’t send.");
+      setMailNote("I couldn’t open your email app. Copy the letter and send it yourself.");
     } finally {
       setSending(false);
     }
@@ -520,7 +662,6 @@ export function StackScreen() {
               toDirty.current = true;
             }
             if (
-              mailNote === "It’s sent." &&
               previous &&
               (previous.subject !== next.subject ||
                 previous.body !== next.body ||
@@ -528,8 +669,12 @@ export function StackScreen() {
             ) {
               setMailNote(null);
             }
+            if (previous && previous.body !== next.body) {
+              rememberFilledContacts(next.body);
+            }
             saveWantedEmail(next, emailJob ?? undefined);
           }}
+          onFromEmail={saveFromEmail}
           onSend={() => void sendOpenLetter()}
         />
       )}
