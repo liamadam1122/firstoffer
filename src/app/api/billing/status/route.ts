@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import {
+  normalizeClientRef,
+  ownsCheckoutSession,
+} from "@/lib/billing-auth";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
 function paidSession(session: Stripe.Checkout.Session): boolean {
@@ -11,6 +15,7 @@ function paidSession(session: Stripe.Checkout.Session): boolean {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const sessionId = searchParams.get("session_id");
+  const clientRef = normalizeClientRef(searchParams.get("client_ref"));
 
   if (!stripeConfigured()) {
     return NextResponse.json({
@@ -20,7 +25,7 @@ export async function GET(req: Request) {
     });
   }
 
-  if (!sessionId) {
+  if (!sessionId || !clientRef) {
     return NextResponse.json({
       configured: true,
       active: false,
@@ -35,6 +40,12 @@ export async function GET(req: Request) {
 
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!ownsCheckoutSession(session, clientRef)) {
+      return NextResponse.json(
+        { configured: true, active: false, plan: null },
+        { status: 403 },
+      );
+    }
     const paid = paidSession(session);
     const plan = session.metadata?.plan;
     const known = plan === "weekly" || plan === "monthly" ? plan : null;

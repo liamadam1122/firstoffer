@@ -33,7 +33,10 @@ function BillingInner() {
       const res = await fetchRetry("/api/billing/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: state.billing.sessionId }),
+        body: JSON.stringify({
+          sessionId: state.billing.sessionId,
+          clientRef: state.clientRef,
+        }),
       });
       const data = (await res.json()) as {
         configured?: boolean;
