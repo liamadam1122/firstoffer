@@ -7,24 +7,14 @@ function oneLine(text: string): string {
 }
 
 function sentence(text: string): string {
-  const value = oneLine(text);
+  const value = oneLine(text).replace(/\bi\b/g, "I");
   if (!value) return "";
   const lead = value.charAt(0).toUpperCase() + value.slice(1);
   return /[.!?]$/.test(lead) ? lead : `${lead}.`;
 }
 
-/** Their words, the way someone would actually say it. */
-function hobbyLine(text: string): string {
-  const value = oneLine(text).replace(/[.!?]+$/, "");
-  if (!value) return "";
-  if (/^i\b/i.test(value)) return sentence(value);
-  const years = value.match(/^(.*?)\s+for\s+(\d+)\s+years?$/i);
-  if (years) {
-    const thing = years[1].charAt(0).toLowerCase() + years[1].slice(1);
-    return `I’ve been ${thing} for ${years[2]} years.`;
-  }
-  const rest = value.charAt(0).toLowerCase() + value.slice(1);
-  return `I’m into ${rest}.`;
+function cityName(label: string): string {
+  return label.split(",")[0]?.trim() ?? "";
 }
 
 /** The role name, without the pay and shift notes packed after a bar. */
@@ -33,33 +23,91 @@ function shortTitle(title: string): string {
   return lead.length > 70 ? `${lead.slice(0, 67).trim()}…` : lead;
 }
 
-function doneLine(text: string): string {
-  return sentence(text);
+function pastVerb(word: string): boolean {
+  return /(?:ed|en)$/i.test(word) && word.length > 3;
+}
+
+function gerund(word: string): boolean {
+  return /ing$/i.test(word) && word.length > 4;
 }
 
 /**
- * A short note from the form, the way a teen would write it.
+ * Their hobby, said the way they said it.
+ * A past-tense verb stays a verb. A bare extra noun stays a noun.
+ */
+function hobbyLine(text: string): string {
+  const value = oneLine(text).replace(/[.!?]+$/, "");
+  if (!value) return "";
+  if (/\b(hate|hates|hated|don't|dont|do not|can't|cannot|never|not)\b/i.test(value)) {
+    return sentence(value);
+  }
+  if (/^i\b/i.test(value) && !/\balso\b/i.test(value)) return sentence(value);
+
+  const parts = value
+    .split(/\s*(?:\.|;)\s*|\s+\balso\b\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  return parts
+    .map((part) => {
+      part = part.replace(/^also\s+/i, "").trim();
+      if (!part) return "";
+      const years = part.match(/^(.*?)\s*,?\s+for\s+(.+)$/i);
+      if (years && /\d|few|couple|year/i.test(years[2])) {
+        const thing = years[1].trim();
+        const span = years[2].replace(/[.!?]+$/, "").trim();
+        const thingL = thing.charAt(0).toLowerCase() + thing.slice(1);
+        const first = thing.split(/\s+/)[0] ?? "";
+        if (pastVerb(first)) return `I’ve ${thingL} for ${span}.`;
+        if (gerund(first)) return `I’ve been ${thingL} for ${span}.`;
+        return sentence(`${thing} for ${span}`);
+      }
+      if (/^[a-z][a-z\s'-]{0,32}$/i.test(part) && part.split(/\s+/).length <= 3) {
+        const noun = part.charAt(0).toUpperCase() + part.slice(1);
+        return parts.length > 1 ? `${noun}, too.` : sentence(part);
+      }
+      return sentence(part);
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
+function doneLine(text: string): string {
+  const value = oneLine(text);
+  if (!value) return "";
+  const fixed = sentence(value);
+  if (/^I\b/.test(fixed)) return fixed;
+  if (/^(Worked|Played|Ran|Made|Helped|Cooked|Served|Baked|Babysat)\b/.test(fixed)) {
+    return `I ${fixed.charAt(0).toLowerCase()}${fixed.slice(1)}`;
+  }
+  return fixed;
+}
+
+/**
+ * A short note from what they typed.
  * Pay, other employers, and other jobs stay out. Empty answers stay out.
  */
 export function writeLetter(
   profile: Profile,
-  job: Pick<Job, "title" | "company">,
+  job: Pick<Job, "title" | "company" | "location">,
 ): { subject: string; body: string } {
   const name = oneLine(profile.name);
   const title = shortTitle(oneLine(job.title));
   const company = oneLine(job.company);
-  const city = oneLine(profile.locationPref);
-  const place = city.split(",")[0]?.trim().toLowerCase() ?? "";
+  const city = cityName(oneLine(profile.locationPref));
+  const place = city.toLowerCase();
+  const jobPlace = cityName(oneLine(job.location || "")).toLowerCase();
   const namedEmployer =
     Boolean(company) &&
     company.toLowerCase() !== title.toLowerCase() &&
-    company.toLowerCase() !== place;
+    company.toLowerCase() !== place &&
+    company.toLowerCase() !== jobPlace;
 
   const blocks: string[] = ["Hi,", ""];
   const who = name ? `I’m ${name}. ` : "";
   const ask = namedEmployer
-    ? `I saw the ${title} opening at ${company} and I want to apply.`
-    : `I saw the ${title} opening and I want to apply.`;
+    ? `I want the ${title} job at ${company}.`
+    : `I want the ${title} job.`;
   blocks.push(`${who}${ask}`, "");
 
   const hobby = hobbyLine(profile.hobbies || "");
@@ -73,15 +121,12 @@ export function writeLetter(
       ? profile.maxDistance
       : null;
   const unit = profile.distanceUnit;
-  const far = distance && unit ? `about ${distance} ${unitWord(distance, unit)}` : "";
-  if (city && far) {
-    blocks.push(`I’m in ${city}, and ${far.replace(/^about /, "")} is fine for me.`, "");
+  if (city && distance && unit) {
+    blocks.push(`I live in ${city}. I can travel ${distance} ${unitWord(distance, unit)}.`, "");
   } else if (city) {
-    blocks.push(`I’m in ${city}.`, "");
-  } else if (far) {
-    const lead = far.replace(/^about /, "");
-    const sentenceLead = lead.charAt(0).toUpperCase() + lead.slice(1);
-    blocks.push(`${sentenceLead} is fine for me.`, "");
+    blocks.push(`I live in ${city}.`, "");
+  } else if (distance && unit) {
+    blocks.push(`I can travel ${distance} ${unitWord(distance, unit)}.`, "");
   }
 
   if (name) blocks.push("Thanks,", name);

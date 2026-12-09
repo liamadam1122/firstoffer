@@ -87,3 +87,17 @@ export function isSeniorTitle(title: string): boolean {
 export function isUnpaidText(text: string): boolean {
   return /\bunpaid\b|\bvolunteer\b|vrijwillig/i.test(text);
 }
+
+const NOT_TEEN =
+  /\b(cdl|class\s*a\b|truck drivers?|tractor(?:\s|-)?trailer|internal audits?|inside sales|outside sales|commission|outreach|foreman|electrician|plumber|welder|hvac|mechanic)\b/i;
+
+const FIRST =
+  /\b(intern(?:ship)?s?|new[\s-]?grad|junior|trainee|apprentice|barista|cashier|crew member|team member|retail|stocker|stock associate|grocery|dishwasher|busser|busboy|server|host(?:ess)?|lifeguard|camp counselor|day camp|tutor|bagger|courtesy clerk|kitchen|cafe|café|coffee|bakery|baker|winkelmedewerker|fietskoerier|bezorger|bijbaan|\bbbl\b|stagiair|werkstudent|working student|sales associate|shop assistant|counter staff|concessions|usher|babysit(?:ter|ting)?|kennel|dog walker)\b/i;
+
+/** A paid in-person first job or internship a teen can start. */
+export function isFirstJobTitle(title: string): boolean {
+  if (isUnpaidText(title) || isSeniorTitle(title) || NOT_TEEN.test(title)) return false;
+  if (/\bdrivers?\b/i.test(title) && !/\b(bike|bicycle|fiets)\b/i.test(title)) return false;
+  if (/\bengineer\b/i.test(title) && !/\bintern/i.test(title)) return false;
+  return FIRST.test(title);
+}

@@ -1,30 +1,33 @@
 # Handoff
 
-Updated: 8 Dec 2026, Europe/Madrid
+Updated: 9 Dec 2026, Europe/Madrid
 
 ## Objective
 
-One slice: jobs within the miles or kilometers they pick, from wherever they are, plus public help-wanted posts in that range, and sentences that sound like a person.
+One slice: the deck, the pay, the letter, and the form, after a teen walk and a stress walk.
 
 ## Why this size
 
-The deck was gated to New York and Amsterdam and the trip was in minutes. Help-wanted posts never left the career pages. The lines on screen read like a form. Those belong in one pass because the distance, the posts, and the words are what the person sees together.
+The first cards were a CDL job, an internal-audit internship, inside sales, and a delivery ad, each labeled about 1 mile. The pay on other cards was not the figure in the posting. The note forced their words into a script. The photo step could be skipped, and back did not cancel a save. Those are one pass because they are what the person hits on the way to a letter.
 
 ## Done this pass
 
-- How far is a number and a unit, miles or kilometers.
-- The live location from the city page is the pin. A posting with no public place is left out. The deck is not limited to two cities.
-- Help-wanted posts come from a public board that returns them. Facebook and Instagram don’t serve a public post from here, so they are skipped.
-- Pay is copied only when the posting states a figure.
-- The form, cards, score, block notice, letter, and send messages were rewritten. The block notice stays firm. The letter uses their answers as a short note.
+- Home says this is first jobs. The questions name the note, the travel, and the city. The form does not comment on hobbies. Location is asked only when they tap the button.
+- Two clicks on next stay on the photo. Back during save does not keep the profile or open the deck.
+- Spaced swears are treated as the word.
+- CDL, internal audit, inside sales, outreach, and car delivery titles are left out. Help-wanted posts use the same first-job check. The help line shows only when the post asks for help.
+- A city-center pin is not labeled as a one-mile trip. The card shows the place.
+- Pay is the visible figure for that place, with the unit, or nothing. Zones are not blended. Commission and “up to” are not the wage.
+- The score on the card cannot sit above how it fits.
+- The letter says what they typed: “I’ve played guitar for 5 years.” and “I live in Chicago. I can travel 12 miles.” The subject wraps. Send sits above the bottom bar.
 
 ## Check
 
-Against the dev server on http://127.0.0.1:3000. Boston, 15 miles, live location. The deck showed Blank Street barista jobs and Craigslist help-wanted posts, with pay only where the post printed it. London at 15 km returned London jobs, not Amsterdam. The letter for Sam reads as a short note with 15 miles, not a field list.
+Against the dev server. New York at 25 miles: Capital Markets Intern shows the New York zone with the hourly unit, not a blend of other zones. Figma intern pay keeps “per hour.” Chicago at 12 miles does not open on a CDL card or an internal-audit card, and does not label every card 1 mi. The Maya letter and the guitar letter read as notes. Distance 0 and a huge number stay on the travel step. A place with nothing stays an empty deck.
 
 ## Left as-is
 
-Stripe keys still belong in `.env.local` when Liam wants a live charge. Outbound mail can still fail when the mail server can’t be reached, and that case is not marked sent.
+Stripe keys still belong in `.env.local` when Liam wants a live charge. Outbound mail can still fail when the mail cannot be reached, and that case is not marked sent.
 
 ## Next
 

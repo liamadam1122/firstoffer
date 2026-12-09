@@ -23,17 +23,15 @@ export function isHelpPosting(title: string, text: string): boolean {
   return WANTED.test(blob) || ASKED.test(blob);
 }
 
-/** One short line when the posting asked for help. Normal jobs get nothing. */
+/** One short line when the posting itself asked for help. */
 export function helpLine(job: {
   kind: JobKind;
   title: string;
   snippet: string;
   matchWhy: string;
 }): string | null {
-  const blob = `${job.title}\n${job.snippet}\n${job.matchWhy}`;
-  if (WANTED.test(blob) || ASKED.test(blob) || job.kind === "help-wanted") {
-    return "They’re asking for help.";
-  }
+  const blob = `${job.title}\n${job.snippet}`;
+  if (WANTED.test(blob) || ASKED.test(blob)) return "They asked for help.";
   return null;
 }
 
@@ -153,7 +151,9 @@ export function cardScore(
   const distance = distanceScore(job, maxKm);
   const compatibility =
     distance == null ? fit : Math.round(fit * 0.75 + distance * 0.25);
-  const total = pay == null ? compatibility : Math.round(compatibility * 0.6 + pay * 0.4);
+  const blended = pay == null ? compatibility : Math.round(compatibility * 0.6 + pay * 0.4);
+  // Pay and closeness can pull a card down. They cannot make a weak fit look strong.
+  const total = Math.min(fit, blended);
 
   return {
     total: clamp(total, 0, 100),

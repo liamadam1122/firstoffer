@@ -148,7 +148,7 @@ export async function closestPin(
   location: string,
   origin: Pin,
   posted?: { lat?: number; lng?: number },
-): Promise<(Pin & { distanceKm: number }) | null> {
+): Promise<(Pin & { distanceKm: number; place: string }) | null> {
   if (
     posted &&
     typeof posted.lat === "number" &&
@@ -160,16 +160,20 @@ export async function closestPin(
       lat: posted.lat,
       lng: posted.lng,
       distanceKm: haversineKm(origin.lat, origin.lng, posted.lat, posted.lng),
+      place: location.trim(),
     };
   }
   const queries = placeQueries(location);
   if (!queries.length) return null;
   const pins = await Promise.all(queries.map((query) => geocodePlace(query, query)));
-  let best: (Pin & { distanceKm: number }) | null = null;
-  for (const pin of pins) {
+  let best: (Pin & { distanceKm: number; place: string }) | null = null;
+  for (let i = 0; i < pins.length; i++) {
+    const pin = pins[i];
     if (!pin) continue;
     const distanceKm = haversineKm(origin.lat, origin.lng, pin.lat, pin.lng);
-    if (!best || distanceKm < best.distanceKm) best = { ...pin, distanceKm };
+    if (!best || distanceKm < best.distanceKm) {
+      best = { ...pin, distanceKm, place: queries[i] };
+    }
   }
   return best;
 }

@@ -5,7 +5,7 @@ import { MailError, sendLetter } from "@/lib/send-mail";
 
 const NONE = "I couldn’t find a public email on the posting or their site.";
 const NOT_PUBLIC = "That address isn’t on the posting or their site.";
-const UNREACHABLE = "The letter didn’t send. I couldn’t reach their mail server.";
+const UNREACHABLE = "The letter didn’t send. I couldn’t reach their mail.";
 const REFUSED = "The letter didn’t send. Their mail server refused it.";
 const LATER = "I couldn’t check their site just now.";
 

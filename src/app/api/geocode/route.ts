@@ -14,7 +14,7 @@ type Hit = {
 };
 
 function label(hit: Hit) {
-  return [hit.name, hit.admin1, hit.country].filter(Boolean).join(", ");
+  return hit.name;
 }
 
 export async function GET(req: Request) {
