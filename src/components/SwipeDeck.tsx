@@ -98,7 +98,7 @@ export function SwipeDeck({
           rel="noopener noreferrer"
           className="btn-text text-sm"
         >
-          open the posting
+          {current.localPlace ? "open the map" : "open the posting"}
         </a>
           <p className="text-sm text-[var(--muted)]">or drag the card</p>
       </div>
@@ -205,6 +205,12 @@ export function JobCardStatic({
           )}
         </div>
         {help ? <p className="help-line">{help}</p> : null}
+        {job.localPlace ? (
+          <p className="notice text-sm leading-snug">
+            No public help-wanted poster found. Nearby place that might hire — ask
+            them.
+          </p>
+        ) : null}
         {children}
         <div className="card-title min-w-0">
           <h2 className="break-anywhere font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
