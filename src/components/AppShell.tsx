@@ -68,13 +68,16 @@ export function AppShell({
   children,
   showNav = true,
   bleed = false,
+  flush = false,
 }: {
   children: React.ReactNode;
   showNav?: boolean;
   bleed?: boolean;
+  /** Home hero: fill the space under the header with no top inset. */
+  flush?: boolean;
 }) {
   return (
-    <div className="relative flex min-h-full flex-1 flex-col">
+    <div className="relative flex min-h-dvh flex-1 flex-col">
       <div className="wash" />
 
       <header className="relative z-20 border-b border-[var(--line)]">
@@ -96,9 +99,13 @@ export function AppShell({
 
       <main
         className={`relative z-10 mx-auto flex w-full flex-1 flex-col ${
-          showNav
-            ? "px-5 pb-28 pt-7 sm:px-8 sm:py-10"
-            : "px-5 pb-8 pt-6 sm:px-8 sm:pb-10 sm:pt-5"
+          flush
+            ? showNav
+              ? "px-0 pb-28 pt-0 sm:px-0 sm:pb-10 sm:pt-0"
+              : "px-0 pb-0 pt-0"
+            : showNav
+              ? "px-5 pb-28 pt-7 sm:px-8 sm:py-10"
+              : "px-5 pb-8 pt-6 sm:px-8 sm:pb-10 sm:pt-5"
         } ${bleed ? "max-w-6xl" : "max-w-5xl"}`}
       >
         {children}

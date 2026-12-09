@@ -13,8 +13,8 @@ export default function HomePage() {
   const ready = hydrated && profileReady(state.profile);
 
   return (
-    <AppShell showNav={ready}>
-      <section className="hero-stage flex w-full flex-1 flex-col justify-start sm:justify-center">
+    <AppShell showNav={ready} flush>
+      <section className="hero-stage flex w-full flex-1 flex-col justify-center">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
