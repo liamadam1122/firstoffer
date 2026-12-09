@@ -4,19 +4,17 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer UX rebuild is on `main`. Home hero true-center PR open.
+FirstOffer UX rebuild is on `main`. Release blocked once by security review; fixes in progress on `cursor/billing-email-security-884e`.
 
 - Home hero fills the space under the brand header and centers there (`flush` shell + `justify-center`).
-- Account setup keeps a normal ~24px phone inset under the brand bar (form top-aligned).
-- Verified at ~390×844: ~256px above / ~261px below the home block under the header.
-- Walkthrough refreshed: `media/firstoffer/walkthrough.mp4` (~47s), `walkthrough-home-center.png`, `walkthrough-account-inset.png`.
+- Billing status/cancel require matching `clientRef` (one browser owns one paid plan).
+- Unused `/api/email/send` SMTP relay removed.
 
 ## Pending
 
-- Stripe / paywall still deferred.
+- Publish FirstOffer after security fixes land and Liam confirms the publish dialog.
 - Optional polish leftovers (pipe-spam titles, stiff letter voice) left for a later slice.
-- Merge home-center PR when checks pass.
 
 ## Blocked
 
-Nothing.
+Nothing once the security branch is published.
