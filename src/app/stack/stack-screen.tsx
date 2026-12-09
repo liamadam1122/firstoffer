@@ -337,6 +337,10 @@ export function StackScreen() {
       params.set("distance", String(profile.maxDistance));
       params.set("unit", profile.distanceUnit);
     }
+    const billing = readAppState().billing;
+    const clientRef = readAppState().clientRef;
+    if (clientRef) params.set("client_ref", clientRef);
+    if (billing.sessionId) params.set("session_id", billing.sessionId);
     setReady(false);
     setError(null);
     const where = profile.locationPref ? cityName(profile.locationPref) : "";
@@ -475,7 +479,11 @@ export function StackScreen() {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sourceUrl: job.sourceUrl, company: job.company }),
+            body: JSON.stringify({
+              sourceUrl: job.sourceUrl,
+              company: job.company,
+              clientRef: readAppState().clientRef,
+            }),
           },
           45000,
         );
