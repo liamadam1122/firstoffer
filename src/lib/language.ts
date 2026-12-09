@@ -43,33 +43,95 @@ function token(piece: string): string {
     .replace(/[^a-z]/g, "");
 }
 
-/** True when the text contains a slur or a swear. Ordinary words stay. */
-export function hasBlockedLanguage(input: string): boolean {
-  const parts = input.split(/\s+/);
+function isBlockedWord(word: string): boolean {
+  return Boolean(word) && TOKEN.some((pattern) => pattern.test(word));
+}
+
+/**
+ * Collapse runs of single-letter tokens so "f u c k" reads as "fuck".
+ * Longer words stay separate.
+ */
+function collapsedTokens(parts: string[]): string[] {
+  const out: string[] = [];
+  let run = "";
   for (const piece of parts) {
     const word = token(piece);
-    if (!word) continue;
-    if (TOKEN.some((pattern) => pattern.test(word))) return true;
+    if (!word) {
+      if (run) {
+        out.push(run);
+        run = "";
+      }
+      continue;
+    }
+    if (word.length === 1) {
+      run += word;
+      continue;
+    }
+    if (run) {
+      out.push(run);
+      run = "";
+    }
+    out.push(word);
+  }
+  if (run) out.push(run);
+  return out;
+}
+
+/** True when the text contains a slur or a swear. Ordinary words stay. */
+export function hasBlockedLanguage(input: string): boolean {
+  const parts = input.split(/\s+/).filter(Boolean);
+  for (const piece of parts) {
+    if (isBlockedWord(token(piece))) return true;
+  }
+  for (const word of collapsedTokens(parts)) {
+    if (isBlockedWord(word)) return true;
   }
   return false;
 }
 
 /**
- * Drop blocked words. The field keeps the rest of the answer.
- * The notice is separate, so the blocked word is not the message.
+ * Drop blocked words, including letter-spaced forms like "f u c k".
+ * The field keeps the rest of the answer.
  */
 export function withoutBlockedLanguage(input: string): string {
-  const cleaned = input
-    .split(/(\s+)/)
-    .filter((piece) => {
-      if (/^\s+$/.test(piece)) return true;
-      const word = token(piece);
-      if (!word) return true;
-      return !TOKEN.some((pattern) => pattern.test(word));
+  const raw = input.split(/(\s+)/);
+  const pieces = raw.filter((piece) => !/^\s+$/.test(piece));
+  const keep = new Array(pieces.length).fill(true);
+
+  for (let i = 0; i < pieces.length; i++) {
+    if (isBlockedWord(token(pieces[i]))) keep[i] = false;
+  }
+
+  let i = 0;
+  while (i < pieces.length) {
+    const word = token(pieces[i]);
+    if (word.length !== 1) {
+      i += 1;
+      continue;
+    }
+    let j = i;
+    let run = "";
+    while (j < pieces.length && token(pieces[j]).length === 1) {
+      run += token(pieces[j]);
+      j += 1;
+    }
+    if (isBlockedWord(run)) {
+      for (let k = i; k < j; k++) keep[k] = false;
+    }
+    i = j;
+  }
+
+  let pieceIndex = 0;
+  const cleaned = raw
+    .map((piece) => {
+      if (/^\s+$/.test(piece)) return piece;
+      const ok = keep[pieceIndex++];
+      return ok ? piece : "";
     })
     .join("")
     .replace(/[^\S\n]{2,}/g, " ")
-    .replace(/^[^\S\n]+/, "");
+    .replace(/^[^\S\n]+/, "")
+    .replace(/[^\S\n]+$/g, "");
   return cleaned.trim() ? cleaned : "";
 }
 

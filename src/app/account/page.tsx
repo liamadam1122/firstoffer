@@ -44,6 +44,7 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [seeded, setSeeded] = useState(false);
   const [fieldKey, setFieldKey] = useState(0);
+  const [panel, setPanel] = useState<"you" | "search">("you");
   const lock = useRef(false);
   const locating = useRef(false);
   const holdUntil = useRef(0);
@@ -51,6 +52,13 @@ export default function AccountPage() {
   const saveGen = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const alreadyReady = hydrated && profileReady(state.profile);
+
+  useEffect(() => {
+    return () => {
+      saveGen.current += 1;
+      lock.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!hydrated || seeded) return;
@@ -215,11 +223,45 @@ export default function AccountPage() {
     }
   }
 
+  function identityReady() {
+    return (
+      name.trim().length > 0 &&
+      isEmail(email) &&
+      phone.trim().length > 0 &&
+      /\d/.test(phone) &&
+      !hasBlockedLanguage([name, email, phone].join("\n"))
+    );
+  }
+
   async function saveAccount(event: React.FormEvent) {
     event.preventDefault();
-    const gen = ++saveGen.current;
+    if (lock.current || busy) return;
+
     const labelStart = city.trim().split(",")[0]?.trim() || city.trim();
-    if (lock.current) return;
+
+    if (!alreadyReady && panel === "you") {
+      if (!name.trim()) {
+        say("Add your full name.", true);
+        return;
+      }
+      if (!isEmail(email)) {
+        say("Add an email we can put on your notes.", true);
+        return;
+      }
+      if (!phone.trim() || !/\d/.test(phone)) {
+        say("Add a phone number they can reach.", true);
+        return;
+      }
+      if (hasBlockedLanguage([name, email, phone].join("\n"))) {
+        setBlocked(true);
+        say(BLOCKED_LANGUAGE_NOTE, true);
+        return;
+      }
+      setBlocked(false);
+      say(null);
+      setPanel("search");
+      return;
+    }
 
     if (!name.trim()) {
       say("Add your full name.", true);
@@ -251,6 +293,7 @@ export default function AccountPage() {
       return;
     }
 
+    const gen = ++saveGen.current;
     lock.current = true;
     setBusy(true);
     say(null);
@@ -344,13 +387,14 @@ export default function AccountPage() {
 
   const hobbyLine = practiceLine(hobbies);
   const cityReady = city.trim().length > 1 || Boolean(geo);
+  const showYou = alreadyReady || panel === "you";
+  const showSearch = alreadyReady || panel === "search";
+  const canAdvanceYou =
+    !blocked && !busy && identityReady();
   const canSave =
     !blocked &&
     !busy &&
-    name.trim().length > 0 &&
-    isEmail(email) &&
-    phone.trim().length > 0 &&
-    /\d/.test(phone) &&
+    identityReady() &&
     readDistance(howFar) != null &&
     (unit === "mi" || unit === "km") &&
     cityReady;
@@ -360,178 +404,207 @@ export default function AccountPage() {
       <form className="mx-auto flex w-full max-w-lg flex-1 flex-col" onSubmit={saveAccount}>
         <h1 className="page-title">your account</h1>
         <p className="page-lede mt-3">
-          Name, email, phone, and a photo go on the notes you send. Search details stay
-          on this phone.
+          {showSearch && !showYou
+            ? "What you like, what you’ve done, and how far you’re willing to travel."
+            : "Name, email, phone, and a photo go on the notes you send."}
         </p>
 
-        <label className="mt-8 text-sm font-semibold text-[var(--ink)]" htmlFor="account-name">
-          full name
-        </label>
-        <input
-          id="account-name"
-          key={`name-${fieldKey}`}
-          className="field mt-2"
-          value={name}
-          autoComplete="name"
-          maxLength={80}
-          onChange={(event) => take(event.target.value, setName)}
-        />
+        {!alreadyReady && (
+          <>
+            <p className="eyebrow mt-6">{panel === "you" ? "1 of 2" : "2 of 2"}</p>
+            <div className="progress-track mt-3" aria-hidden="true">
+              <div
+                className="progress-fill"
+                style={{ width: panel === "you" ? "50%" : "100%" }}
+              />
+            </div>
+          </>
+        )}
 
-        <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-email">
-          email
-        </label>
-        <input
-          id="account-email"
-          className="field mt-2"
-          type="email"
-          value={email}
-          autoComplete="email"
-          inputMode="email"
-          maxLength={120}
-          placeholder="you@gmail.com"
-          onChange={(event) => take(event.target.value, setEmail)}
-        />
-        <p className="mt-2 text-sm text-[var(--muted)]">
-          Notes and “from your account” use this address.
-        </p>
+        {showYou && (
+          <>
+            <label className="mt-8 text-sm font-semibold text-[var(--ink)]" htmlFor="account-name">
+              full name
+            </label>
+            <input
+              id="account-name"
+              key={`name-${fieldKey}`}
+              className="field mt-2"
+              value={name}
+              autoComplete="name"
+              maxLength={80}
+              onChange={(event) => take(event.target.value, setName)}
+            />
 
-        <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-phone">
-          phone
-        </label>
-        <input
-          id="account-phone"
-          key={`phone-${fieldKey}`}
-          className="field mt-2"
-          type="tel"
-          value={phone}
-          autoComplete="tel"
-          inputMode="tel"
-          maxLength={40}
-          placeholder="a number they can text or call"
-          onChange={(event) => take(event.target.value, setPhone)}
-        />
+            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-email">
+              email
+            </label>
+            <input
+              id="account-email"
+              className="field mt-2"
+              type="email"
+              value={email}
+              autoComplete="email"
+              inputMode="email"
+              maxLength={120}
+              placeholder="you@gmail.com"
+              onChange={(event) => take(event.target.value, setEmail)}
+            />
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              Notes and “from your account” use this address.
+            </p>
 
-        <div className="mt-5">
-          <p className="text-sm font-semibold text-[var(--ink)]">photo of you</p>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Optional. Attach it in your mail app when you send.
-          </p>
-          <div className="photo-slot mt-3">
-            {photo ? (
-              <img src={photo} alt="your photo" />
-            ) : (
-              <span className="text-sm text-[var(--muted)]">nothing here yet</span>
+            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-phone">
+              phone
+            </label>
+            <input
+              id="account-phone"
+              key={`phone-${fieldKey}`}
+              className="field mt-2"
+              type="tel"
+              value={phone}
+              autoComplete="tel"
+              inputMode="tel"
+              maxLength={40}
+              placeholder="a number they can text or call"
+              onChange={(event) => take(event.target.value, setPhone)}
+            />
+
+            <div className="mt-5">
+              <p className="text-sm font-semibold text-[var(--ink)]">photo of you</p>
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Optional. Attach it in your mail app when you send.
+              </p>
+              <div className="photo-slot mt-3">
+                {photo ? (
+                  <img src={photo} alt="your photo" />
+                ) : (
+                  <span className="text-sm text-[var(--muted)]">nothing here yet</span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="btn-ghost mt-4"
+                onClick={() => fileRef.current?.click()}
+              >
+                {photo ? "change photo" : "add a photo"}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                aria-label={photo ? "change photo" : "add a photo"}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void pickPhoto(file);
+                }}
+              />
+            </div>
+          </>
+        )}
+
+        {showSearch && (
+          <div className={alreadyReady ? "account-section" : "mt-2"}>
+            {alreadyReady && (
+              <>
+                <h2 className="font-display text-2xl font-semibold tracking-[-0.03em]">
+                  for the job search
+                </h2>
+                <p className="page-lede mt-2">
+                  What you like, what you’ve done, and how far you’re willing to travel.
+                </p>
+              </>
             )}
-          </div>
-          <button
-            type="button"
-            className="btn-ghost mt-4"
-            onClick={() => fileRef.current?.click()}
-          >
-            {photo ? "change photo" : "add a photo"}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            aria-label={photo ? "change photo" : "add a photo"}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void pickPhoto(file);
-            }}
-          />
-        </div>
 
-        <div className="account-section">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.03em]">
-            for the job search
-          </h2>
-          <p className="page-lede mt-2">
-            What you like, what you’ve done, and how far you’re willing to travel.
-          </p>
-
-          <label className="mt-6 text-sm font-semibold text-[var(--ink)]" htmlFor="account-hobbies">
-            what do you like doing?
-          </label>
-          <textarea
-            id="account-hobbies"
-            key={`hobbies-${fieldKey}`}
-            className="field mt-2 min-h-28"
-            value={hobbies}
-            maxLength={500}
-            placeholder="baking, soccer"
-            onChange={(event) => take(event.target.value, setHobbies)}
-          />
-          {hobbyLine && !alert && (
-            <p className="mt-2 text-sm text-[var(--muted)]">{hobbyLine}</p>
-          )}
-
-          <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-done">
-            what have you done so far?
-          </label>
-          <textarea
-            id="account-done"
-            key={`done-${fieldKey}`}
-            className="field mt-2 min-h-32"
-            value={done}
-            maxLength={4000}
-            placeholder="a job, a class, or something you made"
-            onChange={(event) => take(event.target.value, setDone)}
-          />
-
-          <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-distance">
-            how far can you travel for a job?
-          </label>
-          <input
-            id="account-distance"
-            key={`far-${fieldKey}`}
-            className="field mt-2"
-            value={howFar}
-            inputMode="numeric"
-            maxLength={40}
-            placeholder="10"
-            onChange={(event) => take(event.target.value, setHowFar)}
-          />
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              className="chip"
-              data-active={unit === "mi"}
-              aria-pressed={unit === "mi"}
-              onClick={() => setUnit("mi")}
+            <label
+              className={`${alreadyReady ? "mt-6" : "mt-6"} text-sm font-semibold text-[var(--ink)]`}
+              htmlFor="account-hobbies"
             >
-              miles
-            </button>
-            <button
-              type="button"
-              className="chip"
-              data-active={unit === "km"}
-              aria-pressed={unit === "km"}
-              onClick={() => setUnit("km")}
+              what do you like doing?
+            </label>
+            <textarea
+              id="account-hobbies"
+              key={`hobbies-${fieldKey}`}
+              className="field mt-2 min-h-28"
+              value={hobbies}
+              maxLength={500}
+              placeholder="baking, soccer"
+              onChange={(event) => take(event.target.value, setHobbies)}
+            />
+            {hobbyLine && !alert && (
+              <p className="mt-2 text-sm text-[var(--muted)]">{hobbyLine}</p>
+            )}
+
+            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-done">
+              what have you done so far?
+            </label>
+            <textarea
+              id="account-done"
+              key={`done-${fieldKey}`}
+              className="field mt-2 min-h-32"
+              value={done}
+              maxLength={4000}
+              placeholder="a job, a class, or something you made"
+              onChange={(event) => take(event.target.value, setDone)}
+            />
+
+            <label
+              className="mt-5 text-sm font-semibold text-[var(--ink)]"
+              htmlFor="account-distance"
             >
-              kilometers
+              how far can you travel for a job?
+            </label>
+            <input
+              id="account-distance"
+              key={`far-${fieldKey}`}
+              className="field mt-2"
+              value={howFar}
+              inputMode="numeric"
+              maxLength={40}
+              placeholder="10"
+              onChange={(event) => take(event.target.value, setHowFar)}
+            />
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                className="chip"
+                data-active={unit === "mi"}
+                aria-pressed={unit === "mi"}
+                onClick={() => setUnit("mi")}
+              >
+                miles
+              </button>
+              <button
+                type="button"
+                className="chip"
+                data-active={unit === "km"}
+                aria-pressed={unit === "km"}
+                onClick={() => setUnit("km")}
+              >
+                kilometers
+              </button>
+            </div>
+
+            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-city">
+              where are you?
+            </label>
+            <input
+              id="account-city"
+              key={`city-${fieldKey}`}
+              className="field mt-2"
+              value={city}
+              maxLength={80}
+              placeholder="the city you’re in"
+              autoComplete="address-level2"
+              onChange={(event) => take(event.target.value, setCity)}
+            />
+            <button type="button" className="btn-ghost mt-4" onClick={shareLocation}>
+              use where I am
             </button>
           </div>
-
-          <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-city">
-            where are you?
-          </label>
-          <input
-            id="account-city"
-            key={`city-${fieldKey}`}
-            className="field mt-2"
-            value={city}
-            maxLength={80}
-            placeholder="the city you’re in"
-            autoComplete="address-level2"
-            onChange={(event) => take(event.target.value, setCity)}
-          />
-          <button type="button" className="btn-ghost mt-4" onClick={shareLocation}>
-            use where I am
-          </button>
-        </div>
+        )}
 
         {note && alert && (
           <p className="notice mt-6" role="alert">
@@ -543,8 +616,37 @@ export default function AccountPage() {
         )}
 
         <div className="mt-10 flex flex-wrap items-center gap-4">
-          <button type="submit" className="btn-primary min-w-44" disabled={!canSave}>
-            {busy ? "saving…" : alreadyReady ? "save and open deck" : "save and see jobs"}
+          {!alreadyReady && panel === "search" && (
+            <button
+              type="button"
+              className="btn-text"
+              onClick={() => {
+                saveGen.current += 1;
+                lock.current = false;
+                setBusy(false);
+                setPanel("you");
+                say(null);
+              }}
+            >
+              back
+            </button>
+          )}
+          <button
+            type="submit"
+            className="btn-primary min-w-44"
+            disabled={
+              !alreadyReady && panel === "you"
+                ? !canAdvanceYou
+                : !canSave
+            }
+          >
+            {busy
+              ? "saving…"
+              : !alreadyReady && panel === "you"
+                ? "next"
+                : alreadyReady
+                  ? "save and open deck"
+                  : "save and see jobs"}
           </button>
         </div>
       </form>

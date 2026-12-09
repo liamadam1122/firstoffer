@@ -25,4 +25,4 @@ Home → account → deck. Email and phone appear under “from your account” 
 
 ## Next
 
-Wait for user-pass, stress-pass, and design-pass. Fix what they name. Then merge.
+Design-pass and stress-pass fixes are on the branch. Wait for a fresh user-pass, fix stiff lines, then merge.

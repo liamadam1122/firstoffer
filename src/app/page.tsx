@@ -14,7 +14,7 @@ export default function HomePage() {
 
   return (
     <AppShell showNav={ready}>
-      <section className="hero-stage mx-auto flex w-full max-w-4xl flex-1 flex-col justify-end sm:justify-center">
+      <section className="hero-stage flex w-full flex-1 flex-col justify-end sm:justify-center">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}

@@ -600,36 +600,33 @@ export function StackScreen() {
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-4 flex items-end justify-between gap-3">
         <div>
-          <p className="text-base font-semibold text-[var(--ink)]">{profile.name}</p>
-          <h1 className="page-title break-anywhere mt-1">
+          <p className="text-sm font-semibold text-[var(--ink)]">{profile.name}</p>
+          <h1 className="page-title break-anywhere mt-1 text-[1.7rem] sm:text-[2.1rem]">
             {profile?.locationPref ? cityName(profile.locationPref) : "swipe"}
           </h1>
-          <p className="page-lede mt-2">First jobs within the distance you set.</p>
         </div>
-        <Link href="/account" className="btn-text text-sm">
+        <Link href="/account" className="btn-text shrink-0 text-sm">
           edit account
         </Link>
       </div>
 
-      <div className="mb-5 flex gap-2" role="tablist" aria-label="Swipe or email">
+      <div className="mode-tabs mb-5" role="tablist" aria-label="Swipe or email">
         <button
           type="button"
-          className="chip"
+          className="mode-tab"
           role="tab"
           aria-selected={tab === "swipe"}
-          data-active={tab === "swipe"}
           onClick={() => setTab("swipe")}
         >
           swipe
         </button>
         <button
           type="button"
-          className="chip"
+          className="mode-tab"
           role="tab"
           aria-selected={tab === "email"}
-          data-active={tab === "email"}
           onClick={() => setTab("email")}
         >
           email
