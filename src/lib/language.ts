@@ -43,39 +43,15 @@ function token(piece: string): string {
     .replace(/[^a-z]/g, "");
 }
 
-/** Whole words, plus letters spelled out with spaces ("f u c k"). */
-function wordsOf(input: string): string[] {
-  const words: string[] = [];
-  let letters: string[] = [];
-  const flush = () => {
-    if (!letters.length) return;
-    words.push(letters.join(""));
-    letters = [];
-  };
-  for (const piece of input.split(/\s+/)) {
-    const word = token(piece);
-    if (!word) {
-      flush();
-      continue;
-    }
-    if (word.length === 1) {
-      letters.push(word);
-      continue;
-    }
-    flush();
-    words.push(word);
-  }
-  flush();
-  return words;
-}
-
-function blockedWord(word: string): boolean {
-  return TOKEN.some((pattern) => pattern.test(word));
-}
-
 /** True when the text contains a slur or a swear. Ordinary words stay. */
 export function hasBlockedLanguage(input: string): boolean {
-  return wordsOf(input).some((word) => blockedWord(word));
+  const parts = input.split(/\s+/);
+  for (const piece of parts) {
+    const word = token(piece);
+    if (!word) continue;
+    if (TOKEN.some((pattern) => pattern.test(word))) return true;
+  }
+  return false;
 }
 
 /**
@@ -83,39 +59,17 @@ export function hasBlockedLanguage(input: string): boolean {
  * The notice is separate, so the blocked word is not the message.
  */
 export function withoutBlockedLanguage(input: string): string {
-  const parts = input.split(/(\s+)/);
-  const out: string[] = [];
-  let buf: string[] = [];
-  let letters: string[] = [];
-  const flush = () => {
-    const spelled = letters.join("");
-    const drop = letters.length >= 2 && blockedWord(spelled);
-    if (!drop) out.push(...buf);
-    buf = [];
-    letters = [];
-  };
-  for (const piece of parts) {
-    if (/^\s+$/.test(piece)) {
-      if (letters.length) buf.push(piece);
-      else out.push(piece);
-      continue;
-    }
-    const word = token(piece);
-    if (word.length === 1) {
-      buf.push(piece);
-      letters.push(word);
-      continue;
-    }
-    flush();
-    if (word && blockedWord(word)) continue;
-    out.push(piece);
-  }
-  flush();
-  const cleaned = out
+  const cleaned = input
+    .split(/(\s+)/)
+    .filter((piece) => {
+      if (/^\s+$/.test(piece)) return true;
+      const word = token(piece);
+      if (!word) return true;
+      return !TOKEN.some((pattern) => pattern.test(word));
+    })
     .join("")
     .replace(/[^\S\n]{2,}/g, " ")
-    .replace(/^[^\S\n]+/, "")
-    .replace(/[^\S\n]+$/, "");
+    .replace(/^[^\S\n]+/, "");
   return cleaned.trim() ? cleaned : "";
 }
 
@@ -125,43 +79,90 @@ export function withoutBlockedLanguage(input: string): string {
  * The blocked word is not repeated.
  */
 export const BLOCKED_LANGUAGE_NOTE =
-  "I took that word out. Leave it out, then you can keep going.";
+  "That language isn’t allowed. I removed it. Change the text to continue.";
 
-const PRACTICE_LINES: { words: RegExp; line: string }[] = [
-  {
-    words:
-      /\b(cook(?:ing|s|ed)?|bak(?:e|ed|ing|es|er|ery)|pastry|kitchen|chefs?)\b/i,
-    line: "That’s a lot of time in the kitchen.",
-  },
-  {
-    words:
-      /\b(sports?|soccer|football|basketball|tennis|running|swimming|gym|cycling|climbing|yoga|baseball|hockey|volleyball|track|athletes?)\b/i,
-    line: "That’s a long time showing up for it.",
-  },
-  {
-    words:
-      /\b(music|guitar|piano|violin|drums|singing|singers?|bands?|ukulele|saxophone)\b/i,
-    line: "That’s a long time playing.",
-  },
-];
+type Hobby = {
+  name: string;
+  years: number | null;
+  negative: boolean;
+};
 
-const OTHER_PRACTICE_LINE = "That’s a lot of time put into it.";
+const NEGATIVE =
+  /\b(?:hate|hates|hated|dislike|disliked|don't like|dont like|do not like|can't stand|cannot stand|not into)\b/i;
 
-/** One short line, only when they name years, and it follows the hobby. */
+function splitHobbyParts(text: string): string[] {
+  return text
+    .split(/\s*(?:\.(?!\d)|;|\balso\b|\band\b)\s*/i)
+    .flatMap((part) => part.split(/,\s+(?!\s*for\b)/i))
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function hobbyName(chunk: string): string {
+  return chunk
+    .replace(/\b(?:for\s+)?(\d+)\s*(?:\+\s*)?(?:years?|yrs?)\b/gi, " ")
+    .replace(NEGATIVE, " ")
+    .replace(/^(?:(?:i(?:\s*am|'m|’m|\s*have|'ve|’ve)?|also|and)\s+)+/i, "")
+    .replace(/^(?:really\s+|just\s+|into\s+)*(?:like|love|hate|enjoy|play(?:ing|ed)?|into)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,.-]+|[\s,.-]+$/g, "")
+    .trim();
+}
+
+/** The hobbies they actually named, including a dislike and any years they attached. */
+export function readHobbies(input: string): Hobby[] {
+  const text = input.trim().replace(/\s+/g, " ");
+  if (!text || hasBlockedLanguage(text)) return [];
+  const hobbies: Hobby[] = [];
+  for (const chunk of splitHobbyParts(text)) {
+    const yearsMatch = chunk.match(/\b(\d+)\s*(?:\+\s*)?(?:years?|yrs?)\b/i);
+    const years = yearsMatch ? Number(yearsMatch[1]) : null;
+    const name = hobbyName(chunk);
+    if (name.replace(/[^a-z]/gi, "").length < 3) continue;
+    hobbies.push({
+      name,
+      years: years != null && years >= 1 && years <= 80 ? years : null,
+      negative: NEGATIVE.test(chunk),
+    });
+  }
+  return hobbies;
+}
+
+function cap(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function hobbyBit(hobby: Hobby): string {
+  const name = cap(hobby.name);
+  if (hobby.negative) return `${name} — you don’t like that`;
+  if (hobby.years) {
+    const unit = hobby.years === 1 ? "year" : "years";
+    return `${name} for ${hobby.years} ${unit}`;
+  }
+  return name;
+}
+
+/**
+ * One line built from the hobbies they wrote.
+ * A dislike stays a dislike. Two hobbies both stay.
+ */
+export function hobbySentence(input: string): string {
+  const hobbies = readHobbies(input);
+  if (!hobbies.length) return "";
+  if (hobbies.length === 1 && hobbies[0].negative) {
+    return `You don’t like ${hobbies[0].name}.`;
+  }
+  const bits = hobbies.map(hobbyBit);
+  if (bits.length === 1) return `${bits[0]}.`;
+  const last = bits.pop() ?? "";
+  const tail = last.charAt(0).toLowerCase() + last.slice(1);
+  return `${bits.join(", ")}, and ${tail}.`;
+}
+
+/** One short line once the answer is long enough to be a real hobby, not a first syllable. */
 export function practiceLine(input: string): string | null {
   const text = input.trim();
   if (text.length < 12 || hasBlockedLanguage(text)) return null;
-  // "I hate cooking" is not a compliment about the kitchen.
-  if (/\b(hate|hates|hated|don't|dont|do not|can't|cannot|never|not|dislike|boring)\b/i.test(text)) {
-    return null;
-  }
-  const match = text.match(/\b(\d+)\s*(?:\+\s*)?(?:years?|yrs?)\b/i);
-  if (!match) return null;
-  const years = Number(match[1]);
-  if (!Number.isFinite(years) || years < 2 || years > 80) return null;
-  const rest = text.replace(match[0], "").replace(/[^a-z]/gi, "");
-  if (rest.length < 4) return null;
-  const hit = PRACTICE_LINES.find((item) => item.words.test(text));
-  return hit ? hit.line : OTHER_PRACTICE_LINE;
+  return hobbySentence(text) || null;
 }
 

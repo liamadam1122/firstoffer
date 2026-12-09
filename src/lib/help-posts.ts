@@ -9,7 +9,7 @@ import { statedWage } from "@/lib/pay";
 import { geocodePlace, haversineKm, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
 
-const QUERIES = ["help wanted", "hiring", "looking for help"];
+const QUERIES = ["barista", "server", "cashier", "supermarket", "grocery", "crew member"];
 
 type ClData = {
   items?: unknown[];
@@ -137,6 +137,7 @@ async function searchCraigslist(
     if (isSeniorTitle(title) || isUnpaidText(title) || notInPerson(title)) continue;
     if (!isFirstJobTitle(title)) continue;
     const meta = fields(raw);
+    if (!isFirstJobTitle(title, meta[8] || "")) continue;
     const slug = meta[6];
     const token = meta[13];
     if (!slug || !token) continue;
