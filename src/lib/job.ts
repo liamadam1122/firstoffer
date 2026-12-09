@@ -88,16 +88,20 @@ export function isUnpaidText(text: string): boolean {
   return /\bunpaid\b|\bvolunteer\b|vrijwillig/i.test(text);
 }
 
-const NOT_TEEN =
-  /\b(cdl|class\s*a\b|truck drivers?|tractor(?:\s|-)?trailer|internal audits?|inside sales|outside sales|commission|outreach|foreman|electrician|plumber|welder|hvac|mechanic)\b/i;
+/**
+ * Hands-on first jobs: cafe, restaurant floor, shop, supermarket.
+ * A tech internship, a truck route, or an office role is not one of these.
+ */
+const FLOOR_JOB =
+  /\b(?:baristas?|servers?|wait(?:er|ress)(?:es|s)?|bussers?|busboys?|hosts?|hostesses|dishwashers?|cashiers?|stockers?|baggers?|clerks?|supermarket|grocery|grocers?|retail|winkel(?:medewerker)?|kassamedewerker|vakkenvuller|horeca(?:medewerker)?|bediening|afwasser|fietskoerier|bezorger|bijbaan|crew members?|team members?|sales associates?|line cooks?|prep cooks?|cooks?|bakers?|deli|bakery|sandwich|pizza|café|cafe|coffee|food runners?|counter help|counter staff)\b/i;
 
-const FIRST =
-  /\b(intern(?:ship)?s?|new[\s-]?grad|junior|trainee|apprentice|barista|cashier|crew member|team member|retail|stocker|stock associate|grocery|dishwasher|busser|busboy|server|host(?:ess)?|lifeguard|camp counselor|day camp|tutor|bagger|courtesy clerk|kitchen|cafe|café|coffee|bakery|baker|winkelmedewerker|fietskoerier|bezorger|bijbaan|\bbbl\b|stagiair|werkstudent|working student|sales associate|shop assistant|counter staff|concessions|usher|babysit(?:ter|ting)?|kennel|dog walker)\b/i;
+const NOT_A_FLOOR_JOB =
+  /\b(?:cdl|class a|otr|reefer|trucks?|truckers?|drivers?|engineers?|developers?|software|programmers?|analysts?|audit|accounting|attorneys?|lawyers?|nurses?|physicians?|pharmacists?|administrators?|admins?|technicians?|mechanics?|owner[- ]?ops?|commission|real estate|intern(?:ship)?s?|data scien(?:ce|tist)|showgirls?|strippers?|exotic dancers?|gentlemen'?s club|adult entertain)\b/i;
 
-/** A paid in-person first job or internship a teen can start. */
-export function isFirstJobTitle(title: string): boolean {
-  if (isUnpaidText(title) || isSeniorTitle(title) || NOT_TEEN.test(title)) return false;
-  if (/\bdrivers?\b/i.test(title) && !/\b(bike|bicycle|fiets)\b/i.test(title)) return false;
-  if (/\bengineer\b/i.test(title) && !/\bintern/i.test(title)) return false;
-  return FIRST.test(title);
+export function isFirstJobTitle(title: string, company = ""): boolean {
+  const blob = `${title}\n${company}`;
+  if (!title.trim()) return false;
+  if (isUnpaidText(blob) || isSeniorTitle(title)) return false;
+  if (NOT_A_FLOOR_JOB.test(blob)) return false;
+  return FLOOR_JOB.test(title);
 }
