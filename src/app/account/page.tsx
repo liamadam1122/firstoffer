@@ -50,6 +50,7 @@ export default function AccountPage() {
   const holdUntil = useRef(0);
   const heldValue = useRef("");
   const saveGen = useRef(0);
+  const saveAbort = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const alreadyReady = hydrated && profileReady(state.profile);
 
@@ -57,6 +58,8 @@ export default function AccountPage() {
     return () => {
       saveGen.current += 1;
       lock.current = false;
+      saveAbort.current?.abort();
+      saveAbort.current = null;
     };
   }, []);
 
@@ -162,7 +165,6 @@ export default function AccountPage() {
       holdUntil.current = Date.now() + 450;
       apply(cleaned);
       setBlocked(true);
-      setFieldKey((n) => n + 1);
       say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
@@ -173,7 +175,6 @@ export default function AccountPage() {
     ) {
       apply("");
       setBlocked(true);
-      setFieldKey((n) => n + 1);
       say(BLOCKED_LANGUAGE_NOTE, true);
       return;
     }
@@ -227,8 +228,7 @@ export default function AccountPage() {
     return (
       name.trim().length > 0 &&
       isEmail(email) &&
-      phone.trim().length > 0 &&
-      /\d/.test(phone) &&
+      phone.replace(/\D/g, "").length >= 7 &&
       !hasBlockedLanguage([name, email, phone].join("\n"))
     );
   }
@@ -248,33 +248,33 @@ export default function AccountPage() {
         say("Add an email we can put on your notes.", true);
         return;
       }
-      if (!phone.trim() || !/\d/.test(phone)) {
-        say("Add a phone number they can reach.", true);
-        return;
-      }
-      if (hasBlockedLanguage([name, email, phone].join("\n"))) {
-        setBlocked(true);
-        say(BLOCKED_LANGUAGE_NOTE, true);
-        return;
-      }
-      setBlocked(false);
-      say(null);
-      setPanel("search");
-      return;
-    }
-
-    if (!name.trim()) {
-      say("Add your full name.", true);
-      return;
-    }
-    if (!isEmail(email)) {
-      say("Add an email we can put on your notes.", true);
-      return;
-    }
-    if (!phone.trim() || !/\d/.test(phone)) {
+    if (!phone.trim() || phone.replace(/\D/g, "").length < 7) {
       say("Add a phone number they can reach.", true);
       return;
     }
+    if (hasBlockedLanguage([name, email, phone].join("\n"))) {
+      setBlocked(true);
+      say(BLOCKED_LANGUAGE_NOTE, true);
+      return;
+    }
+    setBlocked(false);
+    say(null);
+    setPanel("search");
+    return;
+  }
+
+  if (!name.trim()) {
+    say("Add your full name.", true);
+    return;
+  }
+  if (!isEmail(email)) {
+    say("Add an email we can put on your notes.", true);
+    return;
+  }
+  if (!phone.trim() || phone.replace(/\D/g, "").length < 7) {
+    say("Add a phone number they can reach.", true);
+    return;
+  }
     if (readDistance(howFar) == null || (unit !== "mi" && unit !== "km")) {
       say("I need a number from 1 to 100, like 10, and miles or kilometers.", true);
       return;
@@ -294,6 +294,9 @@ export default function AccountPage() {
     }
 
     const gen = ++saveGen.current;
+    saveAbort.current?.abort();
+    const ac = new AbortController();
+    saveAbort.current = ac;
     lock.current = true;
     setBusy(true);
     say(null);
@@ -309,14 +312,16 @@ export default function AccountPage() {
       }
     } else if ((lat == null || lng == null) && label) {
       try {
-        const res = await fetchRetry(`/api/geocode?q=${encodeURIComponent(label)}`);
+        const res = await fetchRetry(`/api/geocode?q=${encodeURIComponent(label)}`, {
+          signal: ac.signal,
+        });
         const data = (await res.json()) as {
           lat?: number;
           lng?: number;
           label?: string;
           error?: string;
         };
-        if (gen !== saveGen.current) return;
+        if (gen !== saveGen.current || ac.signal.aborted) return;
         if (!res.ok || typeof data.lat !== "number" || typeof data.lng !== "number") {
           say(data.error || "I couldn’t find that city.", true);
           lock.current = false;
@@ -327,7 +332,7 @@ export default function AccountPage() {
         lng = data.lng;
         label = (data.label || label).split(",")[0]?.trim() || label;
       } catch {
-        if (gen !== saveGen.current) return;
+        if (gen !== saveGen.current || ac.signal.aborted) return;
         say("I couldn’t look that city up.", true);
         lock.current = false;
         setBusy(false);
@@ -335,11 +340,11 @@ export default function AccountPage() {
       }
     }
 
-    if (gen !== saveGen.current) return;
+    if (gen !== saveGen.current || ac.signal.aborted) return;
     label = label.split(",")[0]?.trim() || label;
 
     await syncServerClock();
-    if (gen !== saveGen.current) return;
+    if (gen !== saveGen.current || ac.signal.aborted) return;
     const saved = setProfile({
       name: name.trim(),
       email: tidyEmail(email).toLowerCase(),
@@ -364,7 +369,7 @@ export default function AccountPage() {
             }
           : undefined,
     });
-    if (gen !== saveGen.current) return;
+    if (gen !== saveGen.current || ac.signal.aborted) return;
     if (!saved) {
       say("Type a city so I know where to look.", true);
       lock.current = false;

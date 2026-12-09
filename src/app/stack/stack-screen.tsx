@@ -509,17 +509,28 @@ export function StackScreen() {
   function saveFromEmail(raw: string) {
     if (!profile) return;
     const next = tidyEmail(raw).slice(0, 120);
-    const email = isEmail(next) ? next.toLowerCase() : undefined;
+    if (!next) {
+      // Explicit clear only.
+      setProfile({ ...profile, email: undefined });
+      const draft =
+        readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
+      if (!draft || !emailJob) return;
+      const body = draft.body.replace(/^Email:\s*\S.*$/m, "Email: [your email address]");
+      if (body !== draft.body) {
+        saveWantedEmail({ ...draft, body, sentAt: undefined }, emailJob);
+      }
+      return;
+    }
+    if (!isEmail(next)) {
+      // Keep the last good account email while they are still typing.
+      return;
+    }
+    const email = next.toLowerCase();
     setProfile({ ...profile, email });
     const draft =
       readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
     if (!draft || !emailJob) return;
-    let body = draft.body;
-    if (email) {
-      body = withEmailInBody(body, email);
-    } else {
-      body = body.replace(/^Email:\s*\S.*$/m, "Email: [your email address]");
-    }
+    const body = withEmailInBody(draft.body, email);
     if (body !== draft.body) {
       saveWantedEmail({ ...draft, body, sentAt: undefined }, emailJob);
     }
