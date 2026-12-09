@@ -4,18 +4,19 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Objective
 
-Clear non-blocking-then-blocking security notes: server entitlement, fail-closed billing flag, email-find rate limits. Republish.
+Stop “nothing close enough” when the user sets city + 100 km: swipe search must honor account distance.
 
 ## Done
 
-- `/api/jobs` and `/api/nearby` verify Stripe session+clientRef; free callers get truncated results and free radius.
-- `/api/email/find` requires `clientRef` and rate-limits per ref and IP.
-- `useStripeBilling` clears paid on status network failure.
+- `/api/jobs` honors account distance (up to paid max); free still gets only FREE_BROWSE_CARDS.
+- Fixed missing lat/lng becoming `0,0` (`Number(null)`), which made city-only search empty.
+- `/api/nearby` still uses FREE_NEARBY_RADIUS_KM for the nearby preview entitlement.
+- Google Maps AI shop crawl deferred (needs paid Maps keys; against Nexus paid-call rule).
 
 ## Check
 
-`npm run build`. Unpaid requests get ≤ free browse/nearby caps. Email find without clientRef → 401; burst → 429.
+`npm run build`. `GET /api/jobs?city=Amsterdam&distance=100&unit=km` returns jobs without lat/lng.
 
 ## Next
 
-Push, publish-app again, confirm live URL.
+Push, merge, publish-app from main.
