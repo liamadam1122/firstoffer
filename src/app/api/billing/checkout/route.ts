@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { normalizeClientRef } from "@/lib/billing-auth";
 import {
   amountAllowed,
   appBaseUrl,
@@ -15,12 +16,6 @@ type Outcome = { status: number; body: Record<string, unknown> };
 
 const inflight = new Map<string, Promise<Outcome>>();
 const recent = new Map<string, { at: number; outcome: Outcome }>();
-
-function clientKey(value: unknown): string {
-  if (typeof value !== "string") return "anon";
-  const clean = value.trim().slice(0, 80);
-  return clean || "anon";
-}
 
 function oneCharge(key: string, run: () => Promise<Outcome>): Promise<Outcome> {
   const hit = recent.get(key);
@@ -63,8 +58,17 @@ export async function POST(req: Request) {
     );
   }
 
-  const key = clientKey(body.clientRef);
-  const outcome = await oneCharge(key, () => startCheckout(req, plan, key));
+  const clientRef = normalizeClientRef(body.clientRef);
+  if (!clientRef) {
+    return NextResponse.json(
+      { ok: false, error: "This browser isn’t set up for checkout." },
+      { status: 400 },
+    );
+  }
+
+  const outcome = await oneCharge(clientRef, () =>
+    startCheckout(req, plan, clientRef),
+  );
   return NextResponse.json(outcome.body, { status: outcome.status });
 }
 

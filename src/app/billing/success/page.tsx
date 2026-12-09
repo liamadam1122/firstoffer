@@ -23,9 +23,12 @@ function SuccessInner() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetchRetry(
-          `/api/billing/status?session_id=${encodeURIComponent(sessionId)}`,
-        );
+        const clientRef = readAppState().clientRef;
+        const params = new URLSearchParams({
+          session_id: sessionId,
+          client_ref: clientRef,
+        });
+        const res = await fetchRetry(`/api/billing/status?${params.toString()}`);
         const data = (await res.json()) as {
           active?: boolean;
           plan?: "weekly" | "monthly" | null;

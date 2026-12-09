@@ -7,14 +7,17 @@ import { setBilling, useAppState, useHasHydrated } from "@/lib/store";
 /** Ask Stripe before treating this browser as paid. No keys means unpaid. */
 export function useStripeBilling(): boolean {
   const hydrated = useHasHydrated();
-  const billing = useAppState().billing;
+  const { billing, clientRef } = useAppState();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
     let cancel = false;
     const sessionId = billing.sessionId;
-    const q = sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : "";
+    const params = new URLSearchParams();
+    if (sessionId) params.set("session_id", sessionId);
+    if (clientRef) params.set("client_ref", clientRef);
+    const q = params.toString() ? `?${params.toString()}` : "";
     (async () => {
       try {
         const res = await fetchRetry(
@@ -46,7 +49,7 @@ export function useStripeBilling(): boolean {
     return () => {
       cancel = true;
     };
-  }, [hydrated, billing.active, billing.sessionId]);
+  }, [hydrated, billing.active, billing.sessionId, clientRef]);
 
   return ready;
 }
