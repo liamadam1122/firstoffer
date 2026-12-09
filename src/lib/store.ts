@@ -106,6 +106,19 @@ function cleanEmail(value: unknown): string | undefined {
   return email;
 }
 
+function cleanPhone(value: unknown): string | undefined {
+  const text = cleanText(value, 40).trim();
+  if (!text || /\[|\]/.test(text)) return undefined;
+  if (!/\d/.test(text)) return undefined;
+  return text;
+}
+
+function cleanAvailability(value: unknown): string | undefined {
+  const text = cleanText(value, 120).trim();
+  if (!text || /\[|\]/.test(text)) return undefined;
+  return text;
+}
+
 function asDistance(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   const n = Math.round(value);
@@ -171,6 +184,8 @@ export function sanitizeProfile(input: unknown): Profile | null {
     hobbies: cleanText(profile.hobbies, 500),
     photo: asPhoto(profile.photo),
     email: cleanEmail(profile.email),
+    phone: cleanPhone(profile.phone),
+    availability: cleanAvailability(profile.availability),
     resumeText: cleanText(profile.resumeText, 4000),
     createdAt: asString(profile.createdAt) || serverNowISO(),
     geo,

@@ -25,8 +25,10 @@ import {
 import { isEmail, tidyEmail } from "@/lib/email";
 import {
   LETTER_BLANKS,
+  contactFromBody,
   mailtoHref,
   openBlanks,
+  withEmailInBody,
   writeLetter,
 } from "@/lib/letter";
 import {
@@ -35,6 +37,22 @@ import {
   type TailoredDocs,
   type WantedEmail,
 } from "@/lib/types";
+
+function rememberedProfile(profile: Profile, wanted: WantedEmail[]): Profile {
+  let next = { ...profile };
+  if (!next.email || !next.phone || !next.availability) {
+    for (const note of wanted) {
+      const found = contactFromBody(note.body);
+      if (!next.email && found.email) next = { ...next, email: found.email };
+      if (!next.phone && found.phone) next = { ...next, phone: found.phone };
+      if (!next.availability && found.availability) {
+        next = { ...next, availability: found.availability };
+      }
+      if (next.email && next.phone && next.availability) break;
+    }
+  }
+  return next;
+}
 
 function emailBoxHeight(body: string): string {
   const rows = body.split("\n").reduce(
@@ -87,6 +105,9 @@ function EmailForm({
   onSend: () => void;
 }) {
   const [fromEmail, setFromEmail] = useState(profile?.email || "");
+  useEffect(() => {
+    setFromEmail(profile?.email || "");
+  }, [profile?.email]);
   const missing = profile ? emptyFields(profile) : [];
   const blanks = draft ? openBlanks(draft.body) : [];
 
@@ -96,7 +117,7 @@ function EmailForm({
         <p className="page-title">no email yet</p>
         <p className="page-lede mt-3">
           Hit write a note on a job. A formal draft shows up here for you to finish
-          and send from your own email account.
+          and open in your email.
         </p>
       </div>
     );
@@ -109,8 +130,7 @@ function EmailForm({
     >
       <p className="page-lede">
         This draft only keeps experience that fits the job. Fill every{" "}
-        <span className="blank-mark">[bracket]</span>, then open it in your own
-        Gmail or Mail app so it comes from your account — not a random sender.
+        <span className="blank-mark">[bracket]</span>, then open it in your email.
       </p>
 
       {missing.length > 0 && (
@@ -137,14 +157,6 @@ function EmailForm({
               </li>
             );
           })}
-          {draft.body.includes("[your email address]") && (
-            <li className="text-sm leading-snug text-[var(--ink-soft)]">
-              <span className="blank-mark">[your email address]</span>
-              <span className="mt-0.5 block text-[var(--muted)]">
-                Put your address in “from your account” below.
-              </span>
-            </li>
-          )}
         </ul>
         {blanks.length > 0 && (
           <p className="mt-3 text-sm text-[var(--muted)]">
@@ -163,6 +175,8 @@ function EmailForm({
           type="email"
           value={fromEmail}
           autoComplete="email"
+          name="email"
+          inputMode="email"
           placeholder="you@gmail.com"
           onChange={(event) => {
             const value = event.target.value;
@@ -171,9 +185,6 @@ function EmailForm({
           }}
           onBlur={() => onFromEmail(fromEmail)}
         />
-        <p className="mt-2 text-sm text-[var(--muted)]">
-          This is the address your mail app will send from when you are signed in.
-        </p>
       </div>
 
       <div>
@@ -430,10 +441,34 @@ export function StackScreen() {
     ? (state.jobCatalog[openDraft.jobId] ?? jobs.find((job) => job.id === openDraft.jobId) ?? null)
     : null;
 
+  useEffect(() => {
+    if (!hydrated || !profile || !openDraft || !emailJob) return;
+    const mail = profile.email?.trim();
+    if (!mail || !isEmail(mail)) return;
+    if (!openDraft.body.includes("[your email address]")) return;
+    saveWantedEmail(
+      { ...openDraft, body: withEmailInBody(openDraft.body, mail), sentAt: undefined },
+      emailJob,
+    );
+  }, [hydrated, profile?.email, openDraft?.jobId, openDraft?.body, emailJob?.id]);
+
   function openWant(job: Job) {
     if (!profile) return;
+    const filled = rememberedProfile(profile, state.wanted);
+    if (
+      filled.email !== profile.email ||
+      filled.phone !== profile.phone ||
+      filled.availability !== profile.availability
+    ) {
+      setProfile(filled);
+    }
     const existing = state.wanted.find((item) => item.jobId === job.id);
-    const draft = existing ?? writeEmail(profile, job);
+    let draft = existing ?? writeEmail(filled, job);
+    if (!existing && filled.email) {
+      draft = { ...draft, body: withEmailInBody(draft.body, filled.email) };
+    } else if (existing && filled.email && draft.body.includes("[your email address]")) {
+      draft = { ...draft, body: withEmailInBody(draft.body, filled.email) };
+    }
     saveWantedEmail(draft, job);
     setEmailJobId(job.id);
     setTab("email");
@@ -493,15 +528,29 @@ export function StackScreen() {
     if (!draft || !emailJob) return;
     let body = draft.body;
     if (email) {
-      body = body
-        .replace(/^Email:.*$/m, `Email: ${email}`)
-        .replaceAll("[your email address]", email);
+      body = withEmailInBody(body, email);
     } else {
       body = body.replace(/^Email:\s*\S.*$/m, "Email: [your email address]");
     }
     if (body !== draft.body) {
       saveWantedEmail({ ...draft, body, sentAt: undefined }, emailJob);
     }
+  }
+
+  function rememberFilledContacts(body: string) {
+    if (!profile) return;
+    const found = contactFromBody(body);
+    const phone = found.phone || profile.phone;
+    const availability = found.availability || profile.availability;
+    const email = found.email || profile.email;
+    if (
+      phone === profile.phone &&
+      availability === profile.availability &&
+      email === profile.email
+    ) {
+      return;
+    }
+    setProfile({ ...profile, phone, availability, email });
   }
 
   function sendOpenLetter() {
@@ -515,10 +564,11 @@ export function StackScreen() {
       return;
     }
     if (!isEmail(profile.email || "")) {
-      setMailNote("Add your email under “from your account” so the letter is from you.");
+      setMailNote("Add your email under “from your account” first.");
       return;
     }
-    const left = openBlanks(draft.body);
+    const body = withEmailInBody(draft.body, profile.email || "");
+    const left = openBlanks(body);
     if (left.length) {
       setMailNote(
         `Fill the brackets first: ${left.join(", ")}. Then open it in your email.`,
@@ -530,21 +580,21 @@ export function StackScreen() {
       const href = mailtoHref({
         to,
         subject: draft.subject,
-        body: draft.body,
+        body,
       });
       window.location.href = href;
+      rememberFilledContacts(body);
       saveWantedEmail(
         {
           ...draft,
+          body,
           to,
           sentAt: serverNowISO(),
           foundOn: draft.foundOn,
         },
         emailJob,
       );
-      setMailNote(
-        "Your email app should open with this letter. Send it from the account you are signed into.",
-      );
+      setMailNote("Your email app should open with this letter.");
     } catch {
       setMailNote("I couldn’t open your email app. Copy the letter and send it yourself.");
     } finally {
@@ -618,6 +668,9 @@ export function StackScreen() {
                 tidyEmail(previous.to) !== tidyEmail(next.to))
             ) {
               setMailNote(null);
+            }
+            if (previous && previous.body !== next.body) {
+              rememberFilledContacts(next.body);
             }
             saveWantedEmail(next, emailJob ?? undefined);
           }}
