@@ -1,16 +1,11 @@
 import { NextResponse } from "next/server";
-import type Stripe from "stripe";
 import {
   normalizeClientRef,
   ownsCheckoutSession,
 } from "@/lib/billing-auth";
+import { paidSession } from "@/lib/paid-access";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
-function paidSession(session: Stripe.Checkout.Session): boolean {
-  if (session.status === "expired") return false;
-  if (session.payment_status !== "paid") return false;
-  return session.status === "complete";
-}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -39,7 +34,9 @@ export async function GET(req: Request) {
   }
 
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
     if (!ownsCheckoutSession(session, clientRef)) {
       return NextResponse.json(
         { configured: true, active: false, plan: null },

@@ -29,8 +29,11 @@ export function appBaseUrl(req?: Request): string {
 
 export type CheckoutPlan = "weekly" | "monthly";
 
-/** Weekly stays $4. Monthly stays $12. Amounts are cents. */
-export const PLAN_CENTS = { weekly: 400, monthly: 1200 } as const;
+/**
+ * Monthly is the plan we sell: $5. Weekly stays $4 only so anyone already on
+ * it keeps working; the app no longer offers it. Amounts are cents.
+ */
+export const PLAN_CENTS = { weekly: 400, monthly: 500 } as const;
 
 export function isCheckoutPlan(plan: unknown): plan is CheckoutPlan {
   return plan === "weekly" || plan === "monthly";

@@ -7,10 +7,21 @@ export type PaidAccess = {
   plan: "weekly" | "monthly" | null;
 };
 
-function paidSession(session: Stripe.Checkout.Session): boolean {
+/** Subscription states that still get access. past_due keeps it while Stripe retries the card. */
+const LIVE_SUBSCRIPTION = new Set<Stripe.Subscription.Status>(["active", "trialing", "past_due"]);
+
+/**
+ * A finished, paid checkout whose subscription is still running.
+ * Retrieve the session with `expand: ["subscription"]` so a canceled plan stops access.
+ */
+export function paidSession(session: Stripe.Checkout.Session): boolean {
   if (session.status === "expired") return false;
   if (session.payment_status !== "paid") return false;
-  return session.status === "complete";
+  if (session.status !== "complete") return false;
+  const sub = session.subscription;
+  if (sub && typeof sub === "object") return LIVE_SUBSCRIPTION.has(sub.status);
+  // Not expanded or not a subscription checkout: nothing more to check.
+  return true;
 }
 
 /** Server-side paid check. Fake localStorage flags never count. */
@@ -30,7 +41,9 @@ export async function resolvePaidAccess(input: {
   if (!stripe) return { paid: false, plan: null };
 
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
     if (!ownsCheckoutSession(session, clientRef) || !paidSession(session)) {
       return { paid: false, plan: null };
     }

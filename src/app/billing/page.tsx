@@ -6,11 +6,7 @@ import { Suspense, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
 import { useStripeBilling } from "@/lib/billing-sync";
-import {
-  FREE_BROWSE_CARDS,
-  FREE_TRACKER_VISIBLE,
-  PLAN_COPY,
-} from "@/lib/entitlements";
+import { PLAN_COPY, PLAN_PRICE_LABEL } from "@/lib/entitlements";
 import { fetchRetry } from "@/lib/net";
 import { setBilling, useAppState, useHasHydrated } from "@/lib/store";
 
@@ -46,21 +42,21 @@ function BillingInner() {
       };
       if (!data.configured) {
         setBilling({ plan: "free", active: false });
-        setNote("Stripe isn’t connected, so nothing was charged.");
+        setNote("Payments aren’t switched on, so nothing was charged.");
         return;
       }
       if (data.ended) {
         setBilling({ plan: "free", active: false });
-        setNote("Stripe ended the plan.");
+        setNote("Your plan is canceled. You won’t be charged again.");
         return;
       }
       if (data.active === false) {
         setBilling({ plan: "free", active: false });
         return;
       }
-      setNote(data.error || "Stripe still shows the plan as active.");
+      setNote(data.error || "Stripe still shows the plan as active. Try again in a minute.");
     } catch {
-      setNote("I couldn’t reach Stripe.");
+      setNote("Couldn’t reach Stripe. Check your connection and try again.");
     } finally {
       lock.current = false;
       setCanceling(false);
@@ -70,7 +66,14 @@ function BillingInner() {
   if (!hydrated || !billingReady) {
     return (
       <AppShell>
-        <p className="py-24 text-[var(--muted)]">loading billing…</p>
+        <p className="loading-line py-24" role="status">
+          <span className="loading-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+          Checking your plan…
+        </p>
       </AppShell>
     );
   }
@@ -79,12 +82,23 @@ function BillingInner() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-lg py-6">
-        <p className="eyebrow">upgrade</p>
-        <h1 className="page-title mt-2">weekly or monthly</h1>
+      <div className="mx-auto w-full max-w-lg">
+        <p className="eyebrow">your plan</p>
+        <h1 className="page-title mt-2">
+          {active ? (
+            <>
+              You’re <em>in</em>.
+            </>
+          ) : (
+            <>
+              One plan. <em>{PLAN_PRICE_LABEL}</em> a month.
+            </>
+          )}
+        </h1>
         <p className="page-lede mt-4">
-          The first {FREE_BROWSE_CARDS} cards are free. A week is $4. A month is $12.
-          Stripe takes the payment.
+          {active
+            ? "Every job near you is open, and your saved list stays on this browser."
+            : "Everything firstoffer does, for less than an hour of your first paycheck. Stripe handles the payment."}
         </p>
 
         {canceled && (
@@ -93,52 +107,36 @@ function BillingInner() {
         {note && <p className="notice mt-6">{note}</p>}
 
         {active ? (
-          <div className="surface mt-8 px-5 py-6">
-            <p className="eyebrow">you’re in</p>
-            <p className="mt-2 font-display text-2xl font-semibold text-[var(--ink)]">
-              {state.billing.plan} plan is on
+          <div className="surface mt-8 px-6 py-6">
+            <p className="eyebrow">active</p>
+            <p className="mt-2 font-display text-2xl font-bold text-[var(--ink)]">
+              {state.billing.plan === "weekly" ? PLAN_COPY.weekly.amountLabel : PLAN_COPY.monthly.amountLabel}
             </p>
-            <p className="mt-3 text-sm text-[var(--muted)]">
-              The rest of the jobs are open, and the saved list stays on this browser.
-            </p>
-            <Link href="/stack" className="btn-primary mt-6 inline-flex">
-              back to swipe
-            </Link>
-            <button
-              type="button"
-              className="btn-ghost mt-3"
-              onClick={() => void cancelPlan()}
-              disabled={canceling}
-            >
-              {canceling ? "asking Stripe…" : "cancel the plan"}
-            </button>
+            <div className="btn-row mt-6 flex flex-wrap gap-3">
+              <Link href="/stack" className="btn-primary">
+                Back to my jobs
+              </Link>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Cancel your plan now? Your deck locks straight away.",
+                    )
+                  ) {
+                    void cancelPlan();
+                  }
+                }}
+                disabled={canceling}
+              >
+                {canceling ? "Canceling…" : "Cancel plan"}
+              </button>
+            </div>
           </div>
         ) : (
-          <div className="mt-8 space-y-6">
-            <div className="surface px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
-              <p className="font-semibold text-[var(--ink)]">free includes</p>
-              <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the first {FREE_BROWSE_CARDS} cards</li>
-                <li>the first {FREE_TRACKER_VISIBLE} saved jobs</li>
-              </ul>
-              <p className="mt-4 font-semibold text-[var(--ink)]">paid adds</p>
-              <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the rest of the jobs</li>
-                <li>the full saved list</li>
-              </ul>
-              <p className="mt-4 text-xs">
-                {PLAN_COPY.weekly.amountLabel} for a week. {PLAN_COPY.monthly.amountLabel} for
-                a month. Both open the same rest of the jobs.
-              </p>
-            </div>
-
-            <Paywall
-              clientRef={state.clientRef}
-              title="pay"
-              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and you stay on the free cards."
-              perks={false}
-              showBillingLink={false}
-            />
+          <div className="mt-8">
+            <Paywall clientRef={state.clientRef} title="Unlock firstoffer" />
           </div>
         )}
       </div>
@@ -151,7 +149,7 @@ export default function BillingPage() {
     <Suspense
       fallback={
         <AppShell>
-          <p className="py-24 text-[var(--muted)]">loading billing…</p>
+          <p className="py-24 text-[var(--muted)]">Checking your plan…</p>
         </AppShell>
       }
     >
