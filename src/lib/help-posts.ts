@@ -226,6 +226,7 @@ export async function loadHelpPosts(opts: {
   );
   return placed
     .filter((job): job is Job => Boolean(job))
+    .filter((job) => typeof job.distanceKm === "number" && Number.isFinite(job.distanceKm))
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
     .slice(0, 8);
 }

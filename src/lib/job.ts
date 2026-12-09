@@ -88,16 +88,22 @@ export function isUnpaidText(text: string): boolean {
   return /\bunpaid\b|\bvolunteer\b|vrijwillig/i.test(text);
 }
 
-const NOT_TEEN =
-  /\b(cdl|class\s*a\b|truck drivers?|tractor(?:\s|-)?trailer|internal audits?|inside sales|outside sales|commission|outreach|foreman|electrician|plumber|welder|hvac|mechanic)\b/i;
+/** Licensed trades, desk careers, and heavy driving — not a first job. */
+const NOT_FIRST =
+  /\b(cdl|class\s*[ab]\b|\botr\b|reefer|truck drivers?|tractor(?:\s|-)?trailer|internal audits?|capital markets?|product manag|software|engineer|developer|forward[\s-]?deployed|data scientist|inside sales|outside sales|commission|outreach|foreman|electrician|plumber|welder|hvac|mechanic|attorney|lawyer|counsel)\b/i;
 
+/**
+ * Walk-in first jobs: supermarket, barista, server, shop floor, light kitchen.
+ * A bare “intern” or “new grad” is not enough — the title has to name this kind of work.
+ */
 const FIRST =
-  /\b(intern(?:ship)?s?|new[\s-]?grad|junior|trainee|apprentice|barista|cashier|crew member|team member|retail|stocker|stock associate|grocery|dishwasher|busser|busboy|server|host(?:ess)?|lifeguard|camp counselor|day camp|tutor|bagger|courtesy clerk|kitchen|cafe|café|coffee|bakery|baker|winkelmedewerker|fietskoerier|bezorger|bijbaan|\bbbl\b|stagiair|werkstudent|working student|sales associate|shop assistant|counter staff|concessions|usher|babysit(?:ter|ting)?|kennel|dog walker)\b/i;
+  /\b(barista|cashier|crew member|team member|retail|stocker|stock associate|grocery|supermarket|dishwasher|busser|busboy|busgirl|server|waiter|waitress|host(?:ess)?|food\s*runner|line\s*cook|prep\s*cook|kitchen\s*(?:helper|staff|hand)?|cafe|café|coffee|bakery|baker|deli|sandwich|sales associate|shop assistant|store\s+(?:associate|clerk|assistant|attendant)|counter staff|concessions|usher|bagger|courtesy clerk|car\s*wash|lot attendant|parking attendant|porter|attendant|detailer|lifeguard|camp counselor|day camp|tutor|babysit(?:ter|ting)?|kennel|dog walker|winkelmedewerker|fietskoerier|bezorger|bijbaan|\bbbl\b|bike\s+(?:courier|delivery)|bicycle\s+(?:courier|delivery)|pizza\s+delivery|food\s+delivery)\b/i;
 
-/** A paid in-person first job or internship a teen can start. */
+/** A paid in-person first job a teen can walk into — shop, cafe, server, similar. */
 export function isFirstJobTitle(title: string): boolean {
-  if (isUnpaidText(title) || isSeniorTitle(title) || NOT_TEEN.test(title)) return false;
-  if (/\bdrivers?\b/i.test(title) && !/\b(bike|bicycle|fiets)\b/i.test(title)) return false;
-  if (/\bengineer\b/i.test(title) && !/\bintern/i.test(title)) return false;
+  if (isUnpaidText(title) || isSeniorTitle(title) || NOT_FIRST.test(title)) return false;
+  if (/\bdrivers?\b/i.test(title) && !/\b(bike|bicycle|fiets|pizza|food)\b/i.test(title)) {
+    return false;
+  }
   return FIRST.test(title);
 }
