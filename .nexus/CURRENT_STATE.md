@@ -1,25 +1,22 @@
 # Current state
 
-Updated: 8 Dec 2026, Europe/Madrid
+Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer is a first-job swipe app on `main`.
+FirstOffer is a first-job swipe app on this branch.
 
-- The form is one question per page: name, a photo, hobbies if they relate to the job, what they’ve done, how far, and where they are. How far is a number plus miles or kilometers. They pick the unit. The city page asks for live location, and that pin is what the deck uses.
-- A typed answer that states years of practice gets one short line, and the line follows the hobby. Cooking, sports, music, and anything else each have their own. Slurs and swearing are removed from the field. The notice is: “That language isn’t allowed. I removed it. Change the text to continue.” Next stays disabled until the text is clean.
-- The deck is paid in-person first jobs within the distance they set, from wherever they are. A posting with no public place is left out. Remote and online-only roles are left out. Pay shows only when the posting states it.
-- Public help-wanted posts are included in that same distance when a public board will actually serve them. Facebook and Instagram don’t, so they are skipped. The posts that do come through are the ones the page returned, with the place the post named.
-- Each card shows a score out of 10. What’s in the score opens fit, pay, and how close, also out of 10. A help-wanted post gets one short line. A normal posting does not.
-- Card order follows that score.
-- Each card has I want this. If that job already has an email here, the button says I’m already on this. The letter is a short note from the name, photo, hobbies, what they’ve done, how far, and city. The picture on that email is the photo they uploaded. They can edit the letter. Send looks up a public address on the posting or the company site. If none is public, or the mail server does not accept the letter, the screen says so and it is not marked sent.
+- Home says these are first jobs near you. The form is one question per page: name, a photo for the note, what they like doing, what they’ve done, how far they can travel for a job, and where they are. How far is a number plus miles or kilometers. A second click on next does not skip the photo. Back while the city is saving cancels the save.
+- A typed answer that states years is used in the note in their own words. The form does not comment on the hobby. Slurs and swears are removed, including letters spelled with spaces. The notice is: “I took that word out. Leave it out, then you can keep going.” Next stays disabled until the text is clean.
+- The deck is paid in-person first jobs and internships a teen can start, within the distance they set, from wherever they are. CDL driving, internal audit, inside sales, and car delivery ads are left out. A posting with no public place is left out. Remote and online-only roles are left out.
+- A mile count is shown only when the posting’s place is not just the city center. Pay shows only when the posting states a figure for that place, with the unit. A zone that is not this city is not blended in. “Up to” and commission are not shown as the wage.
+- The number on the card does not rise above how well the job fits. What’s in the score opens how it fits, pay, and how close. “They asked for help” shows only when the post says that.
+- Each card has write a note. The letter uses their name, photo, hobbies, and what they’ve done, the city they typed, and how far they can travel. They can edit it. The subject wraps. Send stays above the bottom bar. Send looks up a public address on the posting or the company site. If none is public, or the mail cannot be reached, the screen says so and it is not marked sent.
 - Stripe weekly is $4 and monthly is $12 after the free cards. Other amounts are rejected. With no keys, checkout and cancel say Stripe isn’t connected and do not mark a charge paid.
-- The form keeps a draft if the tab closes before save. Two tabs: the last save is the profile that stays.
-- Look is newsprint, black ink, and a highlighter stamp. Swipe is the main screen.
 
 ## Nexus
 
-Cursor-only setup is in place. Duck.ai accepted the screenshots, then its chat was unavailable. Gemini kept the images on the spinner and never answered. The letter was tightened from what those screens showed: the role name, not the whole posting line, and a note that sounds like them.
+Cursor-only setup is in place.
 
 ## Pending
 

@@ -369,6 +369,22 @@ body {
   object-fit: cover;
 }
 
+.send-bar {
+  position: sticky;
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  z-index: 25;
+  background: var(--paper);
+  padding-top: 0.75rem;
+  padding-bottom: 0.4rem;
+}
+
+@media (min-width: 640px) {
+  .send-bar {
+    position: static;
+    padding-bottom: 0;
+  }
+}
+
 .email-photo {
   display: block;
   width: auto;

@@ -31,7 +31,10 @@ export default function HomePage() {
     <AppShell showNav={false}>
       <section className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-8">
         <BrandMark size="hero" as="h1" />
-        <Link href="/onboarding" className="btn-primary mt-10 w-fit">
+        <p className="page-lede mt-5">
+          First jobs near you. A few questions, then you swipe the ones you want.
+        </p>
+        <Link href="/onboarding" className="btn-primary mt-8 w-fit">
           let’s start
         </Link>
       </section>

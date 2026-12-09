@@ -5,6 +5,12 @@ import { useRef, useState } from "react";
 import type { Job } from "@/lib/job";
 import { outOfTen, type CardScore } from "@/lib/score";
 
+function cardPlace(location: string): string {
+  const first = location.split(/[•|·]/)[0]?.split(",")[0]?.trim() ?? "";
+  if (!first || /see posting/i.test(first)) return "";
+  return first;
+}
+
 type Props = {
   jobs: Job[];
   onSkip: (job: Job) => void;
@@ -94,7 +100,7 @@ export function SwipeDeck({
         >
           open the posting
         </a>
-        <p className="text-sm text-[var(--muted)]">or just drag the card</p>
+          <p className="text-sm text-[var(--muted)]">or drag the card</p>
       </div>
     </div>
   );
@@ -131,8 +137,8 @@ function SwipeCard({
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.85}
         onDragEnd={(_, info) => {
-          if (info.offset.x > 120 || info.velocity.x > 700) onLike();
-          else if (info.offset.x < -120 || info.velocity.x < -700) onSkip();
+          if (info.offset.x > 72 || info.velocity.x > 500) onLike();
+          else if (info.offset.x < -72 || info.velocity.x < -500) onSkip();
         }}
         animate={
           exitDir === "left"
@@ -191,7 +197,7 @@ export function JobCardStatic({
     <article className="sample-card relative flex h-full min-h-[22rem] min-w-0 flex-col">
       <div className="relative flex min-w-0 flex-1 flex-col gap-4 p-5">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="eyebrow">first job</p>
+          <p className="eyebrow">{cardPlace(job.location) || "nearby"}</p>
           {job.travelLabel && (
             <p className="font-mono text-sm font-semibold text-[var(--ink)]">
               {job.travelLabel}
@@ -215,14 +221,14 @@ export function JobCardStatic({
                 setOpenId(open ? null : job.id);
               }}
             >
-              what’s in the score
+              why this number
             </button>
           </div>
         )}
         {score && open && (
           <ul id={`score-${job.id}`} className="score-parts">
-            <li>fit {outOfTen(score.fit)}/10</li>
-            <li>pay {score.pay == null ? "—" : `${outOfTen(score.pay)}/10`}</li>
+            <li>how it fits {outOfTen(score.fit)}/10</li>
+            <li>pay {score.pay == null ? "isn’t listed" : `${outOfTen(score.pay)}/10`}</li>
             <li>how close {score.distance == null ? "—" : `${outOfTen(score.distance)}/10`}</li>
           </ul>
         )}
@@ -231,9 +237,11 @@ export function JobCardStatic({
           <h2 className="break-anywhere font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
             {job.company}
           </h2>
-          <h3 className="break-anywhere mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
-            {job.title}
-          </h3>
+          {job.title && job.title !== job.company ? (
+            <h3 className="break-anywhere mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
+              {job.title}
+            </h3>
+          ) : null}
         </div>
         <div className={locked ? "select-none blur-[2px]" : ""}>
           {job.payBand ? (
@@ -255,14 +263,14 @@ export function JobCardStatic({
               onWant();
             }}
           >
-            {wanted ? "I’m already on this" : "I want this"}
+            {wanted ? "the note’s ready" : "write a note"}
           </button>
         )}
       </div>
       {locked && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
           <p className="text-sm font-semibold text-[var(--ink)]">
-            weekly or monthly opens the rest of these
+            the free ones are done. weekly or monthly keeps going
           </p>
         </div>
       )}

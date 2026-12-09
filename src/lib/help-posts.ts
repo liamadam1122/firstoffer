@@ -1,9 +1,11 @@
 import {
   companyAccent,
+  isFirstJobTitle,
   isSeniorTitle,
   isUnpaidText,
   type Job,
 } from "@/lib/job";
+import { statedWage } from "@/lib/pay";
 import { geocodePlace, haversineKm, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
 
@@ -72,14 +74,7 @@ function fields(item: unknown[]): Record<number, string> {
 
 function statedPay(text: string | undefined): string | undefined {
   if (!text) return undefined;
-  const chunk = text.split("|")[0]?.trim() ?? "";
-  const match = chunk.match(
-    /[$£€]\s?\d[\d,.]*(?:\s*[-–+]\s*[$£€]?\s?\d[\d,.]*)?(?:\s*(?:\/\s*hr|\/hr|\+|an hour|per hour))?/i,
-  );
-  if (!match) return undefined;
-  const value = match[0].trim();
-  if (value.length > 40) return undefined;
-  return value;
+  return statedWage(text);
 }
 
 function statedPlace(name: string): string | null {
@@ -140,6 +135,7 @@ async function searchCraigslist(
     const title = [...raw].reverse().find((part) => typeof part === "string" && !part.includes("~"));
     if (typeof title !== "string" || !title.trim()) continue;
     if (isSeniorTitle(title) || isUnpaidText(title) || notInPerson(title)) continue;
+    if (!isFirstJobTitle(title)) continue;
     const meta = fields(raw);
     const slug = meta[6];
     const token = meta[13];
@@ -166,7 +162,7 @@ async function searchCraigslist(
       type: "help",
       kind: "help-wanted",
       tags: [],
-      matchWhy: "They’re asking for help.",
+      matchWhy: "",
       deadline: "see posting",
       snippet: title.trim(),
       requirements: ["The posting has the details."],

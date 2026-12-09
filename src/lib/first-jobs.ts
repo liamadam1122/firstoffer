@@ -5,7 +5,7 @@ import { loadHelpPosts } from "@/lib/help-posts";
 import {
   classifyTitle,
   companyAccent,
-  isSeniorTitle,
+  isFirstJobTitle,
   isUnpaidText,
   type Job,
 } from "@/lib/job";
@@ -24,9 +24,6 @@ const GREENHOUSE_BOARDS = [
   "databricks",
   "blankstreet",
 ] as const;
-
-const FIRST =
-  /\b(intern(?:ship)?s?|new[\s-]?grad|junior|trainee|apprentice|barista|winkelmedewerker|fietskoerier|bezorger|bijbaan|\bbbl\b|stagiair|werkstudent|working student)\b/i;
 
 export type JobsPayload = {
   jobs: Job[];
@@ -69,12 +66,6 @@ type AshbyJob = {
   descriptionHtml?: string;
   isListed?: boolean;
 };
-
-export function isFirstJobTitle(title: string): boolean {
-  if (isUnpaidText(title)) return false;
-  if (isSeniorTitle(title)) return false;
-  return FIRST.test(title);
-}
 
 function tagsFromTitle(title: string): string[] {
   const t = title.toLowerCase();
@@ -127,11 +118,13 @@ function asJob(input: {
   html: string;
   lat?: number;
   lng?: number;
+  place?: string;
 }): Job | null {
   if (!isFirstJobTitle(input.title)) return null;
   const plain = stripHtml(input.html);
   if (isUnpaidText(`${input.title}\n${input.location}\n${plain.slice(0, 400)}`)) return null;
-  const pay = extractStatedPay(input.html) || extractStatedPay(plain);
+  const where = input.place || input.location;
+  const pay = extractStatedPay(input.html, where) || extractStatedPay(plain, where);
   const help = isHelpPosting(input.title, plain);
   const { effort, statedHoursMax } = statedEffort(input.title, plain);
   const company = input.company.trim();
@@ -147,7 +140,7 @@ function asJob(input: {
     tags: tagsFromTitle(input.title),
     effort,
     statedHoursMax,
-    matchWhy: effort || "It’s a first job.",
+    matchWhy: effort || "",
     deadline: "see posting",
     snippet: plain.slice(0, 280) || `${input.title} at ${company}.`,
     requirements: extractListItems(input.html).slice(0, 4).length
@@ -192,13 +185,14 @@ async function keptPin(
   origin: Pin,
   maxKm: number,
   posted?: { lat?: number; lng?: number },
-): Promise<{ lat: number; lng: number; distanceKm: number } | null> {
+): Promise<{ lat: number; lng: number; distanceKm: number; place: string } | null> {
   const spot = await closestPin(location, origin, posted);
   if (!spot || spot.distanceKm > maxKm) return null;
   return {
     lat: spot.lat,
     lng: spot.lng,
     distanceKm: Math.round(spot.distanceKm * 10) / 10,
+    place: spot.place,
   };
 }
 
@@ -222,7 +216,7 @@ async function loadGreenhouse(origin: Pin, maxKm: number): Promise<Job[]> {
   placed.sort((a, b) => a.spot.distanceKm - b.spot.distanceKm || titleRank(b.job.title) - titleRank(a.job.title));
 
   const detailed = await Promise.all(
-    placed.slice(0, 14).map(async ({ board, job, spot }) => {
+    placed.slice(0, 30).map(async ({ board, job, spot }) => {
       const detail = await fetchJson<GhDetail>(
         `https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${job.id}`,
       );
@@ -231,7 +225,8 @@ async function loadGreenhouse(origin: Pin, maxKm: number): Promise<Job[]> {
         id: `gh-${board}-${job.id}`,
         company: company.charAt(0).toUpperCase() + company.slice(1),
         title: job.title,
-        location: job.location?.name || "",
+        location: spot.place || job.location?.name || "",
+        place: spot.place,
         url: detail?.absolute_url || job.absolute_url,
         sourceName: company.charAt(0).toUpperCase() + company.slice(1),
         html: detail?.content || "",
@@ -266,7 +261,8 @@ async function loadPalantir(origin: Pin, maxKm: number): Promise<Job[]> {
         id: `lever-palantir-${job.id}`,
         company: "Palantir",
         title: job.text,
-        location: job.categories?.location || "",
+        location: spot.place || job.categories?.location || "",
+        place: spot.place,
         url: job.hostedUrl,
         sourceName: "Palantir",
         html: job.descriptionPlain || job.description || "",
@@ -297,7 +293,8 @@ async function loadNotion(origin: Pin, maxKm: number): Promise<Job[]> {
         id: `ashby-notion-${job.id}`,
         company: "Notion",
         title: job.title,
-        location: job.location || "",
+        location: spot.place || job.location || "",
+        place: spot.place,
         url: job.jobUrl || job.applyUrl || "https://jobs.ashbyhq.com/notion",
         sourceName: "Notion",
         html: job.descriptionHtml || job.descriptionPlain || "",
@@ -388,6 +385,7 @@ async function loadCoolblue(origin: Pin, maxKm: number): Promise<Job[]> {
         company: "Coolblue",
         title: detail?.name || row.name,
         location: location || row.city,
+        place: row.city,
         url: detail?.postingUrl || `https://jobs.smartrecruiters.com/Coolblue/${row.id}`,
         sourceName: "Coolblue",
         html: detail ? srBody(detail) : "",
@@ -402,6 +400,11 @@ async function loadCoolblue(origin: Pin, maxKm: number): Promise<Job[]> {
 
 function labelDistance(job: Job, unit: DistanceUnit): Job | null {
   if (typeof job.distanceKm !== "number") return null;
+  // A city name pinned on the city center is not a measured trip.
+  const cityOnly = !/\d/.test(job.location);
+  if (cityOnly && job.distanceKm < 2) {
+    return { ...job, travelLabel: undefined, distanceKm: undefined };
+  }
   return { ...job, travelLabel: formatDistance(job.distanceKm, unit) };
 }
 
@@ -480,7 +483,7 @@ export async function loadFirstJobs(opts: {
     }
   }
 
-  const place = label || "there";
+  const place = (label.split(",")[0]?.trim() || label || "there");
   if (lat == null || lng == null || maxKm == null || !unit) {
     return {
       jobs: [],
@@ -517,7 +520,7 @@ export async function loadFirstJobs(opts: {
     if (!prior) return job;
     return {
       ...job,
-      payBand: job.payBand || prior.payBand,
+      payBand: job.payBand,
       effort: job.effort || prior.effort,
       statedHoursMax: job.statedHoursMax ?? prior.statedHoursMax,
       lat: job.lat ?? prior.lat,
@@ -531,8 +534,8 @@ export async function loadFirstJobs(opts: {
     .filter((job) => typeof job.distanceKm === "number" && job.distanceKm <= maxKm)
     .map((job) => labelDistance(job, unit))
     .filter(defined)
-    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-    .slice(0, 24);
+    .sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
+    .slice(0, 40);
 
   if (!jobs.length) {
     return {

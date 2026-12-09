@@ -20,88 +20,134 @@ function decodeEntities(input: string): string {
   return text;
 }
 
-export function extractStatedPay(htmlOrText: string | null | undefined): string | undefined {
-  if (!htmlOrText) return undefined;
-  const raw = decodeEntities(htmlOrText);
+function tidyMoney(raw: string): string {
+  const n = Number(raw.replace(/,/g, ""));
+  if (!Number.isFinite(n)) return raw.replace(/,/g, "");
+  if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+  return n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
 
-  const zones = [
-    ...raw.matchAll(
-      /US Zone \d:\s*\$([\d.]+)\s*[-–]\s*\$([\d.]+)\s*per hour/gi,
-    ),
-  ];
-  if (zones.length) {
-    const nums = zones
-      .flatMap((zone) => [Number(zone[1]), Number(zone[2])])
-      .filter((n) => Number.isFinite(n));
-    const min = Math.min(...nums);
-    const max = Math.max(...nums);
-    const money = (n: number) =>
-      Number.isInteger(n) ? String(n) : n.toFixed(2);
-    return `$${money(min)}–$${money(max)} / hr`;
-  }
+function withUnit(a: string, b: string | undefined, unit: string): string | undefined {
+  if (!unit) return undefined;
+  const left = tidyMoney(a);
+  const right = b ? tidyMoney(b) : left;
+  if (!left || !right) return undefined;
+  if (left === right) return `$${left}${unit}`;
+  return `$${left}–$${right}${unit}`;
+}
 
-  const dollarHour = raw.match(
-    /\$\s*([\d,.]+)\s*[-–]\s*\$?\s*([\d,.]+)\s*\/?\s*(?:hr|hour)/i,
-  );
-  if (dollarHour) {
-    const tidy = (value: string) => value.replace(/\.00$/, "");
-    const around = raw.slice(
-      dollarHour.index ?? 0,
-      (dollarHour.index ?? 0) + dollarHour[0].length + 24,
-    );
-    const tips = /plus tips/i.test(around) ? " plus tips" : "";
-    return `$${tidy(dollarHour[1])}–$${tidy(dollarHour[2])} / hr${tips}`;
-  }
+function unitIn(text: string): string {
+  if (/per hour|\bhourly\b|an hour|\/\s*hr\b/i.test(text)) return " / hr";
+  if (/per week|\ba week\b|\/\s*wk\b|\bweekly\b/i.test(text)) return " / wk";
+  if (/per month|\ba month\b|\/\s*mo\b|\bmonthly\b/i.test(text)) return " / mo";
+  if (/per year|\ba year\b|\/\s*yr\b|\bannually\b|\bannual\b/i.test(text)) return " / yr";
+  return "";
+}
 
-  const euroRange = raw.match(
+/** Drop scripts and data attributes so a hidden sheet cannot invent a wage. */
+function visibleSource(raw: string): string {
+  return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/\s(?:data-|on)[\w:-]*=(?:"[^"]*"|'[^']*')/gi, " ");
+}
+
+function placeHits(zoneCities: string, place: string): boolean {
+  const loc = place.toLowerCase();
+  return zoneCities
+    .split(/\s*(?:;|•|·|\|)\s*/)
+    .map((part) => part.split(",")[0]?.trim().toLowerCase() ?? "")
+    .some((city) => city.length > 2 && loc.includes(city));
+}
+
+/**
+ * A wage a compensation line actually states, with its unit.
+ * "Up to" and commission are not that wage.
+ */
+export function statedWage(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const plain = decodeEntities(text).replace(/\s+/g, " ");
+  const euroRange = plain.match(
     /€\s*([\d.]+,\d{2})\s*en\s*€\s*([\d.]+,\d{2})[\s\S]{0,48}per uur/i,
   );
   if (euroRange) return `€${euroRange[1]}–€${euroRange[2]} / hr`;
-
-  const euroHour = raw.match(/€\s*([\d.]+,\d{2})\s*per uur/i);
+  const euroHour = plain.match(/€\s*([\d.]+,\d{2})\s*per uur/i);
   if (euroHour) return `€${euroHour[1]} / hr`;
-
-  const euroMonth = raw.match(/€\s*([\d.]+),-?\s*per maand/i);
+  const euroMonth = plain.match(/€\s*([\d.]+),-?\s*per maand/i);
   if (euroMonth) return `€${euroMonth[1]} / mo`;
 
-  const widget = raw.match(
-    /class="pay-range"[^>]*>\s*<span>\$?\s*([\d,.]+)<\/span>\s*<span[^>]*>[^<]*<\/span>\s*<span>\$?\s*([\d,.]+)\s*(?:USD)?<\/span>/i,
-  );
-  if (widget) {
-    const a = widget[1];
-    const b = widget[2];
-    const around = raw.slice(Math.max(0, (widget.index ?? 0) - 220), (widget.index ?? 0) + 80);
-    const hourly = /hourly|per hour|\/\s*hr/i.test(around);
-    const unit = hourly ? " / hr" : "";
-    if (a === b) return `$${a}${hourly ? " / hr" : " USD"}`;
-    return `$${a}–$${b}${unit}`;
+  const patterns: { re: RegExp; unit: string }[] = [
+    {
+      re: /\$\s*([\d,.]+)\s*(?:[-–]\s*\$?\s*([\d,.]+))?\s*(?:per hour|an hour|\/\s*hr)\b/i,
+      unit: " / hr",
+    },
+    {
+      re: /\$\s*([\d,.]+)\s*(?:[-–]\s*\$?\s*([\d,.]+))?\s*(?:per week|a week|\/\s*wk)\b/i,
+      unit: " / wk",
+    },
+    {
+      re: /\$\s*([\d,.]+)\s*(?:[-–]\s*\$?\s*([\d,.]+))?\s*(?:per month|a month|\/\s*mo)\b/i,
+      unit: " / mo",
+    },
+    {
+      re: /\$\s*([\d,.]+)\+?\s*(?:per year|a year|annually|\/\s*yr)\b/i,
+      unit: " / yr",
+    },
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.re.exec(plain);
+    if (!match || match.index == null) continue;
+    const window = plain.slice(Math.max(0, match.index - 48), match.index + match[0].length + 48);
+    if (/\b(up to|commission|uncapped)\b/i.test(window)) continue;
+    return withUnit(match[1], match[2], pattern.unit);
   }
-
-  const zone = raw.match(
-    /US Zone 1:\s*(\$[\d.]+)\s*[-–]\s*(\$[\d.]+)\s*per hour/i,
-  );
-  if (zone) {
-    return `${zone[1]}–${zone[2]} / hr`;
-  }
-
-  const range = raw.match(
-    /(?:salary|compensation|pay)\s*(?:range)?[^$]{0,40}(\$[\d,]+(?:\.\d+)?)\s*[-–]\s*(\$?[\d,]+(?:\.\d+)?)\s*(\/?\s*(?:hr|hour|mo|month|yr|year|annually))?/i,
-  );
-  if (range) {
-    const unit = (range[3] || "").replace(/\s+/g, "").toLowerCase();
-    const suffix =
-      unit.includes("hr") || unit.includes("hour")
-        ? " / hr"
-        : unit.includes("mo")
-          ? " / mo"
-          : unit.includes("yr") || unit.includes("year") || unit.includes("annual")
-            ? " / yr"
-            : "";
-    const right = range[2].startsWith("$") ? range[2] : `$${range[2]}`;
-    return `${range[1]}–${right}${suffix}`;
-  }
-
   return undefined;
+}
+
+/**
+ * The figure the posting states for this place, with the unit.
+ * Nothing, when the posting does not state one figure for this place.
+ */
+export function extractStatedPay(
+  htmlOrText: string | null | undefined,
+  place?: string,
+): string | undefined {
+  if (!htmlOrText) return undefined;
+  const raw = visibleSource(decodeEntities(htmlOrText));
+
+  const zones = [
+    ...raw.matchAll(
+      /class="title"[^>]*>\s*Zone\s*\d+\s*\(([^)]+)\)\s*<\/div>\s*<div class="pay-range">\s*<span>\$?\s*([\d,.]+)<\/span>[\s\S]{0,240}?<span>\$?\s*([\d,.]+)/gi,
+    ),
+  ];
+  if (zones.length) {
+    const block = raw.match(/class="content-pay-transparency"[\s\S]{0,5000}/i)?.[0] ?? raw;
+    const unit = unitIn(stripHtml(block));
+    const chosen = place
+      ? zones.filter((zone) => placeHits(zone[1], place))
+      : zones.length === 1
+        ? zones
+        : [];
+    if (chosen.length !== 1) return undefined;
+    return withUnit(chosen[0][2], chosen[0][3], unit);
+  }
+
+  const ranges = [
+    ...raw.matchAll(
+      /class="pay-range"[^>]*>\s*<span>\$?\s*([\d,.]+)<\/span>[\s\S]{0,240}?<span>\$?\s*([\d,.]+)/gi,
+    ),
+  ];
+  if (ranges.length === 1) {
+    const block = raw.match(/class="content-pay-transparency"[\s\S]{0,5000}/i)?.[0] ?? "";
+    const around = stripHtml(
+      block ||
+        raw.slice(Math.max(0, (ranges[0].index ?? 0) - 900), (ranges[0].index ?? 0) + 160),
+    );
+    return withUnit(ranges[0][1], ranges[0][2], unitIn(around));
+  }
+  if (ranges.length > 1) return undefined;
+
+  return statedWage(stripHtml(raw));
 }
 
 export function stripHtml(htmlOrText: string | null | undefined): string {
