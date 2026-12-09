@@ -41,11 +41,11 @@ export default function TrackerPage() {
           <h1 className="page-title">saved</h1>
           <p className="page-lede mt-4">Jobs you kept on this phone.</p>
         </div>
-        <div className="btn-row flex gap-2">
-          <Link href="/stack" className="btn-primary text-sm">
-            swipe more
-          </Link>
-          {state.applications.length > 0 && (
+        {state.applications.length > 0 && (
+          <div className="btn-row flex gap-2">
+            <Link href="/stack" className="btn-primary text-sm">
+              swipe more
+            </Link>
             <button
               type="button"
               className="btn-ghost text-sm"
@@ -61,8 +61,8 @@ export default function TrackerPage() {
             >
               clear this phone
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {state.applications.length === 0 ? (

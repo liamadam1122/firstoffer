@@ -8,6 +8,7 @@ import { BrandMark } from "./BrandMark";
 function useNavItems() {
   const pathname = usePathname();
   return [
+    { href: "/", label: "home", active: pathname === "/" },
     { href: "/stack", label: "swipe", active: pathname.startsWith("/stack") },
     { href: "/tracker", label: "saved", active: pathname.startsWith("/tracker") },
     { href: "/account", label: "account", active: pathname.startsWith("/account") },
@@ -45,13 +46,13 @@ function BottomNav() {
       aria-label="Main"
       style={{ paddingBottom: "max(0.45rem, env(safe-area-inset-bottom))" }}
     >
-      <div className="mx-auto grid max-w-lg grid-cols-4">
+      <div className="mx-auto grid max-w-lg grid-cols-5">
         {items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
             aria-current={item.active ? "page" : undefined}
-            className={`nav-link px-1 py-3 text-center text-[0.86rem] font-semibold ${
+            className={`nav-link px-0.5 py-3 text-center text-[0.8rem] font-semibold ${
               item.active ? "is-active" : "text-[var(--muted)]"
             }`}
           >
