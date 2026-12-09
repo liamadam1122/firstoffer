@@ -1,5 +1,6 @@
 import { unitWord } from "@/lib/distance";
 import type { Job } from "@/lib/job";
+import { hobbySentence } from "@/lib/language";
 import type { Profile } from "@/lib/types";
 
 function oneLine(text: string): string {
@@ -13,18 +14,9 @@ function sentence(text: string): string {
   return /[.!?]$/.test(lead) ? lead : `${lead}.`;
 }
 
-/** Their words, the way someone would actually say it. */
+/** Their hobbies, named the way they wrote them. */
 function hobbyLine(text: string): string {
-  const value = oneLine(text).replace(/[.!?]+$/, "");
-  if (!value) return "";
-  if (/^i\b/i.test(value)) return sentence(value);
-  const years = value.match(/^(.*?)\s+for\s+(\d+)\s+years?$/i);
-  if (years) {
-    const thing = years[1].charAt(0).toLowerCase() + years[1].slice(1);
-    return `I’ve been ${thing} for ${years[2]} years.`;
-  }
-  const rest = value.charAt(0).toLowerCase() + value.slice(1);
-  return `I’m into ${rest}.`;
+  return hobbySentence(text);
 }
 
 /** The role name, without the pay and shift notes packed after a bar. */
