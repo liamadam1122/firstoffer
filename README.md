@@ -7,7 +7,7 @@ too lazy to start searching? **firstoffer** is a deck of first jobs — supermar
 1. **Instruction** — right means more like this, left means nothing like this
 2. **Form** — what you like, what you’ll do, how much, how far, and a city or your location
 3. **Swipe** — paid in-person first jobs (cafe, retail, server, similar) and matching help-wanted posts within the miles or kilometers they set, from wherever they are
-4. **Email** — Want this one? writes a short letter from the form. Edit it, then Send. It goes out only to an address published on the posting or the company site
+4. **Email** — Want this one? writes a formal application with only experience that fits that job, plus bracket blanks to fill. Open in your email sends it from their signed-in account. The “to” address comes from the posting or company site when one is public
 5. **Saved** — jobs you marked more like this
 5. **Paid** — Stripe Checkout weekly ($4) / monthly ($12) after the free cards
 
