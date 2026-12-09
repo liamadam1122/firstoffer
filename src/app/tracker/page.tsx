@@ -69,8 +69,7 @@ export default function TrackerPage() {
         <div className="empty-state">
           <p className="page-title">nothing saved yet</p>
           <p className="page-lede mt-3">
-            When a job feels closer to what you want, swipe it right and it shows
-            up here.
+            When you write a note or tap more like this, the job shows up here.
           </p>
           <Link
             href={state.profile ? "/stack" : "/account"}

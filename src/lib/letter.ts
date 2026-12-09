@@ -47,28 +47,27 @@ function cityName(label: string): string {
   return label.split(",")[0]?.trim() ?? "";
 }
 
-/** The role name, without the pay and shift notes packed after a bar. */
+/** The role name, without pay notes or a workplace already named as the company. */
 function shortTitle(title: string, company = ""): string {
   let lead = title.split(/\s*[|•]\s*/)[0]?.trim() || title;
   lead = lead
     .replace(/^(?:now\s+)?hiring\s+/i, "")
     .replace(/\s+wanted\b/i, "")
     .trim();
-  // Drop a broken trailing parenthesis first so "at Company" can match the end.
+  // Drop broken or full parentheticals (often the workplace name again).
   if (/\([^)]*$/.test(lead) && !/\([^)]+\)$/.test(lead)) {
     lead = lead.replace(/\s*\([^)]*$/, "").trim();
   }
+  lead = lead.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
   // Drop a trailing "at Company" when the company is already named separately.
   const firm = company.trim();
   if (firm) {
     const escaped = firm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const atFirm = new RegExp(`\\s+at\\s+${escaped}\\s*$`, "i");
-    lead = lead.replace(atFirm, "").trim();
-    // Also drop "at Company" buried before leftover junk.
+    lead = lead.replace(new RegExp(`\\s+at\\s+${escaped}\\s*$`, "i"), "").trim();
     const atFirmMid = new RegExp(`\\s+at\\s+${escaped}(?=\\s|$)`, "i");
-    if (atFirmMid.test(lead) && lead.toLowerCase().includes(firm.toLowerCase())) {
-      lead = lead.replace(atFirmMid, "").trim();
-    }
+    if (atFirmMid.test(lead)) lead = lead.replace(atFirmMid, "").trim();
+    // Drop slash-roles that just restate the bar (Barista/Bartender → Barista).
+    lead = lead.replace(/\/\s*bartenders?\b/gi, "").trim();
   }
   return lead.length > 70 ? `${lead.slice(0, 67).trim()}…` : lead;
 }

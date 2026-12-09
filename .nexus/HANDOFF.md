@@ -13,16 +13,16 @@ The product needed a clear front door and a real account before the deck, withou
 ## Done this pass
 
 - Soft mint-on-slate palette, Fraunces + Manrope.
-- Home sells first jobs in one composition.
+- Home copy is plain: cafe and shop jobs, see the jobs.
 - `/account` holds identity + search setup. `/onboarding` redirects there.
-- Nav is swipe / saved / account / feedback.
-- Deck and saved show the full list (no free-card paywall in this slice).
-- Letter still uses account email and phone, formal blanks, open in their email.
+- Nav is home / swipe / saved / account / feedback.
+- Deck excludes late-night and bartender roles; letter titles no longer double the workplace.
+- Write a note keeps the job in Saved; open in email no longer blocks on empty employer `to`.
 
 ## Check
 
-Home → account → deck. Email and phone appear under “from your account” and in the letter. Saved and feedback reachable from nav.
+Home → account → jobs. Late-night / bartender cards stay out. Letter title names the role once. Write a note → Saved has the job. Open in email with empty to still opens mailto.
 
 ## Next
 
-Design-pass and stress-pass fixes are on the branch. Wait for a fresh user-pass, fix stiff lines, then merge.
+Ask for a fresh user-pass AGREE. Do not merge until AGREE. Videos can stay.
