@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
 import { useStripeBilling } from "@/lib/billing-sync";
 import {
+  FREE_BROWSE_CARDS,
   FREE_TRACKER_VISIBLE,
   PLAN_COPY,
 } from "@/lib/entitlements";
@@ -79,8 +80,8 @@ function BillingInner() {
         <p className="eyebrow">upgrade</p>
         <h1 className="page-title mt-2">weekly or monthly</h1>
         <p className="page-lede mt-4">
-          The first cards are free. Weekly is $4. Monthly is $12. Stripe takes the
-          payment.
+          The first {FREE_BROWSE_CARDS} cards are free. A week is $4. A month is $12.
+          Stripe takes the payment.
         </p>
 
         {canceled && (
@@ -114,8 +115,8 @@ function BillingInner() {
             <div className="surface px-5 py-5 text-sm leading-relaxed text-[var(--muted)]">
               <p className="font-semibold text-[var(--ink)]">free includes</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
-                <li>the first cards near you</li>
-                <li>{FREE_TRACKER_VISIBLE} saved jobs</li>
+                <li>the first {FREE_BROWSE_CARDS} cards</li>
+                <li>the first {FREE_TRACKER_VISIBLE} saved jobs</li>
               </ul>
               <p className="mt-4 font-semibold text-[var(--ink)]">paid adds</p>
               <ul className="mt-3 list-inside list-disc space-y-1">
@@ -123,15 +124,15 @@ function BillingInner() {
                 <li>the full saved list</li>
               </ul>
               <p className="mt-4 text-xs">
-                {PLAN_COPY.weekly.amountLabel} for a tight week · {PLAN_COPY.monthly.amountLabel}{" "}
-                if you’ll be at it longer.
+                {PLAN_COPY.weekly.amountLabel} for a week. {PLAN_COPY.monthly.amountLabel} for
+                a month. Both open the same rest of the jobs.
               </p>
             </div>
 
             <Paywall
               clientRef={state.clientRef}
-              title="checkout"
-              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and this browser stays on the free cards."
+              title="pay"
+              body="Stripe takes the payment. If Stripe isn’t connected, the button says so and you stay on the free cards."
               perks={false}
               showBillingLink={false}
             />

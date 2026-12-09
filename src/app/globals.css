@@ -303,8 +303,7 @@ body {
 }
 
 .card-title {
-  max-height: 8.5rem;
-  overflow: auto;
+  overflow: visible;
 }
 
 .help-line {
@@ -376,6 +375,21 @@ body {
   background: var(--paper);
   padding-top: 0.75rem;
   padding-bottom: 0.4rem;
+}
+
+@media (max-width: 639px) {
+  .send-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(3.35rem + env(safe-area-inset-bottom));
+    padding: 0.7rem 1.25rem 0.55rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .email-form {
+    padding-bottom: 7rem;
+  }
 }
 
 @media (min-width: 640px) {
