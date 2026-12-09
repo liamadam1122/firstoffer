@@ -9,6 +9,7 @@ import {
   isUnpaidText,
   type Job,
 } from "@/lib/job";
+import { loadLocalPlaces } from "@/lib/local-places";
 import { closestPin, geocodePlace, reverseGeocode, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
 import { extractListItems, extractStatedPay, stripHtml } from "@/lib/pay";
@@ -429,7 +430,7 @@ export async function loadFirstJobs(opts: {
     };
   });
   const liveIds = new Set(filled.map((job) => job.id));
-  const jobs = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
+  const posted = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
     .filter(inPerson)
     .filter((job) => isFirstJobTitle(job.title, job.company))
     .filter(
@@ -439,7 +440,16 @@ export async function loadFirstJobs(opts: {
         job.distanceKm <= maxKm,
     )
     .map((job) => labelDistance(job, unit))
-    .filter(defined)
+    .filter(defined);
+
+  // Fill thin/empty decks with nearby map places (worldwide OSM via Nominatim).
+  const local =
+    posted.length < 8 ? await loadLocalPlaces(origin, maxKm, unit) : [];
+  if (local.length) sources.push("OpenStreetMap");
+
+  const postedIds = new Set(posted.map((job) => job.id));
+  const localExtra = local.filter((job) => !postedIds.has(job.id));
+  const jobs = [...posted, ...localExtra]
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
     .slice(0, 24);
 
@@ -453,13 +463,18 @@ export async function loadFirstJobs(opts: {
     };
   }
 
+  const localOnly = posted.length === 0 && localExtra.length > 0;
   return {
     jobs,
     sources,
-    live: live.length > 0,
+    live: live.length > 0 || localExtra.length > 0,
     place,
-    note: live.length
-      ? "These are from public postings."
-      : "Saved from their career pages.",
+    note: localOnly
+      ? "Nearby cafes and shops from the map. No public help-wanted poster was found for these — ask them if they’re hiring."
+      : live.length
+        ? localExtra.length
+          ? "Public postings first, then nearby places from the map (no public help-wanted poster found for those)."
+          : "These are from public postings."
+        : "Saved from their career pages.",
   };
 }
