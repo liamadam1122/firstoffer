@@ -450,6 +450,10 @@ export function StackScreen() {
     ) {
       setProfile(filled);
     }
+    // Writing a note also keeps the job in Saved.
+    if (!state.applications.some((app) => app.jobId === job.id)) {
+      rightSwipeJob(job.id, likeDocs(filled, job), job);
+    }
     const existing = state.wanted.find((item) => item.jobId === job.id);
     let draft = existing ?? writeEmail(filled, job);
     if (!existing && filled.email) {
@@ -557,11 +561,6 @@ export function StackScreen() {
       readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
     if (!draft || !emailJob || !profile) return;
     setMailNote(null);
-    const to = tidyEmail(draft.to);
-    if (!isEmail(to)) {
-      setMailNote("Add the employer’s email in “to” first.");
-      return;
-    }
     if (!isEmail(profile.email || "")) {
       setMailNote("Add your email under “from your account” first.");
       return;
@@ -574,10 +573,12 @@ export function StackScreen() {
       );
       return;
     }
+    const to = tidyEmail(draft.to);
+    const hasTo = isEmail(to);
     setSending(true);
     try {
       const href = mailtoHref({
-        to,
+        to: hasTo ? to : "",
         subject: draft.subject,
         body,
       });
@@ -587,13 +588,17 @@ export function StackScreen() {
         {
           ...draft,
           body,
-          to,
+          to: hasTo ? to : draft.to,
           sentAt: serverNowISO(),
           foundOn: draft.foundOn,
         },
         emailJob,
       );
-      setMailNote("Your email app should open with this letter.");
+      setMailNote(
+        hasTo
+          ? "Your email app should open with this letter."
+          : "Your email app should open. Add their address there — none was public on the posting.",
+      );
     } catch {
       setMailNote("I couldn’t open your email app. Copy the letter and send it yourself.");
     } finally {

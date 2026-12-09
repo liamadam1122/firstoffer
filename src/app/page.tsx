@@ -38,8 +38,8 @@ export default function HomePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.22 }}
         >
-          Floor roles you can start soon. Save the ones you want, then open a
-          formal note in your own email.
+          Cafe and shop jobs near you. Save the ones you want, then email them
+          yourself.
         </motion.p>
 
         <motion.div
@@ -51,7 +51,7 @@ export default function HomePage() {
           {ready ? (
             <>
               <Link href="/stack" className="btn-primary w-fit">
-                open the deck
+                see the jobs
               </Link>
               <Link href="/account" className="btn-ghost w-fit">
                 edit account

@@ -23,7 +23,7 @@ const mono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: "firstoffer",
-  description: "Swipe first jobs near you and open a formal note in your own email.",
+  description: "Swipe first jobs near you and email the ones you want from your own account.",
 };
 
 export const viewport: Viewport = {

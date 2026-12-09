@@ -649,9 +649,7 @@ export default function AccountPage() {
               ? "saving…"
               : !alreadyReady && panel === "you"
                 ? "next"
-                : alreadyReady
-                  ? "save and open deck"
-                  : "save and see jobs"}
+                : "save and see jobs"}
           </button>
         </div>
       </form>
