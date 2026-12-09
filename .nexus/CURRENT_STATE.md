@@ -4,23 +4,17 @@ Updated: 9 Dec 2026, Europe/Madrid
 
 ## Working
 
-FirstOffer is a first-job swipe app on this branch.
+FirstOffer UX rebuild is merged to `main` (PR #16 → `f3822e6`).
 
-- Home is one brand-first composition: FirstOffer, one line about first jobs, one short supporting sentence, and a CTA into account or the jobs.
-- Account stores full name, email, phone, and an optional photo, plus the search fields (what you like, what you’ve done, miles/km, city). Notes and “from your account” reuse that email and phone.
-- Pages in the nav: home, swipe, saved, account, feedback. Paywall and Stripe checkout stay in the codebase but are not gated in this slice.
-- The deck filters out late-night and bartender/cocktail roles. Letters drop workplace parentheticals so the title is not doubled. Write a note also lands in Saved. Open in email works even when employer `to` is empty.
-- Soft mint-on-slate look with one warm pop color.
-
-## Nexus
-
-Cursor-only setup is in place.
+- Home, account (name/email/phone/photo), swipe, saved, feedback.
+- Late-night / bartender roles filtered; letter titles cleaned; write-a-note saves; empty employer `to` still opens mailto.
+- Account setup top padding tightened so the phone frame is not blank under the brand bar.
 
 ## Pending
 
-- Stripe keys still belong in `.env.local` when Liam wires the paywall.
-- Design-pass and stress-pass AGREE. User-pass BLOCK fixes are on the branch; waiting on a fresh user AGREE before merge.
+- Stripe / paywall still deferred.
+- Optional polish leftovers (pipe-spam titles, stiff letter voice) left for a later slice.
 
 ## Blocked
 
-Do not merge until user-pass returns AGREE.
+Nothing.
