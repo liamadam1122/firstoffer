@@ -66,6 +66,8 @@ export type Profile = {
   hobbies?: string;
   /** Small data URL. Absent when they skipped the photo. */
   photo?: string;
+  /** Their own email — letters open in this account, not a random sender. */
+  email?: string;
   resumeText: string;
   createdAt: string;
   /** Browser geolocation when the user shares it */

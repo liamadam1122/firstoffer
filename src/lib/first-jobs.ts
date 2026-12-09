@@ -57,8 +57,12 @@ function tagsFromTitle(title: string): string[] {
 
 function titleRank(title: string): number {
   let score = 0;
-  if (/barista|winkel|fiets|bijbaan|\bbbl\b|bezorg/i.test(title)) score += 3;
-  if (/intern/i.test(title)) score += 1;
+  if (/barista|cashier|server|waiter|waitress|host|grocery|supermarket|retail|winkel|bijbaan|\bbbl\b/i.test(title)) {
+    score += 3;
+  }
+  if (/cafe|café|coffee|bakery|kitchen|crew member|team member|fiets|bezorg/i.test(title)) {
+    score += 2;
+  }
   return score;
 }
 
@@ -299,7 +303,12 @@ async function loadCoolblue(origin: Pin, maxKm: number): Promise<Job[]> {
 }
 
 function labelDistance(job: Job, unit: DistanceUnit): Job | null {
-  if (typeof job.distanceKm !== "number") return null;
+  if (typeof job.distanceKm !== "number" || !Number.isFinite(job.distanceKm)) {
+    return null;
+  }
+  // A city name pinned on the city center is not a measured trip — leave it out.
+  const cityOnly = !/\d/.test(job.location);
+  if (cityOnly && job.distanceKm < 2) return null;
   return { ...job, travelLabel: formatDistance(job.distanceKm, unit) };
 }
 
@@ -423,7 +432,12 @@ export async function loadFirstJobs(opts: {
   const jobs = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
     .filter(inPerson)
     .filter((job) => isFirstJobTitle(job.title, job.company))
-    .filter((job) => typeof job.distanceKm === "number" && job.distanceKm <= maxKm)
+    .filter(
+      (job) =>
+        typeof job.distanceKm === "number" &&
+        Number.isFinite(job.distanceKm) &&
+        job.distanceKm <= maxKm,
+    )
     .map((job) => labelDistance(job, unit))
     .filter(defined)
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))

@@ -1,86 +1,242 @@
 import { unitWord } from "@/lib/distance";
 import type { Job } from "@/lib/job";
-import { hobbySentence } from "@/lib/language";
 import type { Profile } from "@/lib/types";
+
+/** Bracket blanks the person fills before sending from their own email. */
+export const LETTER_BLANKS = [
+  {
+    token: "[your phone number]",
+    label: "your phone number",
+    hint: "A number they can text or call.",
+  },
+  {
+    token: "[days and hours you can work]",
+    label: "days and hours you can work",
+    hint: "When you are free for this job.",
+  },
+  {
+    token: "[one short reason you want this job]",
+    label: "one short reason you want this job",
+    hint: "One sentence about this role, not a hobby list.",
+  },
+] as const;
+
+const FOOD =
+  /\b(cook|cooking|baked?|baking|baker|bakery|barista|cafe|café|coffee|food|kitchen|restaurant|server|waiter|waitress|dish|host|hostess|crepe|deli|sandwich|snack|concession|cater)\b/i;
+const SHOPS =
+  /\b(shop|retail|cashier|store|stock|grocery|supermarket|sales associate|merchandis|customer service|counter)\b/i;
+const BIKES = /\b(bike|bicycle|cycling|courier|delivery|fiets|bezorg)\b/i;
+const PEOPLE =
+  /\b(babysit|childcare|tutor|teaching|host|customer|guest|people|camp|counselor)\b/i;
+const OUTDOORS = /\b(dog walk|kennel|outdoor|garden|park|lifeguard)\b/i;
+const SPORTS_ONLY =
+  /\b(soccer|football|basketball|tennis|baseball|hockey|volleyball|track|gym|yoga|climbing)\b/i;
 
 function oneLine(text: string): string {
   return text.trim().replace(/\s+/g, " ");
 }
 
 function sentence(text: string): string {
-  const value = oneLine(text);
+  const value = oneLine(text).replace(/\bi\b/g, "I");
   if (!value) return "";
   const lead = value.charAt(0).toUpperCase() + value.slice(1);
   return /[.!?]$/.test(lead) ? lead : `${lead}.`;
 }
 
-/** Their hobbies, named the way they wrote them. */
-function hobbyLine(text: string): string {
-  return hobbySentence(text);
+function cityName(label: string): string {
+  return label.split(",")[0]?.trim() ?? "";
 }
 
 /** The role name, without the pay and shift notes packed after a bar. */
 function shortTitle(title: string): string {
-  const lead = title.split(/\s*[|•]\s*/)[0]?.trim() || title;
+  let lead = title.split(/\s*[|•]\s*/)[0]?.trim() || title;
+  lead = lead
+    .replace(/^(?:now\s+)?hiring\s+/i, "")
+    .replace(/\s+wanted\b/i, "")
+    .trim();
   return lead.length > 70 ? `${lead.slice(0, 67).trim()}…` : lead;
 }
 
-function doneLine(text: string): string {
-  return sentence(text);
+function jobLens(job: Pick<Job, "title" | "company" | "tags" | "snippet">): string {
+  return `${job.title} ${job.company} ${(job.tags || []).join(" ")} ${job.snippet || ""}`;
+}
+
+function chunkFitsJob(chunk: string, jobText: string): boolean {
+  const text = chunk.toLowerCase();
+  if (!text.trim()) return false;
+  // Sports alone do not belong on a cafe or shop letter.
+  if (SPORTS_ONLY.test(text) && !FOOD.test(text) && !SHOPS.test(text) && !PEOPLE.test(text)) {
+    return false;
+  }
+  if (FOOD.test(jobText) && FOOD.test(text)) return true;
+  if (SHOPS.test(jobText) && (SHOPS.test(text) || FOOD.test(text))) return true;
+  if (BIKES.test(jobText) && BIKES.test(text)) return true;
+  if (OUTDOORS.test(jobText) && OUTDOORS.test(text)) return true;
+  if (PEOPLE.test(jobText) && PEOPLE.test(text)) return true;
+  // Shared concrete words (length > 4) between the chunk and the job title.
+  const jobWords = new Set(
+    jobText
+      .toLowerCase()
+      .split(/[^a-z0-9]+/i)
+      .filter((w) => w.length > 4),
+  );
+  return text
+    .split(/[^a-z0-9]+/i)
+    .filter((w) => w.length > 4)
+    .some((w) => jobWords.has(w));
+}
+
+function splitChunks(text: string): string[] {
+  return text
+    .split(/\s*(?:\.|;|\n)\s*|\s+\balso\b\s+|\s+\band\s+/i)
+    .map((part) => part.replace(/^(?:also|and)\s+/i, "").trim())
+    .filter(Boolean);
+}
+
+function formalHobby(chunk: string): string {
+  const value = oneLine(chunk).replace(/[.!?]+$/, "");
+  if (!value) return "";
+  if (/^i\b/i.test(value)) return sentence(value);
+  const years = value.match(/^(.*?)\s*,?\s+for\s+(.+)$/i);
+  if (years && /\d|few|couple|year/i.test(years[2])) {
+    const thing = years[1].trim();
+    const span = years[2].replace(/[.!?]+$/, "").trim();
+    const lower = thing.charAt(0).toLowerCase() + thing.slice(1);
+    if (/ing$/i.test(thing.split(/\s+/)[0] ?? "")) {
+      return `I have been ${lower} for ${span}.`;
+    }
+    return `I have experience with ${lower} (${span}).`;
+  }
+  return `I have experience with ${value.charAt(0).toLowerCase()}${value.slice(1)}.`;
+}
+
+function formalDone(chunk: string): string {
+  const value = oneLine(chunk);
+  if (!value) return "";
+  const fixed = sentence(value);
+  if (/^I\b/.test(fixed)) return fixed;
+  if (/^(Worked|Played|Ran|Made|Helped|Cooked|Served|Baked|Babysat)\b/.test(fixed)) {
+    return `I ${fixed.charAt(0).toLowerCase()}${fixed.slice(1)}`;
+  }
+  return fixed;
+}
+
+/** Related hobby and experience lines only — soccer stays out of a barista letter. */
+export function relatedLines(
+  profile: Pick<Profile, "hobbies" | "resumeText">,
+  job: Pick<Job, "title" | "company" | "tags" | "snippet">,
+): { hobbies: string[]; experience: string[] } {
+  const lens = jobLens(job);
+  const hobbies = splitChunks(profile.hobbies || "")
+    .filter((chunk) => chunkFitsJob(chunk, lens))
+    .map(formalHobby)
+    .filter(Boolean);
+  const experience = splitChunks(profile.resumeText || "")
+    .filter((chunk) => chunkFitsJob(chunk, lens))
+    .map(formalDone)
+    .filter(Boolean);
+  return { hobbies, experience };
+}
+
+/** Bracket tokens still sitting in the draft. */
+export function openBlanks(body: string): string[] {
+  const found: string[] = [];
+  for (const blank of LETTER_BLANKS) {
+    if (body.includes(blank.token)) found.push(blank.label);
+  }
+  const extras = body.match(/\[[^\]\n]{2,60}\]/g) || [];
+  for (const token of extras) {
+    const label = token.slice(1, -1).trim();
+    if (label && !found.includes(label)) found.push(label);
+  }
+  return found;
 }
 
 /**
- * A short note from the form, the way a teen would write it.
- * Pay, other employers, and other jobs stay out. Empty answers stay out.
+ * A formal application email.
+ * Only job-related experience goes in. Unrelated hobbies are left out.
+ * Bracket blanks are for the person to fill before they send from their own account.
  */
 export function writeLetter(
   profile: Profile,
-  job: Pick<Job, "title" | "company">,
+  job: Pick<Job, "title" | "company" | "location" | "tags" | "snippet">,
 ): { subject: string; body: string } {
   const name = oneLine(profile.name);
   const title = shortTitle(oneLine(job.title));
   const company = oneLine(job.company);
-  const city = oneLine(profile.locationPref);
-  const place = city.split(",")[0]?.trim().toLowerCase() ?? "";
+  const city = cityName(oneLine(profile.locationPref));
+  const place = city.toLowerCase();
+  const jobPlace = cityName(oneLine(job.location || "")).toLowerCase();
   const namedEmployer =
     Boolean(company) &&
     company.toLowerCase() !== title.toLowerCase() &&
-    company.toLowerCase() !== place;
+    company.toLowerCase() !== place &&
+    company.toLowerCase() !== jobPlace;
 
-  const blocks: string[] = ["Hi,", ""];
-  const who = name ? `I’m ${name}. ` : "";
-  const ask = namedEmployer
-    ? `I saw the ${title} opening at ${company} and I want to apply.`
-    : `I saw the ${title} opening and I want to apply.`;
-  blocks.push(`${who}${ask}`, "");
+  const related = relatedLines(profile, job);
+  const lines: string[] = ["Dear Hiring Manager,", ""];
 
-  const hobby = hobbyLine(profile.hobbies || "");
-  if (hobby) blocks.push(hobby, "");
+  if (namedEmployer) {
+    lines.push(
+      `I am writing to apply for the ${title} position at ${company}.`,
+      "",
+    );
+  } else {
+    lines.push(`I am writing to apply for the ${title} position.`, "");
+  }
 
-  const done = doneLine(profile.resumeText || "");
-  if (done) blocks.push(done, "");
+  if (related.hobbies.length || related.experience.length) {
+    for (const line of related.hobbies) lines.push(line);
+    for (const line of related.experience) lines.push(line);
+    lines.push("");
+  }
+  lines.push(`${LETTER_BLANKS[2].token}.`, "");
 
   const distance =
     typeof profile.maxDistance === "number" && profile.maxDistance > 0
       ? profile.maxDistance
       : null;
   const unit = profile.distanceUnit;
-  const far = distance && unit ? `about ${distance} ${unitWord(distance, unit)}` : "";
-  if (city && far) {
-    blocks.push(`I’m in ${city}, and ${far.replace(/^about /, "")} is fine for me.`, "");
+  if (city && distance && unit) {
+    lines.push(
+      `I live in ${city} and can travel up to ${distance} ${unitWord(distance, unit)} for this role.`,
+      "",
+    );
   } else if (city) {
-    blocks.push(`I’m in ${city}.`, "");
-  } else if (far) {
-    const lead = far.replace(/^about /, "");
-    const sentenceLead = lead.charAt(0).toUpperCase() + lead.slice(1);
-    blocks.push(`${sentenceLead} is fine for me.`, "");
+    lines.push(`I live in ${city}.`, "");
   }
 
-  if (name) blocks.push("Thanks,", name);
+  lines.push("You can reach me here:");
+  lines.push(`Phone: ${LETTER_BLANKS[0].token}`);
+  const mail = oneLine(profile.email || "");
+  lines.push(mail ? `Email: ${mail}` : "Email: [your email address]");
+  lines.push(`Availability: ${LETTER_BLANKS[1].token}`);
+  lines.push("");
+  lines.push("Thank you for your time and consideration.");
+  lines.push("");
+  lines.push("Sincerely,");
+  lines.push(name || "[your name]");
 
-  const subject = (namedEmployer ? `${title} at ${company}` : title).slice(0, 140);
+  const subject = (
+    namedEmployer ? `Application for ${title} at ${company}` : `Application for ${title}`
+  ).slice(0, 140);
+
   return {
     subject,
-    body: blocks.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+    body: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
   };
+}
+
+/** Build a mailto: link so the letter opens in their own email account. */
+export function mailtoHref(input: {
+  to: string;
+  subject: string;
+  body: string;
+}): string {
+  const to = input.to.trim();
+  const params = new URLSearchParams();
+  if (input.subject.trim()) params.set("subject", input.subject.trim());
+  if (input.body.trim()) params.set("body", input.body.trim());
+  const query = params.toString().replace(/\+/g, "%20");
+  return `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?${query}`;
 }

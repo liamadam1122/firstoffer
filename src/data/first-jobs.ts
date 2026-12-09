@@ -3,7 +3,7 @@ import type { Job } from "@/lib/job";
 /**
  * Saved first jobs checked against the public posting on 7 Dec 2026.
  * Pay and hours are copied from those postings. No figure is filled in
- * when the posting didn't print one.
+ * when the posting didn't print one. Only shop / cafe / floor roles.
  */
 const VERIFIED_AT = "2026-12-07";
 
