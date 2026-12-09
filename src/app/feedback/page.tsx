@@ -19,7 +19,7 @@ export default function FeedbackPage() {
   const [text, setText] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
-  const [fieldKey, setFieldKey] = useState(0);
+  const [composing, setComposing] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -38,7 +38,6 @@ export default function FeedbackPage() {
   function take(value: string) {
     if (hasBlockedLanguage(value)) {
       setText(withoutBlockedLanguage(value));
-      setFieldKey((n) => n + 1);
       setNote("That language isn’t allowed. I removed it.");
       return;
     }
@@ -67,6 +66,7 @@ export default function FeedbackPage() {
       setSaved(entry);
       setText("");
       setNote(null);
+      setComposing(false);
     } catch {
       setNote("I couldn’t save that on this phone. Try again.");
     }
@@ -89,7 +89,7 @@ export default function FeedbackPage() {
           this phone for now.
         </p>
 
-        {saved ? (
+        {saved && !composing ? (
           <div className="notice mt-8" role="status">
             <p className="font-semibold">Got it. Thanks.</p>
             <p className="mt-2 text-[var(--ink-soft)]">{saved.text}</p>
@@ -97,8 +97,9 @@ export default function FeedbackPage() {
               type="button"
               className="btn-text mt-4 text-sm"
               onClick={() => {
-                setSaved(null);
-                window.localStorage.removeItem(FEEDBACK_KEY);
+                setComposing(true);
+                setText("");
+                setNote(null);
               }}
             >
               write another note
@@ -111,7 +112,6 @@ export default function FeedbackPage() {
             </label>
             <textarea
               id="feedback-text"
-              key={fieldKey}
               className="field min-h-40"
               value={text}
               maxLength={2000}
@@ -128,9 +128,24 @@ export default function FeedbackPage() {
                 {note}
               </p>
             )}
-            <button type="submit" className="btn-primary w-fit" disabled={!text.trim()}>
-              send feedback
-            </button>
+            <div className="flex flex-wrap items-center gap-4">
+              {saved && composing && (
+                <button
+                  type="button"
+                  className="btn-text text-sm"
+                  onClick={() => {
+                    setComposing(false);
+                    setText("");
+                    setNote(null);
+                  }}
+                >
+                  keep the last note
+                </button>
+              )}
+              <button type="submit" className="btn-primary w-fit" disabled={!text.trim()}>
+                send feedback
+              </button>
+            </div>
           </form>
         )}
       </section>
