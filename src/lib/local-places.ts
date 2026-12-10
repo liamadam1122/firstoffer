@@ -90,11 +90,8 @@ async function searchKind(
   }
 }
 
-/**
- * Nearby cafes, restaurants, bars, and shops from OpenStreetMap (Nominatim).
- * Worldwide. These are places that might hire — not public help-wanted ads.
- */
-export async function loadLocalPlaces(
+/** Fallback when Overpass is down: Nominatim, a handful of hits per kind. */
+async function loadFromNominatim(
   origin: Pin,
   maxKm: number,
   unit: DistanceUnit = "km",
@@ -163,5 +160,185 @@ export async function loadLocalPlaces(
 
   return jobs
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-    .slice(0, 24);
+    .slice(0, MAX_PLACES);
+}
+
+/** Most places we return. Enough for a full deck, small enough to stay fast. */
+export const MAX_PLACES = 30;
+/** Overpass gets slow and noisy past this; dense towns have plenty inside it. */
+const OVERPASS_MAX_KM = 25;
+
+type OverpassElement = {
+  type?: string;
+  id?: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat?: number; lon?: number };
+  tags?: Record<string, string>;
+};
+
+/** OSM tag value -> what the card calls the place, and which deck lane it fits. */
+const PLACE_KINDS: Record<string, { title: string; tags: string[] }> = {
+  "amenity=cafe": { title: "Café", tags: ["food"] },
+  "amenity=restaurant": { title: "Restaurant", tags: ["food"] },
+  "amenity=bar": { title: "Bar", tags: ["food"] },
+  "amenity=pub": { title: "Pub", tags: ["food"] },
+  "amenity=fast_food": { title: "Fast food", tags: ["food"] },
+  "amenity=ice_cream": { title: "Ice cream shop", tags: ["food", "shops"] },
+  "amenity=biergarten": { title: "Beer garden", tags: ["food"] },
+  "shop=supermarket": { title: "Supermarket", tags: ["shops"] },
+  "shop=convenience": { title: "Corner shop", tags: ["shops"] },
+  "shop=bakery": { title: "Bakery", tags: ["food", "shops"] },
+  "shop=pastry": { title: "Pastry shop", tags: ["food", "shops"] },
+  "shop=greengrocer": { title: "Greengrocer", tags: ["shops"] },
+  "shop=butcher": { title: "Butcher", tags: ["shops"] },
+  "shop=deli": { title: "Deli", tags: ["food", "shops"] },
+  "shop=clothes": { title: "Clothing shop", tags: ["shops"] },
+  "shop=shoes": { title: "Shoe shop", tags: ["shops"] },
+  "shop=books": { title: "Bookshop", tags: ["shops"] },
+  "shop=gift": { title: "Gift shop", tags: ["shops"] },
+  "shop=florist": { title: "Florist", tags: ["shops"] },
+  "shop=sports": { title: "Sports shop", tags: ["shops"] },
+  "shop=toys": { title: "Toy shop", tags: ["shops"] },
+  "shop=department_store": { title: "Department store", tags: ["shops"] },
+  "tourism=hotel": { title: "Hotel", tags: ["people"] },
+  "tourism=hostel": { title: "Hostel", tags: ["people"] },
+};
+
+function overpassQuery(origin: Pin, radiusM: number): string {
+  const around = `(around:${Math.round(radiusM)},${origin.lat.toFixed(5)},${origin.lng.toFixed(5)})`;
+  const groups: Record<string, string[]> = {};
+  for (const key of Object.keys(PLACE_KINDS)) {
+    const [tag, value] = key.split("=");
+    (groups[tag] ||= []).push(value);
+  }
+  const lines = Object.entries(groups).map(
+    ([tag, values]) => `nwr["${tag}"~"^(${values.join("|")})$"]["name"]${around};`,
+  );
+  return `[out:json][timeout:12];(${lines.join("")});out center tags 600;`;
+}
+
+function kindOf(tags: Record<string, string>): { title: string; tags: string[] } | null {
+  for (const key of ["amenity", "shop", "tourism"]) {
+    const value = tags[key];
+    if (value && PLACE_KINDS[`${key}=${value}`]) return PLACE_KINDS[`${key}=${value}`];
+  }
+  return null;
+}
+
+function addressOf(tags: Record<string, string>): string {
+  const street = [tags["addr:street"], tags["addr:housenumber"]].filter(Boolean).join(" ");
+  const town = tags["addr:city"] || tags["addr:town"] || tags["addr:village"] || "";
+  return [street, town].filter(Boolean).join(", ");
+}
+
+function webOf(tags: Record<string, string>): string {
+  const raw = (tags.website || tags["contact:website"] || "").trim();
+  if (!/^https?:\/\//i.test(raw)) return "";
+  try {
+    return new URL(raw).toString();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Every named café, restaurant, bar and shop around them, from OpenStreetMap via
+ * Overpass. One query, worldwide, nearest first. Places that might hire, never
+ * presented as job ads.
+ */
+async function loadFromOverpass(
+  origin: Pin,
+  maxKm: number,
+  unit: DistanceUnit,
+): Promise<Job[] | null> {
+  const radiusKm = Math.min(Math.max(maxKm, 1), OVERPASS_MAX_KM);
+  // OVERPASS_URL lets you point at another Overpass instance (or a mirror) if the main one is busy.
+  const endpoint = process.env.OVERPASS_URL || "https://overpass-api.de/api/interpreter";
+  const url = `${endpoint}?data=${encodeURIComponent(
+    overpassQuery(origin, radiusKm * 1000),
+  )}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 13000);
+  let elements: OverpassElement[];
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      signal: ctrl.signal,
+      next: { revalidate: 60 * 60 * 12 },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { elements?: OverpassElement[] };
+    if (!Array.isArray(data.elements)) return null;
+    elements = data.elements;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const seen = new Set<string>();
+  const jobs: Job[] = [];
+  for (const el of elements) {
+    const tags = el.tags || {};
+    const company = (tags.name || "").trim();
+    const kind = kindOf(tags);
+    if (!company || !kind) continue;
+    const lat = Number(el.lat ?? el.center?.lat);
+    const lng = Number(el.lon ?? el.center?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const distanceKm = haversineKm(origin.lat, origin.lng, lat, lng);
+    if (distanceKm > radiusKm + 0.2) continue;
+    // Chains and mapped duplicates: one card per name per ~100 m.
+    const key = `${company.toLowerCase()}@${lat.toFixed(3)},${lng.toFixed(3)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const map = `https://www.openstreetmap.org/${el.type || "node"}/${el.id}`;
+    const site = webOf(tags);
+    jobs.push({
+      id: `osm-${el.type || "node"}-${el.id}`,
+      company,
+      title: kind.title,
+      location: addressOf(tags) || kind.title,
+      remote: false,
+      type: "help",
+      kind: "help-wanted",
+      tags: kind.tags,
+      matchWhy: LOCAL_PLACE_DISCLAIMER,
+      deadline: "ask them",
+      snippet: LOCAL_PLACE_DISCLAIMER,
+      requirements: [
+        "No public help-wanted poster found",
+        "Ask the place directly if they’re hiring",
+      ],
+      applyUrl: site || map,
+      sourceUrl: map,
+      sourceName: "OpenStreetMap",
+      accent: companyAccent(company),
+      lat,
+      lng,
+      distanceKm: Math.round(distanceKm * 10) / 10,
+      travelLabel: formatDistance(distanceKm, unit),
+      localPlace: true,
+    });
+  }
+
+  return jobs
+    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+    .slice(0, MAX_PLACES);
+}
+
+/**
+ * Nearby cafés, restaurants, bars, shops and hotels that might hire.
+ * Overpass first (complete, one request); Nominatim if Overpass is down.
+ */
+export async function loadLocalPlaces(
+  origin: Pin,
+  maxKm: number,
+  unit: DistanceUnit = "km",
+): Promise<Job[]> {
+  const fromOverpass = await loadFromOverpass(origin, maxKm, unit);
+  if (fromOverpass && fromOverpass.length) return fromOverpass;
+  return loadFromNominatim(origin, maxKm, unit);
 }

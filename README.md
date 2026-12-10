@@ -9,7 +9,8 @@ too lazy to start searching? **firstoffer** is a deck of first jobs — supermar
 3. **Swipe** — paid in-person first jobs (cafe, retail, server, similar) and matching help-wanted posts within the miles or kilometers they set, from wherever they are
 4. **Email** — Want this one? writes a formal application with only experience that fits that job, plus bracket blanks to fill. Open in your email sends it from their signed-in account. The “to” address comes from the posting or company site when one is public
 5. **Saved** — jobs you saved, with a status for each
-6. **Paid-only** — one plan, $5/month via Stripe Checkout. Without it you see how many jobs are near you, never the cards
+6. **Paid-only** — one plan, $5/month via Stripe Checkout. Without it you get a 3-card preview from the far edge of your distance and a count of the rest
+7. **Never an empty deck** — when job ads are thin, nearby cafés, bars, restaurants, shops and hotels from OpenStreetMap (Overpass) fill it, labeled as places that may be hiring, never as job ads
 
 ## run locally
 
