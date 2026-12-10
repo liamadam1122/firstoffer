@@ -1252,3 +1252,56 @@ kbd,
   margin: 0 0.1em;
   color: var(--pop-deep);
 }
+
+/* Small map link under the business name on a card. */
+.maps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--pop) 70%, transparent);
+  text-underline-offset: 0.22em;
+}
+
+.maps-link:hover {
+  color: var(--ink);
+  text-decoration-color: var(--pop);
+}
+
+/* Desktop app only: a newer app shell is on GitHub. */
+.app-update {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 3px 0 0 var(--ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.app-update-close {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.app-update-close:hover {
+  color: var(--ink);
+  background: var(--paper-deep);
+}
