@@ -6,7 +6,7 @@
 #   Pull requests that touch the app shells -> same builds, kept as workflow artifacts only.
 #
 # Repository settings it reads (Settings -> Secrets and variables -> Actions):
-#   Variable  FIRSTOFFER_URL           live site, e.g. https://firstoffer.example   (required for releases)
+#   Variable  FIRSTOFFER_URL           live site (optional; defaults to https://firstoffer.vercel.app)
 #   Secrets   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 #             ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD                              (optional, see APPS.md)
 #   Secrets   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
@@ -49,7 +49,6 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
           SITE: ${{ vars.FIRSTOFFER_URL }}
-          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           if [ -n "${TAG:-}" ]; then version="${TAG#v}"; else version="$(node -p 'require("./package.json").version')"; fi
@@ -57,14 +56,9 @@ jobs:
             echo "::error::Release tag must look like v1.2.3 (got '$TAG')"; exit 1
           fi
           code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
-          if [ -z "${SITE:-}" ]; then
-            if [ "$EVENT" = "release" ]; then
-              echo "::error::Set the repository variable FIRSTOFFER_URL to the live site (see APPS.md) and re-run."
-              exit 1
-            fi
-            SITE="https://firstoffer.example"
-            echo "::notice::FIRSTOFFER_URL not set; test builds point at $SITE"
-          fi
+          # The live site on Vercel. Set the FIRSTOFFER_URL variable to move the apps to a custom domain.
+          SITE="${SITE:-https://firstoffer.vercel.app}"
+          echo "Apps open $SITE"
           if ! [[ "$SITE" =~ ^https:// ]]; then echo "::error::FIRSTOFFER_URL must start with https://"; exit 1; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
