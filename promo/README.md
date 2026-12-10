@@ -12,3 +12,8 @@ Real app footage, recorded from a phone viewport, composed into a 2.5D phone vid
 Timing lives in `src/Promo.tsx` (`SCENES`, `CAPTIONS`, `Floats`) and the camera keyframes in `src/camera.ts`.
 If the app's screens change, re-record, check the stamp times in the swipe clip, and adjust `swipeAt(...)`.
 Fonts are the app's own (Fraunces, Manrope, IBM Plex Mono, SIL OFL).
+
+## Audio (v2)
+- Voice: VoiceStudio (local app on liam's Mac), male ~40, slightly British, podcast-mic style. Export one WAV take of `audio/script.json` lines, then `audio/split.py` cuts it at silences and places each line at its `at` time.
+- Music and SFX are synthesized from scratch (`music.py`, `sfx.py`, cue times in `cues.json`), so no licence is needed.
+- `mix2.sh` builds two masters at -14 LUFS / -1.5 dBTP: voice + music + sfx, and voice + sfx (for adding a trending sound in Instagram).

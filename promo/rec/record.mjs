@@ -55,9 +55,10 @@ const SHOTS = {
     return async () => {
       await sleep(700);
       await drag(p, 200, 330, 230, 30, 900); await sleep(1100);
-      await drag(p, 210, 330, -240, 25, 750); await sleep(1100);
-      await tap(p, p.getByRole("button", { name: /^save/i }).first()); await sleep(1100);
-      await tap(p, p.getByRole("button", { name: /undo/i }).first()); await sleep(1300);
+      await drag(p, 210, 330, -240, 25, 750); await sleep(1000);
+      // Quick flicks through the rest of the deck to show the variety of jobs.
+      for (let i = 0; i < 6; i++) { await p.keyboard.press("ArrowRight"); await sleep(560); }
+      await sleep(900);
     };
   },
   // Application email gets written for you.
@@ -70,9 +71,9 @@ const SHOTS = {
   },
   async saved(p, ctx) {
     await p.goto(BASE + "/stack"); await p.waitForSelector("text=Write my application"); await sleep(400);
-    for (let i = 0; i < 3; i++) { await p.keyboard.press("ArrowRight"); await sleep(700); }
+    for (let i = 0; i < 7; i++) { await p.keyboard.press(i === 1 ? "ArrowLeft" : "ArrowRight"); await sleep(650); }
     await p.goto(BASE + "/tracker"); await p.waitForSelector("text=Saved jobs"); await sleep(300); await p.evaluate(() => scrollTo(0, 0));
-    await p.goto(BASE + "/stack"); await p.waitForSelector("text=jobs left"); await sleep(500);
+    await p.goto(BASE + "/stack"); await p.waitForSelector("text=/jobs? left/"); await sleep(500);
     return async () => { await sleep(500); await tap(p, p.getByRole("link", { name: /saved/i }).last()); await sleep(1300); await smoothScroll(p, 420, 1600); await sleep(700); };
   },
 };

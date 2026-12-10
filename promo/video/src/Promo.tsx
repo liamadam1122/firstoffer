@@ -20,13 +20,14 @@ const FPS = 60;
 
 // Real app footage, one clip per scene. `start` is the second in the clip to begin at.
 export const SCENES = [
-  { id: "hero", from: 0, dur: 216, start: 0.2 },
-  { id: "swipe", from: 216, dur: 348, start: 0.4 },
-  { id: "email", from: 564, dur: 330, start: 0.4 },
-  { id: "saved", from: 894, dur: 186, start: 0.55 },
+  { id: "hero", src: "hero", from: 0, dur: 168, start: 0.2 },
+  { id: "swipe", src: "swipe", from: 168, dur: 336, start: 0.7 },
+  { id: "flick", src: "swipe", from: 504, dur: 204, start: 7.5 },
+  { id: "email", src: "email", from: 708, dur: 300, start: 0.45 },
+  { id: "saved", src: "saved", from: 1008, dur: 150, start: 0.55 },
 ] as const;
-export const END_FROM = 1080;
-export const TOTAL = 1272;
+export const END_FROM = 1158;
+export const TOTAL = 1398;
 
 import "./fonts";
 
@@ -38,12 +39,40 @@ type Caption = { from: number; to: number; lines: Tok[][]; kicker?: string; unde
 const w = (s: string, pop = false): Tok[] => s.split(" ").map((t) => ({ t, pop }));
 
 const CAPTIONS: Caption[] = [
-  { from: 10, to: 204, lines: [w("Need your"), w("first job?", true)], underline: 1 },
-  { from: 228, to: 398, lines: [w("Swipe right"), [...w("to"), ...w("save it.", true)]] },
-  { from: 404, to: 556, lines: [w("Swipe left"), [...w("to"), ...w("skip it.", true)]] },
-  { from: 578, to: 884, lines: [w("It writes the"), w("email for you.", true)], underline: 1 },
-  { from: 906, to: 1072, lines: [w("Every job you save,"), [...w("in"), ...w("one list.", true)]] },
+  { from: 14, to: 160, lines: [w("Need your"), w("first job?", true)], underline: 1 },
+  { from: 190, to: 376, lines: [w("Swipe right"), [...w("to"), ...w("save it.", true)]] },
+  { from: 384, to: 500, lines: [w("Swipe left"), [...w("to"), ...w("skip it.", true)]] },
+  { from: 720, to: 1000, lines: [w("It writes the"), w("email for you.", true)], underline: 1 },
+  { from: 1018, to: 1152, lines: [w("Every job you save,"), [...w("in"), ...w("one list.", true)]] },
 ];
+
+// One word per card while the deck flicks past, synced to the footage.
+const FLICK_WORDS: [number, string][] = [
+  [510, "Shops."],
+  [546, "Hotels."],
+  [579, "Cinemas."],
+  [615, "Supermarkets."],
+  [651, "Summer camps."],
+  [687, "Delivery."],
+];
+
+function FlickWords() {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const idx = FLICK_WORDS.findIndex(([f], i) => frame >= f && (i === FLICK_WORDS.length - 1 || frame < FLICK_WORDS[i + 1][0]));
+  if (idx < 0 || frame > 706) return null;
+  const [f, word] = FLICK_WORDS[idx];
+  const s = spring({ frame: frame - f, fps, config: { damping: 11, stiffness: 260, mass: 0.5 } });
+  const last = false;
+  return (
+    <div style={{ position: "absolute", top: 236, left: 40, right: 40, textAlign: "center", fontFamily: "Fraunces", fontWeight: 600, fontSize: last ? 112 : 136, letterSpacing: "-0.03em", lineHeight: 1 }}>
+      <span style={{ display: "inline-block", transform: `scale(${0.7 + 0.3 * s}) rotate(${(1 - s) * (idx % 2 ? 6 : -6)}deg)`, opacity: Math.min(1, s * 2), color: last ? POP : INK, fontStyle: last ? "italic" : "normal" }}>
+        {word}
+      </span>
+    </div>
+  );
+}
+
 
 function Word({ tok, delay, from, to }: { tok: Tok; delay: number; from: number; to: number }) {
   const frame = useCurrentFrame();
@@ -128,7 +157,7 @@ function ScreenContent() {
       {SCENES.map((s) => (
         <Sequence key={s.id} from={s.from} durationInFrames={s.dur} layout="none">
           <OffthreadVideo
-            src={staticFile(`footage/${s.id}.mp4`)}
+            src={staticFile(`footage/${s.src}.mp4`)}
             startFrom={Math.round(s.start * FPS)}
             muted
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
@@ -261,28 +290,28 @@ function Floats() {
   const swipeAt = (clipSec: number) => 216 + Math.round((clipSec - 0.4) * FPS);
   return (
     <>
-      <Float from={70} to={204} x={170} y={1010} z={190} rot={-6}>
+      <Float from={62} to={160} x={170} y={1010} z={190} rot={-6}>
         <div style={chip}><Pin /><span>jobs near you</span></div>
       </Float>
-      <Float from={100} to={204} x={PHONE_W - 170} y={600} z={240} rot={5}>
+      <Float from={88} to={160} x={PHONE_W - 170} y={600} z={240} rot={5}>
         <div style={{ ...chip, background: POP }}><span style={mono}>swipe · save · send</span></div>
       </Float>
 
-      <Float from={swipeAt(1.45)} to={swipeAt(3.3)} x={PHONE_W - 170} y={250} z={260} rot={-12}>
+      <Float from={246} to={360} x={PHONE_W - 170} y={250} z={260} rot={-12}>
         <Stamp text="SAVE" color={POP} />
       </Float>
-      <Float from={swipeAt(4.55)} to={swipeAt(6.1)} x={170} y={260} z={260} rot={10}>
+      <Float from={462} to={500} x={170} y={260} z={260} rot={10}>
         <Stamp text="SKIP" color={INK} />
       </Float>
 
-      <Float from={640} to={884} x={170} y={330} z={200} rot={-5}>
+      <Float from={770} to={1000} x={170} y={330} z={200} rot={-5}>
         <div style={chip}><Check /><span>Draft ready</span></div>
       </Float>
-      <Float from={700} to={884} x={PHONE_W - 210} y={820} z={230} rot={4}>
+      <Float from={820} to={1000} x={PHONE_W - 210} y={820} z={230} rot={4}>
         <div style={{ ...chip, background: POP }}><span>Sent from your own email</span></div>
       </Float>
 
-      <Float from={950} to={1072} x={PHONE_W - 230} y={560} z={230} rot={-4}>
+      <Float from={1040} to={1152} x={PHONE_W - 230} y={560} z={230} rot={-4}>
         <div style={chip}><span style={mono}>sent → interview → offer</span></div>
       </Float>
     </>
@@ -421,6 +450,7 @@ export const Promo: React.FC = () => {
       {CAPTIONS.map((c, i) => (
         <CaptionBlock key={i} c={c} />
       ))}
+      <FlickWords />
 
       <EndCard />
 

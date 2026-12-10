@@ -12,20 +12,23 @@ const easeFn: Record<Ease, (t: number) => number> = {
 
 const K: Key[] = [
   [0, { rx: 64, ry: -36, rz: -18, x: -60, y: 1150, s: 0.8 }],
-  [52, { rx: 16, ry: -18, rz: -5, x: 0, y: 0, s: 1 }, "outExpo"],
-  [200, { rx: 11, ry: -10, rz: -3, x: 0, y: -16, s: 1.04 }, "inOut"],
+  [50, { rx: 16, ry: -18, rz: -5, x: 0, y: 0, s: 1 }, "outExpo"],
+  [156, { rx: 11, ry: -10, rz: -3, x: 0, y: -16, s: 1.04 }, "inOut"],
   // whip into the swipe scene
-  [228, { rx: 13, ry: 19, rz: 5, x: 10, y: 0, s: 1.0 }, "whip"],
-  [400, { rx: 10, ry: 13, rz: 3, x: 0, y: -10, s: 1.03 }, "inOut"],
-  [550, { rx: 9, ry: -12, rz: -3, x: 0, y: -18, s: 1.05 }, "inOut"],
+  [178, { rx: 13, ry: 19, rz: 5, x: 10, y: 0, s: 1.0 }, "whip"],
+  [380, { rx: 10, ry: 13, rz: 3, x: 0, y: -10, s: 1.03 }, "inOut"],
+  [494, { rx: 9, ry: -12, rz: -3, x: 0, y: -18, s: 1.05 }, "inOut"],
+  // flick montage: punch in, nearly face-on
+  [514, { rx: 8, ry: 6, rz: 1, x: 0, y: 40, s: 1.14 }, "whip"],
+  [700, { rx: 6, ry: -4, rz: -1, x: 0, y: 30, s: 1.18 }, "inOut"],
   // whip + push-in for the email
-  [578, { rx: 18, ry: 16, rz: 4, x: 0, y: 90, s: 1.08 }, "whip"],
-  [884, { rx: 9, ry: 7, rz: 1.5, x: 0, y: 60, s: 1.15 }, "inOut"],
-  [908, { rx: 20, ry: -22, rz: -6, x: 0, y: 30, s: 1.0 }, "whip"],
-  [1072, { rx: 15, ry: -14, rz: -4, x: 0, y: 10, s: 1.03 }, "inOut"],
+  [720, { rx: 18, ry: 16, rz: 4, x: 0, y: 90, s: 1.08 }, "whip"],
+  [998, { rx: 9, ry: 7, rz: 1.5, x: 0, y: 60, s: 1.15 }, "inOut"],
+  [1020, { rx: 20, ry: -22, rz: -6, x: 0, y: 30, s: 1.0 }, "whip"],
+  [1150, { rx: 15, ry: -14, rz: -4, x: 0, y: 10, s: 1.03 }, "inOut"],
   // end card: phone sinks back and lies down
-  [1150, { rx: 40, ry: 10, rz: 12, x: 30, y: 470, s: 1.0 }, "outExpo"],
-  [1272, { rx: 37, ry: 3, rz: 9, x: 20, y: 440, s: 1.03 }, "inOut"],
+  [1228, { rx: 40, ry: 10, rz: 12, x: 30, y: 470, s: 1.0 }, "outExpo"],
+  [1398, { rx: 37, ry: 3, rz: 9, x: 20, y: 440, s: 1.03 }, "inOut"],
 ];
 
 function rawAt(f: number): Camera {
