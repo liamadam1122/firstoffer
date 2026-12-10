@@ -25,7 +25,7 @@ const K: Key[] = [
   [1072, { rx: 15, ry: -14, rz: -4, x: 0, y: 10, s: 1.03 }, "inOut"],
   // end card: phone sinks back and lies down
   [1150, { rx: 40, ry: 10, rz: 12, x: 30, y: 470, s: 1.0 }, "outExpo"],
-  [1320, { rx: 37, ry: 3, rz: 9, x: 20, y: 440, s: 1.03 }, "inOut"],
+  [1272, { rx: 37, ry: 3, rz: 9, x: 20, y: 440, s: 1.03 }, "inOut"],
 ];
 
 function rawAt(f: number): Camera {

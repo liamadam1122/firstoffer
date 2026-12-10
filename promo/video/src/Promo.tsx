@@ -26,7 +26,7 @@ export const SCENES = [
   { id: "saved", from: 894, dur: 186, start: 0.55 },
 ] as const;
 export const END_FROM = 1080;
-export const TOTAL = 1320;
+export const TOTAL = 1272;
 
 import "./fonts";
 
@@ -38,7 +38,7 @@ type Caption = { from: number; to: number; lines: Tok[][]; kicker?: string; unde
 const w = (s: string, pop = false): Tok[] => s.split(" ").map((t) => ({ t, pop }));
 
 const CAPTIONS: Caption[] = [
-  { from: 10, to: 204, kicker: "for teens & first-timers", lines: [w("Need your"), w("first job?", true)], underline: 1 },
+  { from: 10, to: 204, lines: [w("Need your"), w("first job?", true)], underline: 1 },
   { from: 228, to: 398, lines: [w("Swipe right"), [...w("to"), ...w("save it.", true)]] },
   { from: 404, to: 556, lines: [w("Swipe left"), [...w("to"), ...w("skip it.", true)]] },
   { from: 578, to: 884, lines: [w("It writes the"), w("email for you.", true)], underline: 1 },
@@ -70,6 +70,7 @@ function Word({ tok, delay, from, to }: { tok: Tok; delay: number; from: number;
 function Underline({ from, delay }: { from: number; delay: number }) {
   const frame = useCurrentFrame();
   const p = interpolate(frame - from - delay, [0, 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  if (p < 0.02) return null;
   return (
     <svg viewBox="0 0 400 30" style={{ position: "absolute", left: "8%", right: "8%", bottom: -18, width: "84%", height: 34, overflow: "visible" }} preserveAspectRatio="none">
       <path
@@ -92,7 +93,7 @@ function CaptionBlock({ c }: { c: Caption }) {
   let i = 0;
   const kickIn = interpolate(frame, [c.from, c.from + 14, c.to - 12, c.to], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
-    <div style={{ position: "absolute", top: 196, left: 50, right: 50, textAlign: "center", fontFamily: "Fraunces", fontWeight: 600, fontSize: 116, lineHeight: 1.04, letterSpacing: "-0.025em" }}>
+    <div style={{ position: "absolute", top: 210, left: 50, right: 50, textAlign: "center", fontFamily: "Fraunces", fontWeight: 600, fontSize: 116, lineHeight: 1.04, letterSpacing: "-0.025em" }}>
       {c.kicker && (
         <div style={{ fontFamily: "IBM Plex Mono", fontWeight: 600, fontSize: 30, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(23,48,42,.62)", marginBottom: 22, opacity: kickIn }}>
           {c.kicker}

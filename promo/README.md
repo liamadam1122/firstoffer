@@ -1,4 +1,4 @@
-# Promo video pipeline (Instagram Reels, 9:16, 22s)
+# Promo video pipeline (Instagram Reels, 9:16, ~21s)
 
 Real app footage, recorded from a phone viewport, composed into a 2.5D phone video with Remotion.
 
