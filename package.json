@@ -1,12 +1,14 @@
 {
   "name": "firstoffer",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "app:android": "cap sync android",
+    "app:desktop": "tauri build"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",
@@ -16,7 +18,11 @@
     "stripe": "^23.2.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@tailwindcss/turbopack": "4.3.3",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -24,5 +30,8 @@
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "tar": "^8.1.7"
   }
 }

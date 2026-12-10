@@ -1,0 +1,164 @@
+//! firstoffer desktop: a native window around the live site.
+//!
+//! The site address is baked in at build time from FIRSTOFFER_URL, so the app
+//! always shows the latest version of firstoffer without reinstalling.
+//!
+//! Links: on firstoffer pages, a small script sends links to other sites (job
+//! postings) and anything that would open a new window to the system browser,
+//! and mailto: application emails to the mail app. Every other web navigation,
+//! including Stripe checkout and its 3-D Secure frames, stays in the window.
+
+use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
+
+const SITE: &str = env!(
+    "FIRSTOFFER_URL",
+    "Set FIRSTOFFER_URL to the live site, e.g. https://firstoffer.example"
+);
+
+/// Made-up scheme the page script uses to ask for "open this outside the app".
+const OPEN_OUTSIDE: &str = "firstoffer-open";
+
+enum Nav {
+    /// Load it in the window.
+    Allow,
+    /// Cancel it and hand this address to the system (browser, mail app).
+    Outside(String),
+    /// Cancel it.
+    Block,
+}
+
+fn decide(target: &Url) -> Nav {
+    match target.scheme() {
+        "https" | "http" | "about" | "data" | "blob" | "tauri" | "asset" => Nav::Allow,
+        OPEN_OUTSIDE => {
+            let raw = target.as_str()[OPEN_OUTSIDE.len() + 1..].to_string();
+            let decoded = percent_decode(&raw);
+            match Url::parse(&decoded) {
+                Ok(inner) if matches!(inner.scheme(), "https" | "http" | "mailto") => {
+                    Nav::Outside(inner.to_string())
+                }
+                _ => Nav::Block,
+            }
+        }
+        "mailto" | "tel" | "sms" => Nav::Outside(target.to_string()),
+        _ => Nav::Block,
+    }
+}
+
+fn percent_decode(input: &str) -> String {
+    url::form_urlencoded::parse(format!("u={}", input.replace('+', "%2B")).as_bytes())
+        .next()
+        .map(|(_, value)| value.into_owned())
+        .unwrap_or_default()
+}
+
+/// Runs before the page's own scripts, on firstoffer pages only.
+fn init_script(site: &Url) -> String {
+    format!(
+        r#"(function () {{
+  if (location.hostname !== {host:?}) return;
+  window.__FIRSTOFFER_APP__ = "desktop";
+  function outside(href) {{
+    location.href = "{scheme}:" + encodeURIComponent(href);
+  }}
+  function route(href, newWindow) {{
+    var url;
+    try {{ url = new URL(String(href), location.href); }} catch (e) {{ return false; }}
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (url.origin !== location.origin) {{ outside(url.href); return true; }}
+    if (newWindow) {{ location.href = url.href; return true; }}
+    return false;
+  }}
+  document.addEventListener("click", function (event) {{
+    if (event.defaultPrevented || event.button !== 0) return;
+    var link = event.target && event.target.closest && event.target.closest("a[href]");
+    if (!link) return;
+    if (route(link.href, link.target === "_blank")) event.preventDefault();
+  }}, true);
+  var open = window.open;
+  window.open = function (target) {{
+    if (target && route(target, true)) return null;
+    return open.apply(window, arguments);
+  }};
+}})();"#,
+        host = site.host_str().unwrap_or_default(),
+        scheme = OPEN_OUTSIDE,
+    )
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let site = Url::parse(SITE).expect("FIRSTOFFER_URL must be a full https:// address");
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let home = site.clone();
+            let start = site.join("stack").unwrap_or_else(|_| site.clone());
+
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start))
+                .title("firstoffer")
+                .inner_size(1180.0, 860.0)
+                .min_inner_size(380.0, 620.0)
+                .center()
+                .initialization_script(init_script(&home))
+                .on_navigation(move |target| match decide(target) {
+                    Nav::Allow => true,
+                    Nav::Outside(address) => {
+                        let _ = handle.opener().open_url(address, None::<&str>);
+                        false
+                    }
+                    Nav::Block => false,
+                })
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("firstoffer failed to start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nav(u: &str) -> Nav {
+        decide(&Url::parse(u).unwrap())
+    }
+
+    #[test]
+    fn web_pages_and_checkout_stay_in_app() {
+        assert!(matches!(nav("https://firstoffer.example/stack"), Nav::Allow));
+        assert!(matches!(nav("https://checkout.stripe.com/c/pay/cs_test"), Nav::Allow));
+        assert!(matches!(nav("https://acs.somebank.example/3ds"), Nav::Allow));
+        assert!(matches!(nav("about:blank"), Nav::Allow));
+    }
+
+    #[test]
+    fn mail_and_marked_links_go_outside() {
+        match nav("mailto:jobs@cafe.example?subject=Hi%20there") {
+            Nav::Outside(a) => assert!(a.starts_with("mailto:jobs@cafe.example")),
+            _ => panic!("mailto should open the mail app"),
+        }
+        let job = "https://www.indeed.com/viewjob?jk=1&from=a+b";
+        let marked = format!("firstoffer-open:{}", urlencode(job));
+        match nav(&marked) {
+            Nav::Outside(a) => assert_eq!(a, job),
+            _ => panic!("marked link should open in the browser"),
+        }
+        assert!(matches!(nav("firstoffer-open:javascript%3Aalert(1)"), Nav::Block));
+        assert!(matches!(nav("file:///etc/passwd"), Nav::Block));
+    }
+
+    fn urlencode(s: &str) -> String {
+        // Same as JS encodeURIComponent for the characters used above.
+        s.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => (b as char).to_string(),
+                _ => format!("%{:02X}", b),
+            })
+            .collect()
+    }
+}

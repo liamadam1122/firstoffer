@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">firstoffer</string>
+    <string name="title_activity_main">firstoffer</string>
+    <string name="package_name">com.firstoffer.app</string>
+    <string name="custom_url_scheme">com.firstoffer.app</string>
+</resources>
