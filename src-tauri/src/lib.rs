@@ -55,11 +55,12 @@ fn percent_decode(input: &str) -> String {
 }
 
 /// Runs before the page's own scripts, on firstoffer pages only.
-fn init_script(site: &Url) -> String {
+fn init_script(site: &Url, version: &str) -> String {
     format!(
         r#"(function () {{
   if (location.hostname !== {host:?}) return;
   window.__FIRSTOFFER_APP__ = "desktop";
+  window.__FIRSTOFFER_APP_VERSION__ = {version:?};
   function outside(href) {{
     location.href = "{scheme}:" + encodeURIComponent(href);
   }}
@@ -84,6 +85,7 @@ fn init_script(site: &Url) -> String {
   }};
 }})();"#,
         host = site.host_str().unwrap_or_default(),
+        version = version,
         scheme = OPEN_OUTSIDE,
     )
 }
@@ -98,13 +100,14 @@ pub fn run() {
             let handle = app.handle().clone();
             let home = site.clone();
             let start = site.join("stack").unwrap_or_else(|_| site.clone());
+            let version = app.package_info().version.to_string();
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start))
                 .title("firstoffer")
                 .inner_size(1180.0, 860.0)
                 .min_inner_size(380.0, 620.0)
                 .center()
-                .initialization_script(init_script(&home))
+                .initialization_script(init_script(&home, &version))
                 .on_navigation(move |target| match decide(target) {
                     Nav::Allow => true,
                     Nav::Outside(address) => {

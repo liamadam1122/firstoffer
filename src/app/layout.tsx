@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Fraunces, Manrope, IBM_Plex_Mono } from "next/font/google";
+import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full flex flex-col text-[var(--ink)]">
         {children}
         <PwaRegister />
+        <AppUpdateNotice />
       </body>
     </html>
   );
