@@ -24,6 +24,7 @@ function useNavItems() {
       active:
         pathname.startsWith("/account") ||
         pathname.startsWith("/billing") ||
+        pathname.startsWith("/download") ||
         pathname.startsWith("/feedback"),
     },
   ];
@@ -98,7 +99,7 @@ export function AppShell({
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative z-10 flex min-h-dvh flex-1 flex-col">
-        <header className="relative z-20">
+        <header className="relative z-20" style={{ paddingTop: "env(safe-area-inset-top)" }}>
           <div
             className={`mx-auto flex w-full items-center justify-between px-5 py-3.5 sm:px-8 sm:py-4 ${
               bleed || flush ? "max-w-6xl" : "max-w-5xl"

@@ -681,6 +681,9 @@ export default function AccountPage() {
             <Link href="/billing" className="btn-text">
               Plan and billing
             </Link>
+            <Link href="/download" className="btn-text">
+              Get the app
+            </Link>
             <Link href="/feedback" className="btn-text">
               Send feedback
             </Link>
