@@ -40,6 +40,13 @@ export async function GET(req: Request) {
     lng,
     distance: cappedDistance,
     unit,
+    client: {
+      ip:
+        req.headers.get("x-real-ip") ||
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        "",
+      userAgent: req.headers.get("user-agent") || "",
+    },
   });
 
   const all = payload.jobs;

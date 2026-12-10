@@ -19,6 +19,7 @@ type AdzunaResult = {
   salary_max?: number;
   salary_is_predicted?: string | number;
   contract_time?: string;
+  created?: string;
   company?: { display_name?: string };
   location?: { display_name?: string };
 };
@@ -30,7 +31,14 @@ const WORDS: Record<string, string> = {
   de: "kellner kellnerin verkaufer verkauferin kassierer barista aushilfe minijob",
   it: "cameriere cameriera commesso commessa cassiere barista",
   nl: "bediening horeca winkelmedewerker kassamedewerker vakkenvuller barista bijbaan",
+  pl: "kelner kelnerka sprzedawca sprzedawczyni kasjer kasjerka barista",
+  br: "garçom garçonete atendente balconista vendedor vendedora caixa barista repositor",
+  mx: "mesero mesera vendedor vendedora cajero cajera barista ayudante",
 };
+// Same language as a neighbour.
+WORDS.at = WORDS.de;
+WORDS.ch = WORDS.de;
+WORDS.be = `${WORDS.fr} ${WORDS.nl}`;
 const ENGLISH = "barista cashier server waiter waitress host busser dishwasher stocker bagger crew retail grocery bakery";
 
 const CURRENCY: Record<string, string> = {
@@ -44,6 +52,11 @@ const CURRENCY: Record<string, string> = {
   it: "€",
   nl: "€",
   at: "€",
+  be: "€",
+  ch: "CHF ",
+  pl: "zł ",
+  br: "R$",
+  mx: "MX$",
 };
 
 function money(n: number, symbol: string): string {
@@ -61,6 +74,11 @@ function statedPay(hit: AdzunaResult, country: string): string | undefined {
   // Adzuna normalises stated pay to a yearly figure.
   if (Number.isFinite(hi) && hi > lo) return `${money(lo, symbol)}–${money(hi, symbol)} / yr`;
   return `${money(lo, symbol)} / yr`;
+}
+
+function validDate(raw?: string): string | undefined {
+  const t = raw ? Date.parse(raw) : NaN;
+  return Number.isFinite(t) ? new Date(t).toISOString() : undefined;
 }
 
 export async function loadAdzuna(opts: {
@@ -140,6 +158,7 @@ export async function loadAdzuna(opts: {
       applyUrl: url,
       sourceUrl: url,
       sourceName: "Adzuna",
+      postedAt: validDate(hit.created),
       accent: companyAccent(company),
       lat,
       lng,
