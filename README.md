@@ -31,6 +31,10 @@ open [http://localhost:3000](http://localhost:3000)
 - No LinkedIn scrapers. Send delivers one letter, and only to an address on the posting or the company site
 - Without Stripe keys, checkout says so and does not mark a plan paid
 
+## apps
+
+Installable on iPhone (home screen), Android, Mac, Windows and Linux. Publishing a GitHub release builds and attaches the app files automatically. Setup, signing and App Store notes: [APPS.md](APPS.md).
+
 ## Stripe
 
 1. Create a Stripe account + one recurring Price: **$5.00 USD / month** (checkout refuses any other amount)

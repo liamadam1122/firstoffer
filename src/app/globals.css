@@ -67,6 +67,9 @@ html {
 body {
   position: relative;
   background: transparent;
+  /* Landscape iPhones: keep content clear of the notch (viewport-fit=cover). */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   color: var(--foreground);
   font-family: var(--font-body), "Segoe UI", sans-serif;
   font-size: 1.02rem;
@@ -1145,4 +1148,107 @@ kbd,
   .underline-swoosh path {
     stroke-dashoffset: 0;
   }
+}
+
+/* Installed app (home screen, Dock, desktop/Android wrapper): no rubber-band bounce, no text-select on taps. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  .btn-primary,
+  .btn-pop,
+  .btn-ghost,
+  .chip,
+  .deck-btn,
+  .tabbar-link {
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* ───────── get the app ───────── */
+
+.app-ticket {
+  position: relative;
+  background: var(--panel);
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.app-ticket.is-mine {
+  border-color: var(--ink);
+  box-shadow: 0 4px 0 0 var(--ink);
+}
+
+.app-ticket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem 0.85rem;
+  border-bottom: 1.5px dashed var(--line-strong);
+}
+
+.app-ticket.is-mine .app-ticket-head {
+  background: var(--mint-wash);
+  border-bottom-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.app-ticket-body {
+  padding: 1rem 1.25rem 1.15rem;
+}
+
+.app-ticket-stamp {
+  flex: none;
+  transform: rotate(-4deg);
+  border: 1.5px solid var(--pop-deep);
+  border-radius: 6px;
+  padding: 0.2rem 0.45rem;
+  color: var(--pop-deep);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.app-steps {
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.app-steps li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 2.15rem;
+  line-height: 1.55rem;
+}
+
+.app-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--panel);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.app-steps-icon {
+  display: inline-block;
+  vertical-align: -0.2em;
+  margin: 0 0.1em;
+  color: var(--pop-deep);
 }
