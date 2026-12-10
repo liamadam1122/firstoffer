@@ -336,6 +336,20 @@ export function StackScreen() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Coming back to the deck after a while (app in the background, tab hidden):
+  // load again so new openings show up. Job boards are re-checked every 30–60 min.
+  const loadedAt = useRef(0);
+  useEffect(() => {
+    const STALE_MS = 30 * 60 * 1000;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (loadedAt.current && Date.now() - loadedAt.current > STALE_MS) {
+        setReloadKey((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const [locked, setLocked] = useState(0);
   const [lockedPlaces, setLockedPlaces] = useState(0);
   const [forceLocked, setForceLocked] = useState(false);
@@ -392,6 +406,7 @@ export function StackScreen() {
     (async () => {
       try {
         const res = await fetchRetry(`/api/jobs?${params}`, { signal: ac.signal }, 20000);
+        loadedAt.current = Date.now();
         const data = (await res.json()) as {
           jobs?: Job[];
           note?: string;

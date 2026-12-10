@@ -34,6 +34,8 @@ export type Job = {
   /** Distance in the unit they picked, when the posting has a public place. */
   travelLabel?: string;
   verifiedAt?: string;
+  /** When the ad was posted (ISO), from the job board. */
+  postedAt?: string;
   /**
    * Nearby cafe/shop/bar from the map — not a public help-wanted ad.
    * Cards must show the no-public-poster disclaimer.
@@ -107,11 +109,15 @@ const NOT_A_FLOOR_JOB =
 const NOT_TEEN_HOURS =
   /\blate[\s-]?night\b|\bovernight\b|\bafter[\s-]?hours\b|\bgraveyard\b|\bnight\s+shift\b|\bclosing\s+shift\b|\b\d{1,2}\s*(?::\d{2})?\s*(?:p\.?m\.?|pm)\s*[-–]\s*\d{1,2}/i;
 
+/** More languages for Careerjet/Adzuna across Europe and Latin America. Unicode-aware word edges. */
+const FLOOR_JOB_INTL =
+  /(?<![\p{L}\p{N}])(?:meser[oa]s?|vendedor(?:a|es|as)?|auxiliar de cocina|garçom|garçons|garçonete|empregad[oa] de mesa|atendente|balconista|operador(?:a)? de caixa|repositor(?:a)?|caissi(?:er|ère)s?|équipi(?:er|ère)s?|employée? polyvalente?|aushilfen?|servicekraft|kassierer(?:in)?|bedienung|cassier[ea]|kelner(?:ka)?|sprzedawc(?:a|y)|sprzedawczyni|kasjer(?:ka)?|servitör|servitris|butiksbiträde|kassabiträde|tjener|ekspedient|butiksassistent|kassemedarbejder|opvasker|servitør|butikkmedarbeider|kassamedarbeider|oppvasker|tarjoilija|myyjä|číšník|číšnice|servírka|prodavač(?:ka)?|pokladní|čašník|čašníčka|predavač(?:ka)?|pokladník|pokladníčka|pincér|eladó|pénztáros|felszolgáló|офіціант(?:ка)?|продав(?:ець|чиня)|касир(?:ка)?|бариста)(?![\p{L}\p{N}])/iu;
+
 export function isFirstJobTitle(title: string, company = ""): boolean {
   const blob = `${title}\n${company}`;
   if (!title.trim()) return false;
   if (isUnpaidText(blob) || isSeniorTitle(title)) return false;
   if (NOT_A_FLOOR_JOB.test(blob)) return false;
   if (NOT_TEEN_HOURS.test(title)) return false;
-  return FLOOR_JOB.test(title);
+  return FLOOR_JOB.test(title) || FLOOR_JOB_INTL.test(title);
 }

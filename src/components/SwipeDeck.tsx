@@ -452,6 +452,11 @@ export function JobCardStatic({
               {job.effort}
             </p>
           )}
+          {postedLabel(job.postedAt) && (
+            <p className="font-mono text-[0.8rem] uppercase tracking-[0.06em] text-[var(--muted)]">
+              {postedLabel(job.postedAt)}
+            </p>
+          )}
         </div>
 
         {score && total != null && (
@@ -515,4 +520,16 @@ export function JobCardStatic({
       </div>
     </article>
   );
+}
+
+/** "Posted today", "Posted 3 days ago": only when the job board gave a date. */
+function postedLabel(postedAt?: string): string | null {
+  const t = postedAt ? Date.parse(postedAt) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const days = Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
+  if (days === 0) return "Posted today";
+  if (days === 1) return "Posted yesterday";
+  if (days < 7) return `Posted ${days} days ago`;
+  const weeks = Math.floor(days / 7);
+  return weeks === 1 ? "Posted 1 week ago" : `Posted ${weeks} weeks ago`;
 }
