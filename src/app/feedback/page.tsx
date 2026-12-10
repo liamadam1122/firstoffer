@@ -75,7 +75,7 @@ export default function FeedbackPage() {
   if (!hydrated) {
     return (
       <AppShell>
-        <p className="py-24 text-[var(--muted)]">loading…</p>
+        <p className="py-24 text-[var(--muted)]">Loading…</p>
       </AppShell>
     );
   }
@@ -83,7 +83,8 @@ export default function FeedbackPage() {
   return (
     <AppShell>
       <section className="mx-auto w-full max-w-lg">
-        <h1 className="page-title">feedback</h1>
+        <p className="eyebrow">feedback</p>
+        <h1 className="page-title mt-2">What should we <em>fix</em>?</h1>
         <p className="page-lede mt-3">
           Tell us what felt easy, what felt off, or what you want next. It stays on
           this phone for now.
@@ -102,13 +103,13 @@ export default function FeedbackPage() {
                 setNote(null);
               }}
             >
-              write another note
+              Write another note
             </button>
           </div>
         ) : (
           <form className="mt-8 flex flex-col gap-4" onSubmit={submit}>
-            <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="feedback-text">
-              your note
+            <label className="field-label" htmlFor="feedback-text">
+              Your note
             </label>
             <textarea
               id="feedback-text"
@@ -139,11 +140,11 @@ export default function FeedbackPage() {
                     setNote(null);
                   }}
                 >
-                  keep the last note
+                  Keep the last note
                 </button>
               )}
               <button type="submit" className="btn-primary w-fit" disabled={!text.trim()}>
-                send feedback
+                Save note
               </button>
             </div>
           </form>

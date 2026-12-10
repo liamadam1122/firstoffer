@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { IconArrowRight, IconPin, IconUser } from "@/components/Icons";
 import { syncServerClock, serverNowISO } from "@/lib/clock";
 import {
   clearOnboardingDraft,
@@ -120,7 +122,7 @@ export default function AccountPage() {
   function shareLocation() {
     if (lock.current || locating.current) return;
     locating.current = true;
-    say("checking where you are…");
+    say("Finding where you are…");
     if (!navigator.geolocation) {
       locating.current = false;
       say("This browser won’t share where you are. Type the city.", true);
@@ -148,7 +150,7 @@ export default function AccountPage() {
         } catch {
           // coords are enough
         }
-        say("got it.");
+        say("Got it. Using your location.");
       },
       () => {
         locating.current = false;
@@ -245,7 +247,7 @@ export default function AccountPage() {
         return;
       }
       if (!isEmail(email)) {
-        say("Add an email we can put on your notes.", true);
+        say("Add the email you want employers to reply to.", true);
         return;
       }
     if (!phone.trim() || phone.replace(/\D/g, "").length < 7) {
@@ -268,7 +270,7 @@ export default function AccountPage() {
     return;
   }
   if (!isEmail(email)) {
-    say("Add an email we can put on your notes.", true);
+    say("Add the email you want employers to reply to.", true);
     return;
   }
   if (!phone.trim() || phone.replace(/\D/g, "").length < 7) {
@@ -276,11 +278,11 @@ export default function AccountPage() {
     return;
   }
     if (readDistance(howFar) == null || (unit !== "mi" && unit !== "km")) {
-      say("I need a number from 1 to 100, like 10, and miles or kilometers.", true);
+      say("Pick a distance from 1 to 100, like 10, and choose miles or kilometers.", true);
       return;
     }
     if (!labelStart && !geo) {
-      say("Type a city so I know where to look.", true);
+      say("Type a town or city so we know where to look.", true);
       return;
     }
     if (
@@ -333,7 +335,7 @@ export default function AccountPage() {
         label = (data.label || label).split(",")[0]?.trim() || label;
       } catch {
         if (gen !== saveGen.current || ac.signal.aborted) return;
-        say("I couldn’t look that city up.", true);
+        say("We couldn’t find that place. Check the spelling, or use your location.", true);
         lock.current = false;
         setBusy(false);
         return;
@@ -371,7 +373,7 @@ export default function AccountPage() {
     });
     if (gen !== saveGen.current || ac.signal.aborted) return;
     if (!saved) {
-      say("Type a city so I know where to look.", true);
+      say("Type a town or city so we know where to look.", true);
       lock.current = false;
       setBusy(false);
       return;
@@ -385,7 +387,7 @@ export default function AccountPage() {
   if (!hydrated) {
     return (
       <AppShell showNav={false}>
-        <p className="py-24 text-[var(--muted)]">loading…</p>
+        <p className="py-24 text-[var(--muted)]">Loading…</p>
       </AppShell>
     );
   }
@@ -407,17 +409,31 @@ export default function AccountPage() {
   return (
     <AppShell showNav={alreadyReady}>
       <form className="mx-auto flex w-full max-w-lg flex-1 flex-col" onSubmit={saveAccount}>
-        <h1 className="page-title">your account</h1>
-        <p className="page-lede mt-2">
+        <p className="eyebrow">
+          {alreadyReady ? "your account" : panel === "you" ? "step 1 of 2 · about you" : "step 2 of 2 · your search"}
+        </p>
+        <h1 className="page-title mt-2">
+          {alreadyReady ? (
+            "Your details"
+          ) : panel === "you" ? (
+            <>
+              First, <em>who’s applying?</em>
+            </>
+          ) : (
+            <>
+              Now, <em>where should we look?</em>
+            </>
+          )}
+        </h1>
+        <p className="page-lede mt-3">
           {showSearch && !showYou
-            ? "What you like, what you’ve done, and how far you’re willing to travel."
-            : "Name, email, phone, and a photo go on the notes you send."}
+            ? "What you like, what you’ve done, and how far you’ll travel. We use it to rank jobs and write your emails."
+            : "Your name, email and phone go at the bottom of every application, so employers can reach you."}
         </p>
 
         {!alreadyReady && (
           <>
-            <p className="eyebrow mt-4">{panel === "you" ? "1 of 2" : "2 of 2"}</p>
-            <div className="progress-track mt-2" aria-hidden="true">
+            <div className="progress-track mt-5" aria-hidden="true">
               <div
                 className="progress-fill"
                 style={{ width: panel === "you" ? "50%" : "100%" }}
@@ -428,8 +444,8 @@ export default function AccountPage() {
 
         {showYou && (
           <>
-            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-name">
-              full name
+            <label className="field-label mt-6" htmlFor="account-name">
+              Full name
             </label>
             <input
               id="account-name"
@@ -441,8 +457,8 @@ export default function AccountPage() {
               onChange={(event) => take(event.target.value, setName)}
             />
 
-            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-email">
-              email
+            <label className="field-label mt-6" htmlFor="account-email">
+              Email
             </label>
             <input
               id="account-email"
@@ -456,11 +472,11 @@ export default function AccountPage() {
               onChange={(event) => take(event.target.value, setEmail)}
             />
             <p className="mt-2 text-sm text-[var(--muted)]">
-              Notes and “from your account” use this address.
+              Applications are sent from this address.
             </p>
 
-            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-phone">
-              phone
+            <label className="field-label mt-6" htmlFor="account-phone">
+              Phone
             </label>
             <input
               id="account-phone"
@@ -471,20 +487,20 @@ export default function AccountPage() {
               autoComplete="tel"
               inputMode="tel"
               maxLength={40}
-              placeholder="a number they can text or call"
+              placeholder="A number they can text or call"
               onChange={(event) => take(event.target.value, setPhone)}
             />
 
             <div className="mt-5">
-              <p className="text-sm font-semibold text-[var(--ink)]">photo of you</p>
+              <p className="field-label">Photo (optional)</p>
               <p className="mt-1 text-sm text-[var(--muted)]">
-                Optional. Attach it in your mail app when you send.
+                Some places like to see who’s applying. You attach it yourself when you send.
               </p>
-              <div className="photo-slot mt-3">
+              <div className="photo-slot mt-3" data-filled={photo ? "true" : undefined}>
                 {photo ? (
                   <img src={photo} alt="your photo" />
                 ) : (
-                  <span className="text-sm text-[var(--muted)]">nothing here yet</span>
+                  <IconUser size={34} className="text-[var(--muted)]" />
                 )}
               </div>
               <button
@@ -492,7 +508,7 @@ export default function AccountPage() {
                 className="btn-ghost mt-4"
                 onClick={() => fileRef.current?.click()}
               >
-                {photo ? "change photo" : "add a photo"}
+                {photo ? "Change photo" : "Add a photo"}
               </button>
               <input
                 ref={fileRef}
@@ -514,20 +530,20 @@ export default function AccountPage() {
           <div className={alreadyReady ? "account-section" : "mt-2"}>
             {alreadyReady && (
               <>
-                <h2 className="font-display text-2xl font-semibold tracking-[-0.03em]">
-                  for the job search
+                <h2 className="font-display text-[1.7rem] font-bold tracking-[-0.03em]">
+                  Your search
                 </h2>
                 <p className="page-lede mt-2">
-                  What you like, what you’ve done, and how far you’re willing to travel.
+                  What you like, what you’ve done, and how far you’ll travel.
                 </p>
               </>
             )}
 
             <label
-              className={`${alreadyReady ? "mt-6" : "mt-6"} text-sm font-semibold text-[var(--ink)]`}
+              className="field-label mt-6 block"
               htmlFor="account-hobbies"
             >
-              what do you like doing?
+              What do you like doing?
             </label>
             <textarea
               id="account-hobbies"
@@ -535,15 +551,15 @@ export default function AccountPage() {
               className="field mt-2 min-h-28"
               value={hobbies}
               maxLength={500}
-              placeholder="baking, soccer"
+              placeholder="Baking, soccer, helping at my cousin’s shop…"
               onChange={(event) => take(event.target.value, setHobbies)}
             />
             {hobbyLine && !alert && (
               <p className="mt-2 text-sm text-[var(--muted)]">{hobbyLine}</p>
             )}
 
-            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-done">
-              what have you done so far?
+            <label className="field-label mt-6" htmlFor="account-done">
+              What have you done so far?
             </label>
             <textarea
               id="account-done"
@@ -551,15 +567,15 @@ export default function AccountPage() {
               className="field mt-2 min-h-32"
               value={done}
               maxLength={4000}
-              placeholder="a job, a class, or something you made"
+              placeholder="Babysitting, a school project, a summer job, a team you’re on…"
               onChange={(event) => take(event.target.value, setDone)}
             />
 
             <label
-              className="mt-5 text-sm font-semibold text-[var(--ink)]"
+              className="field-label mt-6"
               htmlFor="account-distance"
             >
-              how far can you travel for a job?
+              How far can you travel?
             </label>
             <input
               id="account-distance"
@@ -579,7 +595,7 @@ export default function AccountPage() {
                 aria-pressed={unit === "mi"}
                 onClick={() => setUnit("mi")}
               >
-                miles
+                Miles
               </button>
               <button
                 type="button"
@@ -588,12 +604,12 @@ export default function AccountPage() {
                 aria-pressed={unit === "km"}
                 onClick={() => setUnit("km")}
               >
-                kilometers
+                Kilometers
               </button>
             </div>
 
-            <label className="mt-5 text-sm font-semibold text-[var(--ink)]" htmlFor="account-city">
-              where are you?
+            <label className="field-label mt-6" htmlFor="account-city">
+              Where are you?
             </label>
             <input
               id="account-city"
@@ -601,12 +617,13 @@ export default function AccountPage() {
               className="field mt-2"
               value={city}
               maxLength={80}
-              placeholder="the city you’re in"
+              placeholder="Your town or city"
               autoComplete="address-level2"
               onChange={(event) => take(event.target.value, setCity)}
             />
             <button type="button" className="btn-ghost mt-4" onClick={shareLocation}>
-              use where I am
+              <IconPin size={18} />
+              Use my location
             </button>
           </div>
         )}
@@ -633,25 +650,42 @@ export default function AccountPage() {
                 say(null);
               }}
             >
-              back
+              Back
             </button>
           )}
           <button
             type="submit"
-            className="btn-primary min-w-44"
+            className="btn-pop min-w-44"
             disabled={
               !alreadyReady && panel === "you"
                 ? !canAdvanceYou
                 : !canSave
             }
           >
-            {busy
-              ? "saving…"
-              : !alreadyReady && panel === "you"
-                ? "next"
-                : "save and see jobs"}
+            {busy ? (
+              "Saving…"
+            ) : (
+              <>
+                {!alreadyReady && panel === "you"
+                  ? "Next"
+                  : alreadyReady
+                    ? "Save changes"
+                    : "Show me jobs"}
+                <IconArrowRight size={18} className="btn-arrow" />
+              </>
+            )}
           </button>
         </div>
+        {alreadyReady && (
+          <div className="account-section mt-12 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+            <Link href="/billing" className="btn-text">
+              Plan and billing
+            </Link>
+            <Link href="/feedback" className="btn-text">
+              Send feedback
+            </Link>
+          </div>
+        )}
       </form>
     </AppShell>
   );

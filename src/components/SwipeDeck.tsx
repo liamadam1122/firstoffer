@@ -1,9 +1,24 @@
 "use client";
 
-import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
-import { useRef, useState } from "react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useTransform,
+  type PanInfo,
+} from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Job } from "@/lib/job";
 import { outOfTen, type CardScore } from "@/lib/score";
+import {
+  IconClock,
+  IconExternal,
+  IconHeart,
+  IconMail,
+  IconPin,
+  IconUndo,
+  IconX,
+} from "./Icons";
 
 function cardPlace(location: string): string {
   const first = location.split(/[•|·]/)[0]?.split(",")[0]?.trim() ?? "";
@@ -11,166 +26,344 @@ function cardPlace(location: string): string {
   return first;
 }
 
+type Dir = "left" | "right";
+
 type Props = {
   jobs: Job[];
   onSkip: (job: Job) => void;
   onLike: (job: Job) => void;
+  /** Take back the last swipe. Return false when it couldn't be undone. */
+  onUndo?: (job: Job) => boolean;
   wantedIds?: string[];
   onWant?: (job: Job) => void;
   scoreFor?: (job: Job) => CardScore;
+  /** Keyboard shortcuts only fire while the deck is on screen. */
+  keyboard?: boolean;
+  /** Cards left, shown under the deck. */
+  remaining?: number;
   emptyTitle?: string;
   emptyBody?: string;
+  emptyAction?: React.ReactNode;
 };
+
+const SWIPE_DISTANCE = 120;
+const SWIPE_VELOCITY = 650;
 
 export function SwipeDeck({
   jobs,
   onSkip,
   onLike,
+  onUndo,
   wantedIds = [],
   onWant,
   scoreFor,
-  emptyTitle = "that’s the end of the pile",
-  emptyBody = "nothing else here for now.",
+  keyboard = true,
+  remaining,
+  emptyTitle = "That’s every job near you",
+  emptyBody = "New ones show up as places post them. Check back tomorrow.",
+  emptyAction,
 }: Props) {
-  const [exit, setExit] = useState<{ id: string; dir: "left" | "right" } | null>(
-    null,
-  );
-  const leaving = useRef(false);
+  // Direction the last card left in. Drives the exit animation of the card being removed.
+  const [leaving, setLeaving] = useState<Dir>("right");
+  const [last, setLast] = useState<{ job: Job; dir: Dir } | null>(null);
+  const [returning, setReturning] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const busy = useRef(false);
   const current = jobs[0];
 
-  function go(job: Job, dir: "left" | "right") {
-    if (leaving.current) return;
-    leaving.current = true;
-    setExit({ id: job.id, dir });
-    window.setTimeout(() => {
-      if (dir === "left") onSkip(job);
-      else onLike(job);
-      setExit(null);
-      leaving.current = false;
-    }, 180);
-  }
+  const flash = useCallback((text: string) => {
+    setToast(text);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
 
-  if (!current) {
-    return (
-      <div className="empty-state">
-        <p className="page-title">{emptyTitle}</p>
-        <p className="page-lede mt-3">{emptyBody}</p>
-      </div>
-    );
-  }
+  useEffect(
+    () => () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  const go = useCallback(
+    (job: Job, dir: Dir) => {
+      // One swipe per frame: a double-tap must not skip two cards.
+      if (busy.current) return;
+      busy.current = true;
+      window.requestAnimationFrame(() => {
+        busy.current = false;
+      });
+      setLeaving(dir);
+      setReturning(null);
+      setLast({ job, dir });
+      if (dir === "left") {
+        onSkip(job);
+        flash("Skipped");
+      } else {
+        onLike(job);
+        flash("Saved to your list");
+      }
+    },
+    [onLike, onSkip, flash],
+  );
+
+  const undo = useCallback(() => {
+    if (!last || !onUndo) return;
+    if (onUndo(last.job)) {
+      setReturning(last.job.id);
+      setLeaving(last.dir);
+      flash("Back on top");
+    } else {
+      flash("That one has a note now, so it stays saved");
+    }
+    setLast(null);
+  }, [last, onUndo, flash]);
+
+  useEffect(() => {
+    if (!keyboard) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) {
+        return;
+      }
+      if (event.key === "ArrowLeft" && current) {
+        event.preventDefault();
+        go(current, "left");
+      } else if (event.key === "ArrowRight" && current) {
+        event.preventDefault();
+        go(current, "right");
+      } else if ((event.key === "z" || event.key === "Backspace") && last) {
+        event.preventDefault();
+        undo();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [keyboard, current, last, go, undo]);
+
+  const visible = jobs.slice(0, 3);
 
   return (
     <div className="relative mx-auto flex w-full max-w-md flex-col">
-      <div className="relative">
-        <SwipeCard
-          job={current}
-          score={scoreFor?.(current) ?? null}
-          wanted={wantedIds.includes(current.id)}
-          exitDir={exit?.id === current.id ? exit.dir : null}
-          onSkip={() => go(current, "left")}
-          onLike={() => go(current, "right")}
-          onWant={() => onWant?.(current)}
-        />
+      <div className="relative grid min-h-[21rem] sm:min-h-[23rem]">
+        {!current && (
+          <motion.div
+            className="empty-state items-start [grid-area:1/1]"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <p className="eyebrow">all caught up</p>
+            <p className="page-title mt-2 text-[1.9rem]">{emptyTitle}</p>
+            <p className="page-lede mt-3">{emptyBody}</p>
+            {emptyAction ? <div className="mt-6">{emptyAction}</div> : null}
+          </motion.div>
+        )}
+
+        <AnimatePresence custom={leaving} initial={false}>
+          {visible
+            .map((job, depth) => (
+              <DeckCard
+                key={job.id}
+                job={job}
+                depth={depth}
+                returning={returning === job.id}
+                score={depth === 0 ? (scoreFor?.(job) ?? null) : null}
+                wanted={wantedIds.includes(job.id)}
+                onSkip={() => go(job, "left")}
+                onLike={() => go(job, "right")}
+                onWant={onWant ? () => onWant(job) : undefined}
+              />
+            ))
+            .reverse()}
+        </AnimatePresence>
       </div>
 
-      <div className="btn-pair mt-4 flex items-center gap-3 sm:mt-7">
+      <div className="mt-5 flex items-end justify-center gap-6 sm:mt-7">
         <button
           type="button"
-          onClick={() => go(current, "left")}
-          className="btn-ghost h-12 flex-1 text-sm"
-          aria-label="Not for me"
+          className="deck-btn"
+          onClick={() => current && go(current, "left")}
+          disabled={!current}
+          aria-label="Skip this job"
         >
-          not for me
+          <span className="deck-btn-face">
+            <IconX size={24} strokeWidth={2.4} />
+          </span>
+          Skip
         </button>
         <button
           type="button"
-          onClick={() => go(current, "right")}
-          className="btn-primary h-12 flex-[1.2] text-sm"
-          aria-label="More like this"
+          className="deck-btn"
+          data-tone="small"
+          onClick={undo}
+          disabled={!last || !onUndo}
+          aria-label="Undo last swipe"
         >
-          more like this
+          <span className="deck-btn-face">
+            <IconUndo size={18} />
+          </span>
+          Undo
+        </button>
+        <button
+          type="button"
+          className="deck-btn"
+          data-tone="save"
+          onClick={() => current && go(current, "right")}
+          disabled={!current}
+          aria-label="Save this job"
+        >
+          <span className="deck-btn-face">
+            <IconHeart size={28} strokeWidth={2.2} />
+          </span>
+          Save
         </button>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-4">
-        <a
-          href={current.sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-text text-sm"
-        >
-          {current.localPlace ? "open the map" : "open the posting"}
-        </a>
-          <p className="text-sm text-[var(--muted)]">or drag the card</p>
+
+      {remaining != null && remaining > 0 ? (
+        <p className="mt-4 text-center font-mono text-xs text-[var(--muted)]">
+          {remaining} {remaining === 1 ? "job" : "jobs"} left
+        </p>
+      ) : null}
+
+      <div className="mt-3 hidden items-center justify-center gap-4 text-xs text-[var(--muted)] sm:flex">
+        <span className="inline-flex items-center gap-1.5">
+          <kbd>←</kbd> skip
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <kbd>→</kbd> save
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <kbd>Z</kbd> undo
+        </span>
+      </div>
+
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] z-40 flex justify-center sm:bottom-8"
+        aria-live="polite"
+      >
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key={toast + (last?.job.id ?? "")}
+              className="toast pointer-events-auto"
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 500, damping: 34 }}
+            >
+              {toast}
+              {last && onUndo ? (
+                <button type="button" onClick={undo}>
+                  Undo
+                </button>
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
 }
 
-function SwipeCard({
+const exitVariants = {
+  exit: (dir: Dir) => ({
+    x: dir === "left" ? -560 : 560,
+    y: 40,
+    rotate: dir === "left" ? -22 : 22,
+    opacity: 0,
+    transition: { duration: 0.38, ease: [0.32, 0, 0.67, 0] as const },
+  }),
+};
+
+function DeckCard({
   job,
+  depth,
+  returning,
   score,
   wanted,
   onSkip,
   onLike,
   onWant,
-  exitDir,
 }: {
   job: Job;
+  depth: number;
+  returning: boolean;
   score: CardScore | null;
   wanted: boolean;
   onSkip: () => void;
   onLike: () => void;
-  onWant: () => void;
-  exitDir: "left" | "right" | null;
+  onWant?: () => void;
 }) {
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-200, 200], [-8, 8]);
-  const likeOpacity = useTransform(x, [40, 120], [0, 1]);
-  const nopeOpacity = useTransform(x, [-120, -40], [1, 0]);
+  const rotate = useTransform(x, [-260, 0, 260], [-14, 0, 14]);
+  const saveOpacity = useTransform(x, [24, 110], [0, 1]);
+  const skipOpacity = useTransform(x, [-110, -24], [1, 0]);
+  const saveScale = useTransform(x, [24, 110], [1.25, 1]);
+  const skipScale = useTransform(x, [-110, -24], [1, 1.25]);
+  const top = depth === 0;
+
+  function onDragEnd(_: unknown, info: PanInfo) {
+    if (info.offset.x > SWIPE_DISTANCE || info.velocity.x > SWIPE_VELOCITY) onLike();
+    else if (info.offset.x < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) onSkip();
+  }
 
   return (
-    <AnimatePresence>
-      <motion.div
-        key={job.id}
-        style={{ x, rotate }}
-        drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.85}
-        onDragEnd={(_, info) => {
-          if (info.offset.x > 150 || info.velocity.x > 900) onLike();
-          else if (info.offset.x < -150 || info.velocity.x < -900) onSkip();
-        }}
-        animate={
-          exitDir === "left"
-            ? { x: -420, opacity: 0, rotate: -12 }
-            : exitDir === "right"
-              ? { x: 420, opacity: 0, rotate: 12 }
-              : { x: 0, opacity: 1 }
-        }
-        transition={{ type: "spring", stiffness: 320, damping: 32 }}
-        className="relative cursor-grab active:cursor-grabbing"
-      >
-        <JobCardStatic
-          job={job}
-          score={score}
-          wanted={wanted}
-          onWant={onWant}
-        >
-          <motion.div
-            style={{ opacity: likeOpacity }}
-            className="pointer-events-none absolute bottom-24 left-4 border-2 border-[var(--ink)] bg-[var(--pop)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
-          >
-            yes
-          </motion.div>
-          <motion.div
-            style={{ opacity: nopeOpacity }}
-            className="pointer-events-none absolute bottom-24 right-4 border-2 border-[var(--ink)] bg-[var(--paper)] px-2 py-1 text-xs font-semibold text-[var(--ink)]"
-          >
-            no
-          </motion.div>
-        </JobCardStatic>
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      variants={exitVariants}
+      className={`relative [grid-area:1/1] ${top ? "cursor-grab touch-pan-y active:cursor-grabbing" : "pointer-events-none"}`}
+      style={{ x, rotate, zIndex: 10 - depth, transformOrigin: "50% 90%" }}
+      initial={
+        returning
+          ? { x: -40, y: -30, scale: 1.04, opacity: 0, rotate: -6 }
+          : { scale: 0.9, y: 28, opacity: 0 }
+      }
+      animate={{
+        scale: 1 - depth * 0.045,
+        y: depth * 14,
+        opacity: depth > 1 ? 0.55 : 1,
+        rotate: 0,
+        x: 0,
+      }}
+      exit="exit"
+      transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.9 }}
+      drag={top ? "x" : false}
+      dragSnapToOrigin
+      dragElastic={0.9}
+      onDragEnd={top ? onDragEnd : undefined}
+      whileDrag={{ scale: 1.02 }}
+      aria-hidden={top ? undefined : true}
+    >
+      <JobCardStatic job={job} score={score} wanted={wanted} onWant={top ? onWant : undefined}>
+        {top && (
+          <>
+            <motion.div
+              className="stamp stamp-save"
+              style={{ opacity: saveOpacity, scale: saveScale }}
+            >
+              Save
+            </motion.div>
+            <motion.div
+              className="stamp stamp-skip"
+              style={{ opacity: skipOpacity, scale: skipScale }}
+            >
+              Skip
+            </motion.div>
+          </>
+        )}
+      </JobCardStatic>
+    </motion.div>
+  );
+}
+
+function ScoreMeter({ value }: { value: number }) {
+  return (
+    <span className="score-meter" aria-hidden="true">
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} data-on={i < value} />
+      ))}
+    </span>
   );
 }
 
@@ -192,94 +385,134 @@ export function JobCardStatic({
   const [openId, setOpenId] = useState<string | null>(null);
   const open = openId === job.id;
   const help = score?.help ?? null;
+  const place = cardPlace(job.location) || "Nearby";
+  const total = score ? outOfTen(score.total) : null;
 
   return (
-    <article className="sample-card relative flex h-full min-h-[22rem] min-w-0 flex-col">
-      <div className="relative flex min-w-0 flex-1 flex-col gap-4 p-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="eyebrow">{cardPlace(job.location) || "nearby"}</p>
-          {job.travelLabel && (
-            <p className="font-mono text-sm font-semibold text-[var(--ink)]">
-              {job.travelLabel}
-            </p>
-          )}
+    <article className="sample-card relative flex min-h-[21rem] min-w-0 select-none flex-col sm:min-h-[23rem]">
+      {children}
+      <div className="sample-card-top">
+        <div className="flex items-center justify-between gap-3">
+          <p className="eyebrow inline-flex items-center gap-1.5 text-[var(--ink-soft)]">
+            <IconPin size={14} />
+            {place}
+          </p>
+          <div className="flex items-center gap-3">
+            {job.travelLabel && (
+              <p className="font-mono text-sm font-semibold text-[var(--ink)]">
+                {job.travelLabel}
+              </p>
+            )}
+            {!locked && (
+              <a
+                href={job.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid h-8 w-8 place-items-center rounded-full border-[1.5px] border-[var(--ink)] bg-[var(--panel)] text-[var(--ink)] transition-colors hover:bg-[var(--pop)]"
+                aria-label={job.localPlace ? `See ${job.company} on the map` : `Read the full posting from ${job.company}`}
+                title={job.localPlace ? "See it on the map" : "Read the full posting"}
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <IconExternal size={15} />
+              </a>
+            )}
+          </div>
         </div>
-        {help ? <p className="help-line">{help}</p> : null}
-        {job.localPlace ? (
-          <p className="notice text-sm leading-snug">
-            No public help-wanted poster found. Nearby place that might hire — ask
-            them.
+        <h2 className="break-anywhere mt-2.5 font-display text-[1.75rem] font-bold leading-[0.98] text-[var(--ink)] sm:mt-3 sm:text-[2rem]">
+          {job.company}
+        </h2>
+        {job.title && job.title !== job.company ? (
+          <p className="break-anywhere mt-2 text-[1.02rem] font-semibold leading-snug text-[var(--ink-soft)]">
+            {job.title}
           </p>
         ) : null}
-        {children}
-        <div className="card-title min-w-0">
-          <h2 className="break-anywhere font-display text-[1.7rem] font-semibold leading-none text-[var(--ink)]">
-            {job.company}
-          </h2>
-          {job.title && job.title !== job.company ? (
-            <h3 className="break-anywhere mt-2 text-[1.05rem] font-semibold leading-snug text-[var(--ink)]">
-              {job.title}
-            </h3>
-          ) : null}
-        </div>
-        {score && (
-          <div className="flex items-baseline gap-3">
-            <p className="score-num text-[1.25rem]" data-score={outOfTen(score.total)}>
-              {outOfTen(score.total)}/10
-            </p>
-            <button
-              type="button"
-              className="scores-btn"
-              aria-expanded={open}
-              aria-controls={`score-${job.id}`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                setOpenId(open ? null : job.id);
-              }}
-            >
-              why this number
-            </button>
-          </div>
-        )}
-        {score && open && (
-          <ul id={`score-${job.id}`} className="score-parts">
-            <li>how it fits {outOfTen(score.fit)}/10</li>
-            <li>pay {score.pay == null ? "isn’t listed" : `${outOfTen(score.pay)}/10`}</li>
-            <li>how close {score.distance == null ? "—" : `${outOfTen(score.distance)}/10`}</li>
-          </ul>
-        )}
-        <div className={locked ? "select-none blur-[2px]" : ""}>
+      </div>
+
+      <div className="relative flex min-w-0 flex-1 flex-col gap-3.5 px-5 pb-4 pt-5 sm:gap-4 sm:px-6 sm:pb-5 sm:pt-6">
+        {help ? <p className="help-line">{help}</p> : null}
+        {job.localPlace ? (
+          <p className="notice py-2! text-sm leading-snug">
+            <span className="sm:hidden">No job ad online. A nearby spot that may be hiring.</span>
+            <span className="hidden sm:inline">
+              No help-wanted ad online. This is a nearby spot that may be hiring: walk in
+              or send a short note.
+            </span>
+          </p>
+        ) : null}
+
+        <div className={`flex flex-col gap-3 ${locked ? "select-none blur-[3px]" : ""}`}>
           {job.payBand ? (
-            <p className="pay-stamp break-anywhere">{job.payBand}</p>
+            <p>
+              <span className="pay-stamp break-anywhere">{job.payBand}</span>
+            </p>
           ) : null}
           {job.effort && (
-            <p className="break-anywhere mt-3 text-base font-semibold leading-snug text-[var(--ink)]">
+            <p className="break-anywhere inline-flex items-start gap-2 text-[0.98rem] font-semibold leading-snug text-[var(--ink)]">
+              <IconClock size={18} className="mt-0.5 shrink-0 text-[var(--muted)]" />
               {job.effort}
             </p>
           )}
         </div>
-        {onWant && (
-          <button
-            type="button"
-            className="btn-primary mt-auto w-full"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onWant();
-            }}
-          >
-            {wanted ? "the note’s ready" : "write a note"}
-          </button>
+
+        {score && total != null && (
+          <div>
+            <div className="flex items-center gap-3">
+              <p className="score-num text-[1.15rem]" data-score={total}>
+                {total}/10
+              </p>
+              <ScoreMeter value={total} />
+              <button
+                type="button"
+                className="scores-btn ml-auto"
+                aria-expanded={open}
+                aria-controls={`score-${job.id}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setOpenId(open ? null : job.id);
+                }}
+              >
+                {open ? "hide" : "why this score?"}
+              </button>
+            </div>
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.ul
+                  id={`score-${job.id}`}
+                  className="score-parts overflow-hidden"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <li className="pt-2">Fits what you like: {outOfTen(score.fit)}/10</li>
+                  <li>Pay: {score.pay == null ? "not listed" : `${outOfTen(score.pay)}/10`}</li>
+                  <li>
+                    Distance: {score.distance == null ? "unknown" : `${outOfTen(score.distance)}/10`}
+                  </li>
+                </motion.ul>
+              )}
+            </AnimatePresence>
+          </div>
         )}
-      </div>
-      {locked && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,var(--paper))] p-5">
-          <p className="text-sm font-semibold text-[var(--ink)]">
-            the free ones are done. weekly or monthly keeps going
-          </p>
+
+        <div className="mt-auto pt-1">
+          {onWant && (
+            <button
+              type="button"
+              className="btn-primary w-full"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onWant();
+              }}
+            >
+              <IconMail size={18} />
+              {wanted ? "Open your email" : "Write my application"}
+            </button>
+          )}
         </div>
-      )}
+      </div>
     </article>
   );
 }

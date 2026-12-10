@@ -34,7 +34,7 @@ export default function ResumePage() {
   if (!hydrated || !state.profile) {
     return (
       <AppShell showNav={false}>
-        <p className="py-24 text-[var(--muted)]">loading…</p>
+        <p className="py-24 text-[var(--muted)]">Loading…</p>
       </AppShell>
     );
   }
@@ -43,23 +43,23 @@ export default function ResumePage() {
     <AppShell showNav={false}>
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col py-8 sm:ml-0">
         <p className="text-base font-semibold text-[var(--ink)]">
-          hey {state.profile.name.split(" ")[0]}
+          Hey {state.profile.name.split(" ")[0]}
         </p>
-        <h1 className="page-title mt-3">paste what you’ve done</h1>
+        <h1 className="page-title mt-3">Paste what you’ve done</h1>
         <p className="page-lede mt-4">
-          Paste the messy version. It goes in the note.
+          The messy version is fine. We pick out what fits each job.
         </p>
 
         <textarea
           className="field mt-8 min-h-[18rem] resize-y font-mono text-[0.9rem] leading-relaxed"
-          placeholder="paste it here…"
+          placeholder="Paste it here…"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
 
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <Link href="/account" className="btn-text text-sm">
-            edit account
+            Edit account
           </Link>
         </div>
 
@@ -81,7 +81,7 @@ export default function ResumePage() {
               router.push("/stack");
             }}
           >
-            see the jobs
+            See the jobs
           </button>
         </div>
       </div>

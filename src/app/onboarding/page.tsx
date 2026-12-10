@@ -14,7 +14,7 @@ export default function OnboardingRedirectPage() {
 
   return (
     <AppShell showNav={false}>
-      <p className="py-24 text-[var(--muted)]">opening account…</p>
+      <p className="py-24 text-[var(--muted)]">Opening your account…</p>
     </AppShell>
   );
 }

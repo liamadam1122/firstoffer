@@ -9,7 +9,7 @@ export default function StackPage() {
     <Suspense
       fallback={
         <AppShell>
-          <p className="py-24 text-[var(--muted)]">loading stack…</p>
+          <p className="py-24 text-[var(--muted)]">Loading your jobs…</p>
         </AppShell>
       }
     >

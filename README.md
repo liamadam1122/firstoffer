@@ -8,8 +8,9 @@ too lazy to start searching? **firstoffer** is a deck of first jobs — supermar
 2. **Form** — what you like, what you’ll do, how much, how far, and a city or your location
 3. **Swipe** — paid in-person first jobs (cafe, retail, server, similar) and matching help-wanted posts within the miles or kilometers they set, from wherever they are
 4. **Email** — Want this one? writes a formal application with only experience that fits that job, plus bracket blanks to fill. Open in your email sends it from their signed-in account. The “to” address comes from the posting or company site when one is public
-5. **Saved** — jobs you marked more like this
-5. **Paid** — Stripe Checkout weekly ($4) / monthly ($12) after the free cards
+5. **Saved** — jobs you saved, with a status for each
+6. **Paid-only** — one plan, $5/month via Stripe Checkout. Without it you get a 3-card preview from the far edge of your distance and a count of the rest
+7. **Never an empty deck** — when job ads are thin, nearby cafés, bars, restaurants, shops and hotels from OpenStreetMap (Overpass) fill it, labeled as places that may be hiring, never as job ads
 
 ## run locally
 
@@ -32,11 +33,11 @@ open [http://localhost:3000](http://localhost:3000)
 
 ## Stripe
 
-1. Create a Stripe account + two recurring Prices (weekly + monthly)
+1. Create a Stripe account + one recurring Price: **$5.00 USD / month** (checkout refuses any other amount)
 2. Put keys in `.env.local` (see `.env.example`)
-3. `STRIPE_SECRET_KEY`, `STRIPE_PRICE_WEEKLY`, `STRIPE_PRICE_MONTHLY`, `APP_URL`
+3. `STRIPE_SECRET_KEY`, `STRIPE_PRICE_MONTHLY`, `APP_URL` (`STRIPE_PRICE_WEEKLY` only matters for anyone still on the old $4/week plan)
 4. Optional webhook: point to `/api/billing/webhook` with `STRIPE_WEBHOOK_SECRET`
-5. Without keys, the paywall says Stripe isn’t connected and does not mark a plan paid
+5. Without keys, the paywall says payments aren’t switched on and nobody can open the deck. Use Stripe test keys and the card `4242 4242 4242 4242` to get in while testing
 
 ## stack
 
