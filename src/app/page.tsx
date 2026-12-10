@@ -231,6 +231,9 @@ export default function HomePage() {
         <footer className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-6 text-sm text-[var(--muted)]">
           <p>firstoffer · made for first jobs</p>
           <div className="flex gap-5">
+            <Link href="/download" className="hover:text-[var(--ink)]">
+              Get the app
+            </Link>
             <Link href="/billing" className="hover:text-[var(--ink)]">
               Plan
             </Link>
