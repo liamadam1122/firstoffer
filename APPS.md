@@ -16,8 +16,7 @@ to the newest files (`…/releases/latest/download/<file>`).
 
 ## Make a release (the normal way)
 
-1. **Once:** set the site address. Repo **Settings → Secrets and variables → Actions → Variables → New repository variable**  
-   Name `FIRSTOFFER_URL`, value the live https address, e.g. `https://firstoffer.example`.
+1. The apps open the live site, **https://firstoffer.vercel.app**. To move them to your own domain later, add the repo variable `FIRSTOFFER_URL` (Settings → Secrets and variables → Actions → Variables) and make a new release.
 2. Bump `"version"` in `package.json` (e.g. `0.3.0`), merge to `main`.
 3. **Releases → Draft a new release**, tag `v0.3.0` (must match `vX.Y.Z`), **Publish**.
 4. The **Apps** workflow builds everything (about 15 minutes) and attaches the four files to that release.
