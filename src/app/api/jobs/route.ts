@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readUnit, toKm, type DistanceUnit } from "@/lib/distance";
-import { FREE_BROWSE_CARDS, PAID_NEARBY_RADIUS_KM } from "@/lib/entitlements";
+import { PAID_NEARBY_RADIUS_KM, previewCount } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
 import { resolvePaidAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
@@ -42,13 +42,29 @@ export async function GET(req: Request) {
     unit,
   });
 
+  const all = payload.jobs;
+  // Unpaid: a few real cards from the far edge of their distance. Nearby places go
+  // first so actual job ads and the closest spots stay behind the plan.
   const jobs = access.paid
-    ? payload.jobs
-    : payload.jobs.slice(0, FREE_BROWSE_CARDS);
+    ? all
+    : [...all]
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.localPlace)) - Number(Boolean(a.localPlace)) ||
+            (b.distanceKm ?? 0) - (a.distanceKm ?? 0),
+        )
+        .slice(0, previewCount(all.length));
+  const shown = new Set(jobs.map((job) => job.id));
+  const hidden = all.filter((job) => !shown.has(job.id));
 
   return NextResponse.json({
     ...payload,
     jobs,
+    preview: !access.paid,
+    /** Cards that exist near them but stay behind the plan. Never invented. */
+    locked: hidden.length,
+    /** How many of the locked cards are nearby places rather than job ads. */
+    lockedPlaces: hidden.filter((job) => job.localPlace).length,
     paid: access.paid,
     plan: access.plan,
   });

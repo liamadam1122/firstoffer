@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
 import type {
@@ -373,13 +373,22 @@ export function useAppState(): AppState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
+function subscribeNever() {
+  return () => {};
+}
+
+function hydratedSnapshot() {
+  ensureHydrated();
+  return true;
+}
+
+function serverHydratedSnapshot() {
+  return false;
+}
+
+/** False during SSR and hydration, true once the browser state is readable. */
 export function useHasHydrated() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    ensureHydrated();
-    setReady(true);
-  }, []);
-  return ready;
+  return useSyncExternalStore(subscribeNever, hydratedSnapshot, serverHydratedSnapshot);
 }
 
 export function setProfile(profile: Profile): boolean {
@@ -460,6 +469,32 @@ export function skipJob(jobId: string, job?: Job) {
       jobCatalog,
     };
   });
+}
+
+/**
+ * Take back the last swipe on a job. A save that already has a written note
+ * or a status past "ready" stays, because that is real work, not a misswipe.
+ */
+export function undoSwipe(jobId: string): boolean {
+  let undone = false;
+  commit((latest) => {
+    const skipped = latest.skippedIds.includes(jobId);
+    const app = latest.applications.find((item) => item.jobId === jobId);
+    const hasNote = latest.wanted.some((item) => item.jobId === jobId);
+    const dropApp = Boolean(app && app.status === "ready" && !hasNote);
+    if (!skipped && !dropApp) return latest;
+    undone = true;
+    return {
+      ...latest,
+      skippedIds: skipped
+        ? latest.skippedIds.filter((id) => id !== jobId)
+        : latest.skippedIds,
+      applications: dropApp
+        ? latest.applications.filter((item) => item.jobId !== jobId)
+        : latest.applications,
+    };
+  });
+  return undone;
 }
 
 export function rightSwipeJob(jobId: string, docs: TailoredDocs, job?: Job) {
@@ -544,24 +579,15 @@ export function setBilling(billing: BillingState): boolean {
   }));
 }
 
+/**
+ * Clear saved jobs, emails and answers. The plan and the browser id that owns it
+ * stay, so a paying user is never locked out by tidying up.
+ */
 export function resetAppState() {
-  commit(() => ({
+  commit((latest) => ({
     ...EMPTY_STATE,
-    clientRef: newClientRef(),
+    billing: latest.billing,
+    clientRef: latest.clientRef || newClientRef(),
     unlockDay: todayKey(),
   }));
-}
-
-export function useAppActions() {
-  return {
-    setProfile: useCallback(setProfile, []),
-    updateResume: useCallback(updateResume, []),
-    skipJob: useCallback(skipJob, []),
-    rightSwipeJob: useCallback(rightSwipeJob, []),
-    updateApplicationStatus: useCallback(updateApplicationStatus, []),
-    updateApplicationDocs: useCallback(updateApplicationDocs, []),
-    resetAppState: useCallback(resetAppState, []),
-    setBilling: useCallback(setBilling, []),
-    setGeo: useCallback(setGeo, []),
-  };
 }

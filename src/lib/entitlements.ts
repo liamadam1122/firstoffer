@@ -1,13 +1,25 @@
-/** Felt-value entitlements — free hooks you, paid buys the useful bits. */
+/**
+ * firstoffer is paid-only. Without a plan you get a 3-card preview from the
+ * edge of your distance and a count of the rest, never the full deck.
+ */
 
-/** How many role cards free users can browse before the stack nudges upgrade. */
-export const FREE_BROWSE_CARDS = 6;
+/** Cards an unpaid browser can open. Paid-only app: none beyond the preview. */
+export const FREE_BROWSE_CARDS = 0;
+/**
+ * Free preview: real cards, taken from the far edge of their travel distance.
+ * The close, convenient ones stay behind the plan. Never more than half the deck.
+ */
+export const FREE_PREVIEW_CARDS = 3;
+
+export function previewCount(total: number): number {
+  return Math.max(0, Math.min(FREE_PREVIEW_CARDS, Math.floor(total / 2)));
+}
 /** Doc unlocks (right-swipes that generate checklist/docs) per day on free. */
 export const FREE_DAILY_UNLOCKS = 3;
 /** Tracker rows visible before paywall on free. */
 export const FREE_TRACKER_VISIBLE = 3;
 /** Nearby cards shown in the clear preview on free (rest blurred). */
-export const FREE_NEARBY_PREVIEW = 2;
+export const FREE_NEARBY_PREVIEW = 0;
 export const FREE_NEARBY_RADIUS_KM = 25;
 export const PAID_NEARBY_RADIUS_KM = 120;
 
@@ -55,17 +67,20 @@ export function entitlementsFor(
   };
 }
 
+/** The one plan the app sells. Must match PLAN_CENTS.monthly in lib/stripe. */
+export const PLAN_PRICE_LABEL = "$5";
+
 export const PLAN_COPY = {
   weekly: {
-    label: "weekly",
-    blurb: "the rest of the jobs for 7 days",
+    label: "Weekly",
+    blurb: "Every job near you for 7 days",
     amountLabel: "$4 / week",
-    outcome: "more jobs this week, and the full saved list",
+    outcome: "every job near you this week, and your whole saved list",
   },
   monthly: {
-    label: "monthly",
-    blurb: "the rest of the jobs for the month",
-    amountLabel: "$12 / month",
-    outcome: "the rest of the jobs and the full saved list",
+    label: "Monthly",
+    blurb: "Every job near you. Cancel anytime.",
+    amountLabel: `${PLAN_PRICE_LABEL} / month`,
+    outcome: "every job near you, and your whole saved list",
   },
 } as const;

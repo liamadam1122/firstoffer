@@ -1,9 +1,12 @@
 "use client";
 
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { IconArrowRight, IconLock, IconMail } from "@/components/Icons";
+import { Paywall } from "@/components/Paywall";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
@@ -16,6 +19,7 @@ import {
   saveWantedEmail,
   setProfile,
   skipJob,
+  undoSwipe,
   useAppState,
   useHasHydrated,
 } from "@/lib/store";
@@ -92,6 +96,7 @@ function EmailForm({
   onChange,
   onFromEmail,
   onSend,
+  onBack,
 }: {
   draft: WantedEmail | null;
   profile: Profile | null;
@@ -101,6 +106,7 @@ function EmailForm({
   onChange: (next: WantedEmail) => void;
   onFromEmail: (email: string) => void;
   onSend: () => void;
+  onBack: () => void;
 }) {
   const [fromEmail, setFromEmail] = useState(profile?.email || "");
   useEffect(() => {
@@ -111,39 +117,61 @@ function EmailForm({
 
   if (!draft) {
     return (
-      <div className="empty-state">
-        <p className="page-title">no email yet</p>
+      <div className="empty-state items-start">
+        <span className="grid h-12 w-12 place-items-center rounded-full border-[1.5px] border-[var(--ink)] bg-[var(--pop)]">
+          <IconMail size={22} />
+        </span>
+        <p className="page-title mt-4">No emails yet</p>
         <p className="page-lede mt-3">
-          Hit write a note on a job. A formal draft shows up here for you to finish
-          and open in your email.
+          Tap “Write my application” on a job you like. We’ll draft a proper email for
+          you to finish here.
         </p>
+        <button type="button" className="btn-primary mt-6 w-fit" onClick={onBack}>
+          Back to the jobs
+        </button>
       </div>
     );
   }
 
+  const totalBlanks = LETTER_BLANKS.length;
+  const filled = LETTER_BLANKS.filter((blank) => !draft.body.includes(blank.token)).length;
+
   return (
     <form
-      className="email-form mx-auto flex w-full max-w-md flex-col gap-4"
+      className="email-form mx-auto flex w-full max-w-xl flex-col gap-5"
       onSubmit={(event) => event.preventDefault()}
     >
-      <p className="page-lede">
-        This draft only keeps experience that fits the job. Fill every{" "}
-        <span className="blank-mark">[bracket]</span>, then open it in your email.
-      </p>
+      <div>
+        <p className="page-lede">
+          We only kept the experience that fits this job. Fill in each{" "}
+          <span className="blank-mark">[bracket]</span>, then send it from your own email.
+        </p>
+      </div>
 
       {missing.length > 0 && (
         <p className="notice">
-          You haven’t added{" "}
+          Your account is missing{" "}
           {missing.length === 1
             ? missing[0]
-            : `${missing.slice(0, -1).join(", ")} or ${missing.at(-1)}`}{" "}
-          yet.
+            : `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`}
+          . Add it once and every email gets it.
         </p>
       )}
 
       <div className="blank-guide" aria-label="Parts to fill in">
-        <p className="text-sm font-semibold text-[var(--ink)]">Fill these in</p>
-        <ul className="mt-2 space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-bold text-[var(--ink)]">Fill these in</p>
+          <p className="font-mono text-xs font-semibold text-[var(--ink-soft)]">
+            {filled}/{totalBlanks} done
+          </p>
+        </div>
+        <div className="progress-track mt-2" aria-hidden="true">
+          <div
+            className="progress-fill"
+            style={{ width: `${totalBlanks ? (filled / totalBlanks) * 100 : 100}%` }}
+          />
+        </div>
+        <ul className="mt-3 space-y-2.5">
           {LETTER_BLANKS.map((blank) => {
             const open = draft.body.includes(blank.token);
             return (
@@ -151,21 +179,21 @@ function EmailForm({
                 <span className={open ? "blank-mark" : "blank-done"}>
                   {open ? blank.token : `✓ ${blank.label}`}
                 </span>
-                <span className="mt-0.5 block text-[var(--muted)]">{blank.hint}</span>
+                {open ? (
+                  <span className="mt-0.5 block text-[var(--muted)]">{blank.hint}</span>
+                ) : null}
               </li>
             );
           })}
         </ul>
         {blanks.length > 0 && (
-          <p className="mt-3 text-sm text-[var(--muted)]">
-            Still open: {blanks.join(", ")}.
-          </p>
+          <p className="mt-3 text-sm text-[var(--muted)]">Still open: {blanks.join(", ")}.</p>
         )}
       </div>
 
       <div>
-        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-from">
-          from your account
+        <label className="field-label" htmlFor="email-from">
+          From (your email)
         </label>
         <input
           id="email-from"
@@ -186,39 +214,47 @@ function EmailForm({
       </div>
 
       <div>
-        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-to">
-          to
+        <label className="field-label" htmlFor="email-to">
+          To
         </label>
         <input
           id="email-to"
           className="field mt-2"
           value={draft.to}
-          autoComplete="email"
+          autoComplete="off"
+          placeholder={looking ? "Looking for their email…" : "their hiring email"}
           onChange={(event) =>
             onChange({ ...draft, to: event.target.value, sentAt: undefined })
           }
         />
         {looking && (
-          <p className="mt-2 text-sm text-[var(--muted)]">Looking for an email on the posting…</p>
+          <p className="loading-line mt-2 text-sm" role="status">
+            <span className="loading-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            Checking the posting and their website for an email…
+          </p>
         )}
         {draft.foundOn && (
           <p className="mt-2 break-anywhere text-sm text-[var(--muted)]">
-            This address is on{" "}
+            Found on{" "}
             <a
               href={draft.foundOn}
               target="_blank"
               rel="noopener noreferrer"
               className="underline underline-offset-2"
             >
-              their site
+              their website
             </a>
             .
           </p>
         )}
       </div>
       <div>
-        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-subject">
-          subject
+        <label className="field-label" htmlFor="email-subject">
+          Subject
         </label>
         <textarea
           id="email-subject"
@@ -231,21 +267,16 @@ function EmailForm({
         />
       </div>
       <div>
-        <label className="text-sm font-semibold text-[var(--ink)]" htmlFor="email-body">
-          email
+        <label className="field-label" htmlFor="email-body">
+          Email
         </label>
-        <p className="mt-2 text-sm text-[var(--muted)]">
-          Replace each <span className="blank-mark">[bracket]</span> with your own
-          words. Unrelated hobbies are already left out.
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Swap each <span className="blank-mark">[bracket]</span> for your own words.
+          {profile?.photo ? " Attach your photo in your mail app if you want to include it." : ""}
         </p>
-        {profile?.photo ? (
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Attach your photo in your mail app if you want it on the letter.
-          </p>
-        ) : null}
         <textarea
           id="email-body"
-          className="field mt-2 min-h-64"
+          className="field mt-2 min-h-64 font-[450]"
           style={{ height: emailBoxHeight(draft.body) }}
           value={draft.body}
           onChange={(event) =>
@@ -261,11 +292,19 @@ function EmailForm({
       <div className="send-bar">
         <button
           type="button"
-          className="btn-primary w-full sm:w-fit"
+          className="btn-pop w-full sm:w-fit"
           disabled={looking || sending}
           onClick={onSend}
         >
-          {sending ? "opening your email…" : "open in your email"}
+          {sending ? (
+            "Opening your email…"
+          ) : (
+            <>
+              <IconMail size={18} />
+              {draft.sentAt ? "Open in my email again" : "Open in my email"}
+              <IconArrowRight size={18} className="btn-arrow" />
+            </>
+          )}
         </button>
       </div>
     </form>
@@ -293,10 +332,15 @@ export function StackScreen() {
   const hydrated = useHasHydrated();
   const state = useAppState();
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [note, setNote] = useState("looking…");
+  const [note, setNote] = useState("Looking for jobs…");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [locked, setLocked] = useState(0);
+  const [lockedPlaces, setLockedPlaces] = useState(0);
+  const [forceLocked, setForceLocked] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [tab, setTab] = useState<"swipe" | "email">("swipe");
   const [emailJobId, setEmailJobId] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
@@ -344,7 +388,7 @@ export function StackScreen() {
     setReady(false);
     setError(null);
     const where = profile.locationPref ? cityName(profile.locationPref) : "";
-    setNote(where ? `looking in ${where}…` : "looking…");
+    setNote(where ? `Looking for jobs near ${where}…` : "Looking for jobs…");
     (async () => {
       try {
         const res = await fetchRetry(`/api/jobs?${params}`, { signal: ac.signal }, 20000);
@@ -352,6 +396,9 @@ export function StackScreen() {
           jobs?: Job[];
           note?: string;
           error?: string;
+          locked?: number;
+          lockedPlaces?: number;
+          paid?: boolean;
         };
         if (cancelled) return;
         if (!res.ok) {
@@ -362,6 +409,11 @@ export function StackScreen() {
         setJobs(data.jobs || []);
         rememberJobs(data.jobs || []);
         setNote(data.note || "");
+        setLocked(typeof data.locked === "number" && data.locked > 0 ? data.locked : 0);
+        setLockedPlaces(
+          typeof data.lockedPlaces === "number" && data.lockedPlaces > 0 ? data.lockedPlaces : 0,
+        );
+        setPaid(Boolean(data.paid));
       } catch {
         if (cancelled) return;
         setJobs([]);
@@ -420,7 +472,13 @@ export function StackScreen() {
       });
   }, [jobs, seen, profile, likedTags, skippedTags]);
 
-  const queue = ranked;
+  // An undone card goes back on top, wherever the ranking would put it.
+  const queue = useMemo(() => {
+    if (!pinnedId) return ranked;
+    const pinned = ranked.find((job) => job.id === pinnedId);
+    if (!pinned) return ranked;
+    return [pinned, ...ranked.filter((job) => job.id !== pinnedId)];
+  }, [ranked, pinnedId]);
 
   const wantedIds = useMemo(
     () => state.wanted.map((item) => item.jobId),
@@ -483,6 +541,7 @@ export function StackScreen() {
               sourceUrl: job.sourceUrl,
               company: job.company,
               clientRef: readAppState().clientRef,
+              sessionId: readAppState().billing.sessionId,
             }),
           },
           45000,
@@ -570,14 +629,14 @@ export function StackScreen() {
     if (!draft || !emailJob || !profile) return;
     setMailNote(null);
     if (!isEmail(profile.email || "")) {
-      setMailNote("Add your email under “from your account” first.");
+      setMailNote("Add your email in the “From” box first.");
       return;
     }
     const body = withEmailInBody(draft.body, profile.email || "");
     const left = openBlanks(body);
     if (left.length) {
       setMailNote(
-        `Fill the brackets first: ${left.join(", ")}. Then open it in your email.`,
+        `Fill in the brackets first: ${left.join(", ")}.`,
       );
       return;
     }
@@ -605,7 +664,7 @@ export function StackScreen() {
       setMailNote(
         hasTo
           ? "Your email app should open with this letter."
-          : "Your email app should open. Add their address there — none was public on the posting.",
+          : "Your email app should open. Add their address there, because none was public on the posting.",
       );
     } catch {
       setMailNote("I couldn’t open your email app. Copy the letter and send it yourself.");
@@ -617,47 +676,71 @@ export function StackScreen() {
   if (!hydrated || !profile || !profileReady(profile)) {
     return (
       <AppShell>
-        <p className="py-24 text-[var(--muted)]">loading…</p>
+        <DeckSkeleton />
       </AppShell>
     );
   }
 
+  const where = profile.locationPref ? cityName(profile.locationPref) : "you";
+  const reach =
+    profile.maxDistance && profile.distanceUnit
+      ? `${profile.maxDistance} ${profile.distanceUnit === "mi" ? "mi" : "km"}`
+      : "";
+  const firstName = profile.name.trim().split(/\s+/)[0] || "";
+  const draftCount = state.wanted.filter((item) => !item.sentAt).length;
+  // Unpaid: swipe the free preview first, then the paywall with the real count.
+  const showLocked = ready && !error && !paid && (queue.length === 0 || forceLocked);
+  const showPreview = ready && !error && !paid && !showLocked;
+
   return (
     <AppShell>
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-[var(--ink)]">{profile.name}</p>
-          <h1 className="page-title break-anywhere mt-1 text-[1.7rem] sm:text-[2.1rem]">
-            {profile?.locationPref ? cityName(profile.locationPref) : "swipe"}
+      <div className="mb-4 flex items-end justify-between gap-3 sm:mb-6">
+        <div className="min-w-0">
+          <p className="eyebrow hidden flex-wrap items-center gap-x-2 sm:flex">
+            <span>{firstName ? `Hi ${firstName}` : "Your jobs"}</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <Link href="/account" className="hidden underline sm:inline decoration-[var(--line-strong)] underline-offset-2 hover:text-[var(--ink)]">
+              change area
+            </Link>
+          </p>
+          <h1 className="page-title break-anywhere text-[1.6rem] sm:mt-1 sm:text-[2.3rem]">
+            {where}
+            {reach ? (
+              <span className="ml-2 align-middle font-mono text-[0.8rem] font-medium tracking-[-0.02em] text-[var(--muted)] sm:text-[0.95rem]">
+                {reach}
+              </span>
+            ) : null}
           </h1>
         </div>
-        <Link href="/account" className="btn-text shrink-0 text-sm">
-          edit account
-        </Link>
+        {paid && (
+          <div className="mode-tabs isolate shrink-0" role="tablist" aria-label="Jobs or application emails">
+            {(["swipe", "email"] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="mode-tab"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+              >
+                {tab === id && (
+                  <motion.span
+                    layoutId="mode-tab-pill"
+                    className="mode-tab-pill"
+                    transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                  />
+                )}
+                {id === "swipe" ? "Jobs" : "Emails"}
+                {id === "email" && draftCount > 0 ? (
+                  <span className="count-badge">{draftCount}</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="mode-tabs mb-5" role="tablist" aria-label="Swipe or email">
-        <button
-          type="button"
-          className="mode-tab"
-          role="tab"
-          aria-selected={tab === "swipe"}
-          onClick={() => setTab("swipe")}
-        >
-          swipe
-        </button>
-        <button
-          type="button"
-          className="mode-tab"
-          role="tab"
-          aria-selected={tab === "email"}
-          onClick={() => setTab("email")}
-        >
-          email
-        </button>
-      </div>
-
-      {tab === "email" && (
+      {tab === "email" && paid && (
         <EmailForm
           draft={openDraft}
           profile={profile}
@@ -684,51 +767,275 @@ export function StackScreen() {
           }}
           onFromEmail={saveFromEmail}
           onSend={() => void sendOpenLetter()}
+          onBack={() => setTab("swipe")}
         />
       )}
 
       {tab === "swipe" && !ready && (
-        <p className="text-[var(--muted)]">{note || "looking…"}</p>
+        <div>
+          <DeckSkeleton />
+          <p className="loading-line mt-6 w-full justify-center text-sm" role="status">
+            <span className="loading-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            {note || "Looking for jobs…"}
+          </p>
+        </div>
       )}
 
-      {tab === "swipe" && ready && error && (
-        <div className="empty-state">
-          <p className="page-title">couldn’t load the jobs</p>
+      {ready && error && (
+        <div className="empty-state items-start">
+          <p className="eyebrow">something went wrong</p>
+          <p className="page-title mt-2">Couldn’t load the jobs</p>
           <p className="page-lede mt-3">{error}</p>
           <button
             type="button"
             className="btn-primary mt-6 w-fit"
             onClick={() => setReloadKey((n) => n + 1)}
           >
-            try again
+            Try again
           </button>
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && queue.length === 0 && (
-        <div className="empty-state">
-          <p className="page-title">nothing close enough</p>
+      {showLocked && (
+        <LockedDeck
+          count={locked}
+          places={lockedPlaces}
+          where={where}
+          reach={reach}
+          clientRef={state.clientRef}
+        />
+      )}
+
+      {showPreview && (
+        <>
+          <div className="mx-auto mb-3 flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[var(--ink)] bg-[var(--pop-wash)] px-4 py-2 sm:mb-4 sm:py-2.5">
+            <p className="text-sm font-semibold leading-snug text-[var(--ink)]">
+              Free preview · {queue.length} of {queue.length + locked}
+              <span className="hidden text-xs font-medium text-[var(--ink-soft)] sm:block">
+                The closest {locked === 1 ? "one unlocks" : "ones unlock"} with the plan
+              </span>
+            </p>
+            <button
+              type="button"
+              className="btn-text shrink-0 text-sm"
+              onClick={() => setForceLocked(true)}
+            >
+              Unlock all
+            </button>
+          </div>
+          <SwipeDeck
+            jobs={queue}
+            wantedIds={wantedIds}
+            scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
+            onWant={() => setForceLocked(true)}
+            onSkip={(job) => {
+              setPinnedId(null);
+              skipJob(job.id, job);
+            }}
+            onLike={(job) => {
+              setPinnedId(null);
+              rightSwipeJob(job.id, likeDocs(profile, job), job);
+            }}
+            onUndo={(job) => {
+              const undone = undoSwipe(job.id);
+              if (undone) setPinnedId(job.id);
+              return undone;
+            }}
+          />
+        </>
+      )}
+
+      {tab === "swipe" && ready && !error && paid && jobs.length === 0 && (
+        <div className="empty-state items-start">
+          <p className="eyebrow">nothing yet</p>
+          <p className="page-title mt-2">No jobs within {reach || "that distance"} right now</p>
           <p className="page-lede mt-3">
-            {note || `Nothing within that distance of ${profile?.locationPref}.`}
+            {note || `Nothing within that distance of ${profile.locationPref}.`} A wider
+            distance usually finds more.
           </p>
           <Link href="/account" className="btn-primary mt-6 w-fit">
-            change the city or how far
+            Change city or distance
           </Link>
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && queue.length > 0 && (
-        <SwipeDeck
-          jobs={queue}
-          wantedIds={wantedIds}
-          scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
-          onWant={openWant}
-          onSkip={(job) => skipJob(job.id, job)}
-          onLike={(job) => rightSwipeJob(job.id, likeDocs(profile, job), job)}
-          emptyTitle="that’s the end of the pile"
-          emptyBody="nothing else here for now."
-        />
+      {tab === "swipe" && ready && !error && paid && jobs.length > 0 && (
+        <>
+          <SwipeDeck
+            jobs={queue}
+            wantedIds={wantedIds}
+            scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
+            onWant={openWant}
+            onSkip={(job) => {
+              setPinnedId(null);
+              skipJob(job.id, job);
+            }}
+            onLike={(job) => {
+              setPinnedId(null);
+              rightSwipeJob(job.id, likeDocs(profile, job), job);
+            }}
+            onUndo={(job) => {
+              const undone = undoSwipe(job.id);
+              if (undone) setPinnedId(job.id);
+              return undone;
+            }}
+            keyboard={tab === "swipe"}
+            remaining={queue.length}
+            emptyTitle="That’s every job near you"
+            emptyBody="Places post new jobs all the time. Meanwhile, send an application to the ones you saved."
+            emptyAction={
+              <Link href="/tracker" className="btn-primary">
+                See my saved jobs
+              </Link>
+            }
+          />
+        </>
       )}
     </AppShell>
+  );
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function DeckSkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-md" aria-hidden="true">
+      <div className="skeleton-card flex h-[23rem] flex-col p-6">
+        <div className="skeleton-bar h-3 w-24" />
+        <div className="skeleton-bar mt-5 h-8 w-3/4" />
+        <div className="skeleton-bar mt-3 h-4 w-1/2" />
+        <div className="skeleton-bar mt-10 h-8 w-40" />
+        <div className="skeleton-bar mt-4 h-4 w-2/3" />
+        <div className="skeleton-bar mt-auto h-12 w-full" />
+      </div>
+    </div>
+  );
+}
+
+function LockedDeck({
+  count,
+  places,
+  where,
+  reach,
+  clientRef,
+}: {
+  count: number;
+  places: number;
+  where: string;
+  reach: string;
+  clientRef: string;
+}) {
+  const found = count > 0;
+  const ads = Math.max(0, count - places);
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[0.9fr_1fr] lg:gap-x-14 lg:gap-y-6">
+      <div
+        className="relative mx-auto w-full max-w-[13rem] pt-2 sm:max-w-[16rem] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:max-w-sm"
+        aria-hidden="true"
+      >
+        {[2, 1, 0].map((depth) => (
+          <motion.div
+            key={depth}
+            className={`${depth === 0 ? "relative" : "absolute inset-x-0 top-2"} sample-card px-4 pb-5 pt-4 lg:px-5 lg:pb-6 lg:pt-5`}
+            style={{ zIndex: 3 - depth }}
+            initial={{ opacity: 0, y: 30 }}
+            animate={{
+              opacity: depth === 2 ? 0.5 : 1,
+              y: depth * 14,
+              scale: 1 - depth * 0.05,
+            }}
+            transition={{ delay: 0.1 + (2 - depth) * 0.08, type: "spring", stiffness: 260, damping: 26 }}
+          >
+            <div className="select-none blur-[5px]">
+              <div className="skeleton-bar h-3 w-24" />
+              <div className="mt-4 h-7 w-3/4 rounded-md bg-[var(--ink)] opacity-80" />
+              <div className="skeleton-bar mt-3 h-4 w-1/2" />
+              <div className="mt-6 h-7 w-28 rounded-md bg-[var(--pop)]" />
+              <div className="skeleton-bar mt-4 h-4 w-2/3" />
+              <div className="skeleton-bar mt-7 h-10 w-full lg:mt-10 lg:h-12" />
+            </div>
+            {depth === 0 && (
+              <div className="absolute inset-0 grid place-items-center">
+                <motion.div
+                  className="grid h-16 w-16 place-items-center rounded-full lg:h-20 lg:w-20 border-[1.5px] border-[var(--ink)] bg-[var(--panel)] shadow-[0_4px_0_var(--ink)]"
+                  initial={{ scale: 0.6, rotate: -20, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  transition={{ delay: 0.45, type: "spring", stiffness: 420, damping: 18 }}
+                >
+                  <IconLock size={30} strokeWidth={2.2} />
+                </motion.div>
+              </div>
+            )}
+          </motion.div>
+        ))}
+      </div>
+
+      <div className="order-first lg:order-none lg:col-start-2 lg:row-start-1">
+        {found ? (
+          <>
+            <p className="eyebrow">ready when you are</p>
+            <h2 className="page-title mt-2">
+              <motion.span
+                className="display-em not-italic"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                {ads > 0 ? plural(ads, "job") : plural(places, "place")}
+              </motion.span>{" "}
+              {ads > 0
+                ? `near ${where} ${ads === 1 ? "is" : "are"} waiting for you.`
+                : `near ${where} might be hiring.`}
+            </h2>
+            {ads > 0 && places > 0 ? (
+              <p className="page-lede mt-3">
+                Plus {plural(places, "café, bar or shop", "cafés, bars and shops")} nearby that may be
+                hiring, ready to ask.
+              </p>
+            ) : ads === 0 ? (
+              <p className="page-lede mt-3">
+                No job ads are posted near you right now, so we lined up the cafés, bars,
+                restaurants and shops within your distance. Most hire by people walking in
+                or emailing, and we write that email for you.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="eyebrow">before you pay</p>
+            <h2 className="page-title mt-2">
+              We didn’t find jobs within {reach || "that distance"} of {where} yet.
+            </h2>
+            <p className="page-lede mt-3">
+              Try a wider distance first. We’d rather you didn’t pay for an empty deck.
+            </p>
+            <Link href="/account" className="btn-primary mt-5 w-fit">
+              Change city or distance
+            </Link>
+          </>
+        )}
+      </div>
+      {found && (
+        <div className="lg:col-start-2 lg:row-start-2">
+          <Paywall
+            compact
+            clientRef={clientRef}
+            title="Unlock your deck"
+            hook={
+              <>
+                {count} {count === 1 ? "card" : "cards"} within {reach || "your distance"},
+                ready to swipe the second you’re in.
+              </>
+            }
+          />
+        </div>
+      )}
+    </div>
   );
 }
