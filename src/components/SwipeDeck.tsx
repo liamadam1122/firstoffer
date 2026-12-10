@@ -431,9 +431,12 @@ export function JobCardStatic({
       <div className="relative flex min-w-0 flex-1 flex-col gap-3.5 px-5 pb-4 pt-5 sm:gap-4 sm:px-6 sm:pb-5 sm:pt-6">
         {help ? <p className="help-line">{help}</p> : null}
         {job.localPlace ? (
-          <p className="notice py-2.5! text-sm leading-snug">
-            No help-wanted ad online. This is a nearby spot that often hires — walk in
-            or send a short note.
+          <p className="notice py-2! text-sm leading-snug">
+            <span className="sm:hidden">No job ad online. A nearby spot that may be hiring.</span>
+            <span className="hidden sm:inline">
+              No help-wanted ad online. This is a nearby spot that may be hiring: walk in
+              or send a short note.
+            </span>
           </p>
         ) : null}
 

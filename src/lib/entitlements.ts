@@ -1,10 +1,19 @@
 /**
- * firstoffer is paid-only. Without a plan you see how many jobs are near you,
- * never the cards themselves.
+ * firstoffer is paid-only. Without a plan you get a 3-card preview from the
+ * edge of your distance and a count of the rest, never the full deck.
  */
 
-/** Cards an unpaid browser can open. Paid-only app: none. */
+/** Cards an unpaid browser can open. Paid-only app: none beyond the preview. */
 export const FREE_BROWSE_CARDS = 0;
+/**
+ * Free preview: real cards, taken from the far edge of their travel distance.
+ * The close, convenient ones stay behind the plan. Never more than half the deck.
+ */
+export const FREE_PREVIEW_CARDS = 3;
+
+export function previewCount(total: number): number {
+  return Math.max(0, Math.min(FREE_PREVIEW_CARDS, Math.floor(total / 2)));
+}
 /** Doc unlocks (right-swipes that generate checklist/docs) per day on free. */
 export const FREE_DAILY_UNLOCKS = 3;
 /** Tracker rows visible before paywall on free. */

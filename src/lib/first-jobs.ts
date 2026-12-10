@@ -9,6 +9,7 @@ import {
   isUnpaidText,
   type Job,
 } from "@/lib/job";
+import { loadAdzuna } from "@/lib/adzuna";
 import { loadLocalPlaces } from "@/lib/local-places";
 import { closestPin, geocodePlace, reverseGeocode, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
@@ -344,6 +345,9 @@ async function placeSaved(origin: Pin, maxKm: number): Promise<Job[]> {
   return placed.filter(defined);
 }
 
+/** Top the deck up with nearby places until it holds at least this many cards. */
+const PLACES_TARGET = 20;
+
 export async function loadFirstJobs(opts: {
   city?: string;
   lat?: number;
@@ -404,17 +408,19 @@ export async function loadFirstJobs(opts: {
 
   const origin = { lat, lng };
   const sources: string[] = [];
-  const [gh, coolblue, help, saved] = await Promise.all([
+  const [gh, coolblue, help, saved, adzuna] = await Promise.all([
     loadGreenhouse(origin, maxKm),
     loadCoolblue(origin, maxKm),
     loadHelpPosts({ origin, maxKm, countryCode, place }),
     placeSaved(origin, maxKm),
+    loadAdzuna({ origin, maxKm, place, countryCode }),
   ]);
   if (gh.length) sources.push("Greenhouse");
   if (coolblue.length) sources.push("SmartRecruiters");
   if (help.length) sources.push("Craigslist");
+  if (adzuna.length) sources.push("Adzuna");
 
-  const live = [...gh, ...coolblue, ...help];
+  const live = [...gh, ...coolblue, ...help, ...adzuna];
   const savedById = new Map(saved.map((job) => [job.id, job]));
   const filled = live.map((job) => {
     const prior = savedById.get(job.id);
@@ -442,16 +448,19 @@ export async function loadFirstJobs(opts: {
     .map((job) => labelDistance(job, unit))
     .filter(defined);
 
-  // Fill thin/empty decks with nearby map places (worldwide OSM via Nominatim).
+  // Never an empty deck: when postings are thin, add the cafés, bars, restaurants
+  // and shops around them from OpenStreetMap, labeled as places that may hire.
   const local =
-    posted.length < 8 ? await loadLocalPlaces(origin, maxKm, unit) : [];
+    posted.length < PLACES_TARGET ? await loadLocalPlaces(origin, maxKm, unit) : [];
   if (local.length) sources.push("OpenStreetMap");
 
   const postedIds = new Set(posted.map((job) => job.id));
-  const localExtra = local.filter((job) => !postedIds.has(job.id));
-  const jobs = [...posted, ...localExtra]
-    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-    .slice(0, 24);
+  const byDistance = (a: Job, b: Job) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0);
+  const localExtra = local
+    .filter((job) => !postedIds.has(job.id))
+    .slice(0, Math.max(0, PLACES_TARGET - posted.length) + 10);
+  // Real postings first, then places, each nearest first.
+  const jobs = [...[...posted].sort(byDistance), ...localExtra.sort(byDistance)].slice(0, 40);
 
   if (!jobs.length) {
     return {
@@ -470,7 +479,7 @@ export async function loadFirstJobs(opts: {
     live: live.length > 0 || localExtra.length > 0,
     place,
     note: localOnly
-      ? "Nearby cafes and shops from the map. No public help-wanted poster was found for these — ask them if they’re hiring."
+      ? "No job ads posted near you right now, so these are the cafés, bars, restaurants and shops around you. They may be hiring: ask them."
       : live.length
         ? localExtra.length
           ? "Public postings first, then nearby places from the map (no public help-wanted poster found for those)."

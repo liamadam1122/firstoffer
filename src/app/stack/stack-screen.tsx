@@ -337,6 +337,8 @@ export function StackScreen() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [locked, setLocked] = useState(0);
+  const [lockedPlaces, setLockedPlaces] = useState(0);
+  const [forceLocked, setForceLocked] = useState(false);
   const [paid, setPaid] = useState(false);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [tab, setTab] = useState<"swipe" | "email">("swipe");
@@ -395,6 +397,7 @@ export function StackScreen() {
           note?: string;
           error?: string;
           locked?: number;
+          lockedPlaces?: number;
           paid?: boolean;
         };
         if (cancelled) return;
@@ -407,6 +410,9 @@ export function StackScreen() {
         rememberJobs(data.jobs || []);
         setNote(data.note || "");
         setLocked(typeof data.locked === "number" && data.locked > 0 ? data.locked : 0);
+        setLockedPlaces(
+          typeof data.lockedPlaces === "number" && data.lockedPlaces > 0 ? data.lockedPlaces : 0,
+        );
         setPaid(Boolean(data.paid));
       } catch {
         if (cancelled) return;
@@ -682,20 +688,22 @@ export function StackScreen() {
       : "";
   const firstName = profile.name.trim().split(/\s+/)[0] || "";
   const draftCount = state.wanted.filter((item) => !item.sentAt).length;
-  const showLocked = ready && !error && !paid;
+  // Unpaid: swipe the free preview first, then the paywall with the real count.
+  const showLocked = ready && !error && !paid && (queue.length === 0 || forceLocked);
+  const showPreview = ready && !error && !paid && !showLocked;
 
   return (
     <AppShell>
       <div className="mb-4 flex items-end justify-between gap-3 sm:mb-6">
         <div className="min-w-0">
-          <p className="eyebrow flex flex-wrap items-center gap-x-2">
+          <p className="eyebrow hidden flex-wrap items-center gap-x-2 sm:flex">
             <span>{firstName ? `Hi ${firstName}` : "Your jobs"}</span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
             <Link href="/account" className="hidden underline sm:inline decoration-[var(--line-strong)] underline-offset-2 hover:text-[var(--ink)]">
               change area
             </Link>
           </p>
-          <h1 className="page-title break-anywhere mt-1 text-[1.6rem] sm:text-[2.3rem]">
+          <h1 className="page-title break-anywhere text-[1.6rem] sm:mt-1 sm:text-[2.3rem]">
             {where}
             {reach ? (
               <span className="ml-2 align-middle font-mono text-[0.8rem] font-medium tracking-[-0.02em] text-[var(--muted)] sm:text-[0.95rem]">
@@ -704,7 +712,7 @@ export function StackScreen() {
             ) : null}
           </h1>
         </div>
-        {!showLocked && (
+        {paid && (
           <div className="mode-tabs isolate shrink-0" role="tablist" aria-label="Jobs or application emails">
             {(["swipe", "email"] as const).map((id) => (
               <button
@@ -732,7 +740,7 @@ export function StackScreen() {
         )}
       </div>
 
-      {tab === "email" && !showLocked && (
+      {tab === "email" && paid && (
         <EmailForm
           draft={openDraft}
           profile={profile}
@@ -795,10 +803,50 @@ export function StackScreen() {
       {showLocked && (
         <LockedDeck
           count={locked}
+          places={lockedPlaces}
           where={where}
           reach={reach}
           clientRef={state.clientRef}
         />
+      )}
+
+      {showPreview && (
+        <>
+          <div className="mx-auto mb-3 flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[var(--ink)] bg-[var(--pop-wash)] px-4 py-2 sm:mb-4 sm:py-2.5">
+            <p className="text-sm font-semibold leading-snug text-[var(--ink)]">
+              Free preview · {queue.length} of {queue.length + locked}
+              <span className="hidden text-xs font-medium text-[var(--ink-soft)] sm:block">
+                The closest {locked === 1 ? "one unlocks" : "ones unlock"} with the plan
+              </span>
+            </p>
+            <button
+              type="button"
+              className="btn-text shrink-0 text-sm"
+              onClick={() => setForceLocked(true)}
+            >
+              Unlock all
+            </button>
+          </div>
+          <SwipeDeck
+            jobs={queue}
+            wantedIds={wantedIds}
+            scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
+            onWant={() => setForceLocked(true)}
+            onSkip={(job) => {
+              setPinnedId(null);
+              skipJob(job.id, job);
+            }}
+            onLike={(job) => {
+              setPinnedId(null);
+              rightSwipeJob(job.id, likeDocs(profile, job), job);
+            }}
+            onUndo={(job) => {
+              const undone = undoSwipe(job.id);
+              if (undone) setPinnedId(job.id);
+              return undone;
+            }}
+          />
+        </>
       )}
 
       {tab === "swipe" && ready && !error && paid && jobs.length === 0 && (
@@ -851,6 +899,10 @@ export function StackScreen() {
   );
 }
 
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function DeckSkeleton() {
   return (
     <div className="mx-auto w-full max-w-md" aria-hidden="true">
@@ -868,16 +920,19 @@ function DeckSkeleton() {
 
 function LockedDeck({
   count,
+  places,
   where,
   reach,
   clientRef,
 }: {
   count: number;
+  places: number;
   where: string;
   reach: string;
   clientRef: string;
 }) {
   const found = count > 0;
+  const ads = Math.max(0, count - places);
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[0.9fr_1fr] lg:gap-x-14 lg:gap-y-6">
       <div
@@ -932,10 +987,24 @@ function LockedDeck({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
               >
-                {count} {count === 1 ? "job" : "jobs"}
+                {ads > 0 ? plural(ads, "job") : plural(places, "place")}
               </motion.span>{" "}
-              near {where} {count === 1 ? "is" : "are"} waiting for you.
+              {ads > 0
+                ? `near ${where} ${ads === 1 ? "is" : "are"} waiting for you.`
+                : `near ${where} might be hiring.`}
             </h2>
+            {ads > 0 && places > 0 ? (
+              <p className="page-lede mt-3">
+                Plus {plural(places, "café, bar or shop", "cafés, bars and shops")} nearby that may be
+                hiring, ready to ask.
+              </p>
+            ) : ads === 0 ? (
+              <p className="page-lede mt-3">
+                No job ads are posted near you right now, so we lined up the cafés, bars,
+                restaurants and shops within your distance. Most hire by people walking in
+                or emailing, and we write that email for you.
+              </p>
+            ) : null}
           </>
         ) : (
           <>
