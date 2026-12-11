@@ -74,6 +74,8 @@ export type Profile = {
   availability?: string;
   resumeText: string;
   createdAt: string;
+  /** Last time hobbies or experience changed after signup (ISO). Edits are limited to once a week. */
+  hobbiesChangedAt?: string;
   /** Browser geolocation when the user shares it */
   geo?: {
     lat: number;
