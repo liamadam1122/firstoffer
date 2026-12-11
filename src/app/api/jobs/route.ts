@@ -23,11 +23,7 @@ export async function GET(req: Request) {
   const distance = Number(params.get("distance"));
   const unit = readUnit(params.get("unit"));
 
-  const access = await resolvePaidAccess({
-    clientRef: params.get("client_ref"),
-    sessionId: params.get("session_id"),
-    req,
-  });
+  const access = await resolvePaidAccess({ req });
 
   const cappedDistance = clampDistance(
     Number.isFinite(distance) ? distance : undefined,

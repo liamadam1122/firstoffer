@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { AccountCard } from "@/components/auth/AccountCard";
+import { useAccount } from "@/lib/auth/account";
 import { IconArrowRight, IconPin, IconUser } from "@/components/Icons";
 import { syncServerClock, serverNowISO } from "@/lib/clock";
 import {
@@ -96,6 +98,17 @@ export default function AccountPage() {
     }
     setSeeded(true);
   }, [hydrated, seeded, state.profile]);
+
+  // Signed in and no reply-to email yet: start from the account's email.
+  const account = useAccount();
+  const accountEmail = account.user?.email ?? "";
+  useEffect(() => {
+    if (!seeded || !accountEmail) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEmail((current) => current || accountEmail);
+    if (!name && account.user?.name) setName(account.user.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seeded, accountEmail]);
 
   useEffect(() => {
     if (!seeded) return;
@@ -704,8 +717,11 @@ export default function AccountPage() {
             )}
           </button>
         </div>
+        <div className="mt-12">
+          <AccountCard />
+        </div>
         {alreadyReady && (
-          <div className="account-section mt-12 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+          <div className="account-section mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm">
             <Link href="/billing" className="btn-text">
               Plan and billing
             </Link>

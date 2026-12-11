@@ -574,7 +574,8 @@ export function setBilling(billing: BillingState): boolean {
     billing: {
       plan: active ? plan : "free",
       active,
-      sessionId: active && typeof billing.sessionId === "string" ? billing.sessionId : undefined,
+      // Only a pre-accounts checkout id, kept so the plan can move to an account.
+      sessionId: typeof billing.sessionId === "string" ? billing.sessionId.slice(0, 200) : undefined,
       dev: active && billing.dev === true ? true : undefined,
       updatedAt: serverNowISO(),
     },
