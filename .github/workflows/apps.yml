@@ -1,8 +1,11 @@
 # Builds the downloadable firstoffer apps and attaches them to a GitHub release.
 #
-#   Publish a release (e.g. tag v0.3.0)  -> builds everything and uploads:
-#     firstoffer-mac.dmg, firstoffer-windows-setup.exe,
-#     firstoffer-android.apk, firstoffer-linux.AppImage
+#   A merge to main that changes the app shells (src-tauri, android, capacitor.config.ts, native)
+#     -> makes the next release by itself (v0.3.0 -> v0.3.1) with all four files:
+#        firstoffer-mac.dmg, firstoffer-windows-setup.exe, firstoffer-android.apk, firstoffer-linux.AppImage
+#   Web-only changes need no release: the apps load the live site, so they update by themselves.
+#   Run this workflow by hand (Actions -> Apps -> Run workflow) to force a new release.
+#   Publishing a release by hand still works too.
 #   Pull requests that touch the app shells -> same builds, kept as workflow artifacts only.
 #
 # Repository settings it reads (Settings -> Secrets and variables -> Actions):
@@ -18,6 +21,14 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - "android/**"
+      - "native/**"
+      - "capacitor.config.ts"
+      - ".github/workflows/apps.yml"
   pull_request:
     paths:
       - "src-tauri/**"
@@ -33,7 +44,8 @@ permissions:
 
 concurrency:
   group: apps-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a release half-way; superseded PR checks can go.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   setup:
@@ -42,16 +54,38 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       code: ${{ steps.v.outputs.code }}
       url: ${{ steps.v.outputs.url }}
+      tag: ${{ steps.v.outputs.tag }}
+      publish: ${{ steps.v.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - id: v
         shell: bash
         env:
           TAG: ${{ github.event.release.tag_name }}
           SITE: ${{ vars.FIRSTOFFER_URL }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          if [ -n "${TAG:-}" ]; then version="${TAG#v}"; else version="$(node -p 'require("./package.json").version')"; fi
+          publish=false
+          if [ -n "${TAG:-}" ]; then
+            version="${TAG#v}"; publish=true
+          elif [ "$EVENT" != "pull_request" ] && [ "$REF" = "refs/heads/main" ]; then
+            # Next patch after the newest vX.Y.Z tag (or package.json if there is none).
+            git fetch --tags --force --quiet
+            last="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)"
+            if [ -n "$last" ]; then
+              IFS=. read -r major minor patch <<< "${last#v}"
+              version="$major.$minor.$((patch + 1))"
+            else
+              version="$(node -p 'require("./package.json").version')"
+            fi
+            TAG="v$version"; publish=true
+          else
+            version="$(node -p 'require("./package.json").version')"
+          fi
           if ! [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             echo "::error::Release tag must look like v1.2.3 (got '$TAG')"; exit 1
           fi
@@ -63,6 +97,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "url=${SITE%/}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Version $version, tag '${TAG:-}', publish=$publish"
 
   desktop:
     needs: setup
@@ -197,8 +234,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'release'
-    needs: [desktop, android]
+    if: needs.setup.outputs.publish == 'true'
+    needs: [setup, desktop, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -207,10 +244,15 @@ jobs:
         with:
           path: dist-apps
           merge-multiple: true
-      - name: Attach to release
+      - name: Create the release if needed, then attach the files
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ needs.setup.outputs.tag }}
         run: |
           ls -la dist-apps
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "firstoffer apps $TAG" \
+              --notes "Download the app for your device below, or open https://firstoffer.vercel.app/download. Everything inside the app updates by itself; this release only changes the app window around it. On a Mac, macOS warns the first time because the app is not signed with a paid Apple account, not because anything is wrong: open it via System Settings > Privacy & Security > Open Anyway."
+          fi
           gh release upload "$TAG" dist-apps/* --clobber --repo "$GITHUB_REPOSITORY"

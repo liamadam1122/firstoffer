@@ -10,6 +10,7 @@ import {
   type Job,
 } from "@/lib/job";
 import { loadAdzuna } from "@/lib/adzuna";
+import { loadCareerjet } from "@/lib/careerjet";
 import { loadLocalPlaces } from "@/lib/local-places";
 import { closestPin, geocodePlace, reverseGeocode, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
@@ -317,6 +318,17 @@ function labelDistance(job: Job, unit: DistanceUnit): Job | null {
 const ONLINE_ONLY =
   /\b(fully remote|100% remote|remote[- ]only|online[- ]only|work from home|telecommut)/i;
 
+/** Days since the ad was posted; ads without a date count as this week's (live boards drop old ones). */
+function ageDays(job: Job): number {
+  const t = job.postedAt ? Date.parse(job.postedAt) : NaN;
+  return Number.isFinite(t) ? (Date.now() - t) / 86_400_000 : 0;
+}
+
+/** First jobs fill fast: drop ads older than 30 days. */
+function fresh(job: Job): boolean {
+  return ageDays(job) <= 30;
+}
+
 function inPerson(job: Job): boolean {
   if (job.remote) return false;
   if (/\bremote\b/i.test(job.title) || /\bremote\b/i.test(job.location)) return false;
@@ -354,6 +366,8 @@ export async function loadFirstJobs(opts: {
   lng?: number;
   distance?: number;
   unit?: DistanceUnit;
+  /** The visitor's IP and user agent; Careerjet requires them. */
+  client?: { ip: string; userAgent: string };
 }): Promise<JobsPayload> {
   const unit = opts.unit === "km" || opts.unit === "mi" ? opts.unit : undefined;
   const distance =
@@ -408,19 +422,21 @@ export async function loadFirstJobs(opts: {
 
   const origin = { lat, lng };
   const sources: string[] = [];
-  const [gh, coolblue, help, saved, adzuna] = await Promise.all([
+  const [gh, coolblue, help, saved, adzuna, careerjet] = await Promise.all([
     loadGreenhouse(origin, maxKm),
     loadCoolblue(origin, maxKm),
     loadHelpPosts({ origin, maxKm, countryCode, place }),
     placeSaved(origin, maxKm),
     loadAdzuna({ origin, maxKm, place, countryCode }),
+    loadCareerjet({ origin, maxKm, place, countryCode, client: opts.client }),
   ]);
   if (gh.length) sources.push("Greenhouse");
   if (coolblue.length) sources.push("SmartRecruiters");
   if (help.length) sources.push("Craigslist");
   if (adzuna.length) sources.push("Adzuna");
+  if (careerjet.length) sources.push("Careerjet");
 
-  const live = [...gh, ...coolblue, ...help, ...adzuna];
+  const live = [...gh, ...coolblue, ...help, ...adzuna, ...careerjet];
   const savedById = new Map(saved.map((job) => [job.id, job]));
   const filled = live.map((job) => {
     const prior = savedById.get(job.id);
@@ -438,6 +454,7 @@ export async function loadFirstJobs(opts: {
   const liveIds = new Set(filled.map((job) => job.id));
   const posted = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
     .filter(inPerson)
+    .filter(fresh)
     .filter((job) => isFirstJobTitle(job.title, job.company))
     .filter(
       (job) =>
@@ -459,8 +476,13 @@ export async function loadFirstJobs(opts: {
   const localExtra = local
     .filter((job) => !postedIds.has(job.id))
     .slice(0, Math.max(0, PLACES_TARGET - posted.length) + 10);
-  // Real postings first, then places, each nearest first.
-  const jobs = [...[...posted].sort(byDistance), ...localExtra.sort(byDistance)].slice(0, 40);
+  // Real postings first: this week's ads nearest first, then older ones; then places.
+  const thisWeek = (job: Job) => ageDays(job) <= 7;
+  const postedOrder = [
+    ...posted.filter(thisWeek).sort(byDistance),
+    ...posted.filter((job) => !thisWeek(job)).sort(byDistance),
+  ];
+  const jobs = [...postedOrder, ...localExtra.sort(byDistance)].slice(0, 40);
 
   if (!jobs.length) {
     return {
