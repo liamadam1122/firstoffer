@@ -11,8 +11,17 @@ export function stripeConfigured(): boolean {
 export function getStripe(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
+  // Test hook: point at a local fake Stripe (like OVERPASS_URL). Never set on Vercel.
+  const base = process.env.STRIPE_API_BASE && !process.env.VERCEL ? new URL(process.env.STRIPE_API_BASE) : null;
   return new Stripe(key, {
     apiVersion: "2026-11-18.endive",
+    ...(base
+      ? {
+          host: base.hostname,
+          port: Number(base.port) || (base.protocol === "https:" ? 443 : 80),
+          protocol: base.protocol === "https:" ? ("https" as const) : ("http" as const),
+        }
+      : {}),
   });
 }
 
