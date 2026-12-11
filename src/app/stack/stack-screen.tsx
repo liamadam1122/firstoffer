@@ -5,13 +5,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
-import { IconArrowRight, IconLock, IconMail } from "@/components/Icons";
+import { IconArrowRight, IconLock, IconMail, IconTune } from "@/components/Icons";
 import { Paywall } from "@/components/Paywall";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
 import { cardScore } from "@/lib/score";
+import {
+  buildTaste,
+  diversify,
+  preferParam,
+  preferredFacets,
+  profileSignals,
+} from "@/lib/taste";
+import { TuneSheet } from "@/components/TuneSheet";
 import {
   readAppState,
   rememberJobs,
@@ -360,6 +368,7 @@ export function StackScreen() {
   const [looking, setLooking] = useState(false);
   const [sending, setSending] = useState(false);
   const [mailNote, setMailNote] = useState<string | null>(null);
+  const [tuneOpen, setTuneOpen] = useState(false);
   const toDirty = useRef(false);
   const lookupGen = useRef(0);
 
@@ -371,6 +380,7 @@ export function StackScreen() {
         profile.distanceUnit ?? "",
         profile.geo?.lat ?? "",
         profile.geo?.lng ?? "",
+        [...profileSignals(profile).keys()].sort().join(","),
       ].join("|")
     : "";
 
@@ -399,6 +409,10 @@ export function StackScreen() {
     const clientRef = readAppState().clientRef;
     if (clientRef) params.set("client_ref", clientRef);
     if (billing.sessionId) params.set("session_id", billing.sessionId);
+    // Kinds of place they like, so the map picks bookshops for a reader, not only cafés.
+    // Ids only (like "books"), never their own words. The server ignores it without a plan.
+    const prefer = preferParam(preferredFacets(buildTaste(readAppState())));
+    if (prefer) params.set("prefer", prefer);
     setReady(false);
     setError(null);
     const where = profile.locationPref ? cityName(profile.locationPref) : "";
@@ -470,22 +484,66 @@ export function StackScreen() {
     return tags;
   }, [state.skippedIds, state.jobCatalog, likedTags]);
 
+  // Subscribers: ranked by what they told us and how they swipe. Preview: as before.
+  const taste = useMemo(
+    () =>
+      paid && profile
+        ? buildTaste({
+            profile,
+            applications: state.applications,
+            skippedIds: state.skippedIds,
+            jobCatalog: state.jobCatalog,
+            tasteFrom: state.tasteFrom,
+            tasteSkipsFrom: state.tasteSkipsFrom,
+          })
+        : undefined,
+    [
+      paid,
+      profile,
+      state.applications,
+      state.skippedIds,
+      state.jobCatalog,
+      state.tasteFrom,
+      state.tasteSkipsFrom,
+    ],
+  );
+
+  const scoreFor = useMemo(() => {
+    if (!profile) return null;
+    const cache = new Map<string, ReturnType<typeof cardScore>>();
+    return (job: Job) => {
+      let hit = cache.get(job.id);
+      if (!hit) {
+        hit = cardScore(job, profile, likedTags, skippedTags, taste);
+        cache.set(job.id, hit);
+      }
+      return hit;
+    };
+  }, [profile, likedTags, skippedTags, taste]);
+
   const ranked = useMemo(() => {
-    if (!profile) return [];
+    if (!profile || !scoreFor) return [];
+    const open = jobs.filter((job) => !seen.has(job.id));
+    if (taste) {
+      // Stable input order so ties keep the server's order (fresh ads first).
+      return diversify(
+        open.map((job) => {
+          const score = scoreFor(job);
+          // A real posting edges out a "may be hiring" place at the same fit.
+          return { item: job, score: score.total + (job.localPlace ? 0 : 6), kind: score.kind };
+        }),
+      );
+    }
     const likeCount = (job: Job) =>
       job.tags.reduce((count, tag) => count + (likedTags.has(tag) ? 1 : 0), 0);
-    return [...jobs]
-      .filter((job) => !seen.has(job.id))
-      .sort((a, b) => {
-        const liked = likeCount(b) - likeCount(a);
-        if (liked) return liked;
-        const diff =
-          cardScore(b, profile, likedTags, skippedTags).total -
-          cardScore(a, profile, likedTags, skippedTags).total;
-        if (diff) return diff;
-        return a.id < b.id ? -1 : 1;
-      });
-  }, [jobs, seen, profile, likedTags, skippedTags]);
+    return [...open].sort((a, b) => {
+      const liked = likeCount(b) - likeCount(a);
+      if (liked) return liked;
+      const diff = scoreFor(b).total - scoreFor(a).total;
+      if (diff) return diff;
+      return a.id < b.id ? -1 : 1;
+    });
+  }, [jobs, seen, profile, likedTags, taste, scoreFor]);
 
   // An undone card goes back on top, wherever the ranking would put it.
   const queue = useMemo(() => {
@@ -845,7 +903,7 @@ export function StackScreen() {
           <SwipeDeck
             jobs={queue}
             wantedIds={wantedIds}
-            scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
+            scoreFor={scoreFor ?? undefined}
             onWant={() => setForceLocked(true)}
             onSkip={(job) => {
               setPinnedId(null);
@@ -880,10 +938,21 @@ export function StackScreen() {
 
       {tab === "swipe" && ready && !error && paid && jobs.length > 0 && (
         <>
+          <div className="mx-auto mb-3 flex w-full max-w-md items-center justify-between gap-3 sm:mb-4">
+            <p className="font-mono text-[0.78rem] uppercase tracking-[0.08em] text-[var(--muted)]">
+              {taste && (taste.signals.size > 0 || taste.learned.size > 0)
+                ? "Ranked for you"
+                : "Tell it what you like"}
+            </p>
+            <button type="button" className="tune-btn" onClick={() => setTuneOpen(true)}>
+              <IconTune size={16} />
+              Tune my deck
+            </button>
+          </div>
           <SwipeDeck
             jobs={queue}
             wantedIds={wantedIds}
-            scoreFor={(job) => cardScore(job, profile, likedTags, skippedTags)}
+            scoreFor={scoreFor ?? undefined}
             onWant={openWant}
             onSkip={(job) => {
               setPinnedId(null);
@@ -909,6 +978,14 @@ export function StackScreen() {
             }
           />
         </>
+      )}
+      {paid && profile && (
+        <TuneSheet
+          open={tuneOpen}
+          onClose={() => setTuneOpen(false)}
+          profile={profile}
+          taste={taste}
+        />
       )}
     </AppShell>
   );

@@ -4,6 +4,7 @@ import { PAID_NEARBY_RADIUS_KM, previewCount } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
 import { resolvePaidAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
+import { readPreferParam } from "@/lib/taste";
 
 /** Swipe search respects the account distance (up to paid max). Free still caps card count. */
 function clampDistance(
@@ -48,6 +49,8 @@ export async function GET(req: Request) {
         "",
       userAgent: req.headers.get("user-agent") || "",
     },
+    // Personal deck is part of the plan. Interest ids only, validated against the list.
+    prefer: access.paid ? readPreferParam(params.get("prefer")) : [],
   });
 
   const all = payload.jobs;

@@ -1,3 +1,4 @@
+import { isFacet, isLang, type Facet, type Lang } from "@/lib/taste";
 const ONBOARDING_KEY = "firstoffer-onboarding-draft";
 const RESUME_KEY = "firstoffer-resume-draft";
 
@@ -8,6 +9,8 @@ export type OnboardingDraft = {
   phone?: string;
   photo: string;
   hobbies: string;
+  into?: Facet[];
+  languages?: Lang[];
   done: string;
   howFar: string;
   unit: "mi" | "km" | "";
@@ -48,6 +51,8 @@ export function readOnboardingDraft(): OnboardingDraft | null {
       phone: text(parsed.phone, 40),
       photo: text(parsed.photo, 200_000),
       hobbies: text(parsed.hobbies, 500),
+      into: Array.isArray(parsed.into) ? parsed.into.filter(isFacet) : [],
+      languages: Array.isArray(parsed.languages) ? parsed.languages.filter(isLang) : [],
       done: text(parsed.done, 4000),
       howFar: text(parsed.howFar, 40),
       unit: parsed.unit === "mi" || parsed.unit === "km" ? parsed.unit : "",

@@ -18,6 +18,7 @@ import type {
 } from "./types";
 import { isEmail, tidyEmail } from "@/lib/email";
 import { hasBlockedLanguage } from "@/lib/language";
+import { isFacet, isLang } from "@/lib/taste";
 
 const STORAGE_KEY = "firstoffer-state-v2";
 
@@ -183,6 +184,13 @@ export function sanitizeProfile(input: unknown): Profile | null {
     maxDistance,
     distanceUnit: maxDistance ? distanceUnit : undefined,
     hobbies: cleanText(profile.hobbies, 500),
+    into: Array.isArray(profile.into)
+      ? [...new Set(profile.into.filter(isFacet))].slice(0, 18)
+      : undefined,
+    languages: Array.isArray(profile.languages)
+      ? [...new Set(profile.languages.filter(isLang))].slice(0, 8)
+      : undefined,
+    updatedAt: asSentAt(profile.updatedAt),
     photo: asPhoto(profile.photo),
     email: cleanEmail(profile.email),
     phone: cleanPhone(profile.phone),
@@ -293,6 +301,11 @@ function normalize(parsed: Partial<AppState>): AppState {
     unlocksToday:
       unlockDay === day && typeof parsed.unlocksToday === "number" ? parsed.unlocksToday : 0,
     clientRef: typeof parsed.clientRef === "string" && parsed.clientRef ? parsed.clientRef : newClientRef(),
+    tasteFrom: asSentAt(parsed.tasteFrom),
+    tasteSkipsFrom:
+      typeof parsed.tasteSkipsFrom === "number" && parsed.tasteSkipsFrom > 0
+        ? Math.floor(parsed.tasteSkipsFrom)
+        : undefined,
   };
 }
 
@@ -415,6 +428,7 @@ export function setProfile(profile: Profile): boolean {
       ...clean,
       locationPref: city,
       createdAt: clean.createdAt || serverNowISO(),
+      updatedAt: serverNowISO(),
     },
   }));
 }
@@ -560,6 +574,42 @@ export function updateApplicationDocs(jobId: string, docs: TailoredDocs) {
     applications: latest.applications.map((app) =>
       app.jobId === jobId ? { ...app, docs } : app,
     ),
+  }));
+}
+
+/** Change only the personal-ranking answers, from the deck's "tune" sheet. */
+export function setTaste(input: {
+  into?: Profile["into"];
+  languages?: Profile["languages"];
+  hoursWanted?: HoursWanted;
+}): boolean {
+  let wrote = false;
+  const ok = commit((latest) => {
+    if (!latest.profile) return latest;
+    wrote = true;
+    return {
+      ...latest,
+      profile: {
+        ...latest.profile,
+        into: input.into ?? latest.profile.into,
+        languages: input.languages ?? latest.profile.languages,
+        hoursWanted: input.hoursWanted ?? latest.profile.hoursWanted,
+        updatedAt: serverNowISO(),
+      },
+    };
+  });
+  return ok && wrote;
+}
+
+/**
+ * Forget what the deck learned from swipes. Saved jobs and skipped cards stay
+ * where they are; they just stop steering the order.
+ */
+export function forgetTaste() {
+  commit((latest) => ({
+    ...latest,
+    tasteFrom: serverNowISO(),
+    tasteSkipsFrom: latest.skippedIds.length,
   }));
 }
 
