@@ -1,16 +1,19 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
+import { useAccount } from "@/lib/auth/account";
 import { PLAN_PRICE_LABEL } from "@/lib/entitlements";
 import { fetchRetry } from "@/lib/net";
-import { setBilling } from "@/lib/store";
+import { readAppState, setBilling } from "@/lib/store";
 import { IconArrowRight, IconCheck, IconLock } from "./Icons";
 
 type Props = {
   title: string;
   body?: string;
-  clientRef: string;
+  /** No longer used: the plan belongs to the signed-in account. */
+  clientRef?: string;
   compact?: boolean;
   /** What is waiting for them, in numbers. Keep it concrete and true. */
   hook?: React.ReactNode;
@@ -25,12 +28,19 @@ export const PLAN_PERKS = [
   "A saved list so you know what you sent and who replied",
 ];
 
-export function Paywall({ title, body, clientRef, compact, hook, perks = true }: Props) {
+export function Paywall({ title, body, compact, hook, perks = true }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const lock = useRef(false);
+  const { ready, user } = useAccount();
+  const pathname = usePathname();
+  const loginHref = `/login?mode=signup&next=${encodeURIComponent(pathname || "/stack")}`;
 
   async function checkout() {
+    if (!user) {
+      window.location.assign(loginHref);
+      return;
+    }
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -40,13 +50,27 @@ export function Paywall({ title, body, clientRef, compact, hook, perks = true }:
       const res = await fetchRetry("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: "monthly", clientRef }),
+        body: JSON.stringify({ plan: "monthly" }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
-        url?: string;
+        url?: string | null;
         error?: string;
+        code?: string;
+        already?: boolean;
       };
+      if (data.code === "signin") {
+        leaving = true;
+        window.location.assign(loginHref);
+        return;
+      }
+      if (data.ok && data.already) {
+        // Paid already on this account (another device): just unlock here.
+        leaving = true;
+        setBilling({ plan: "monthly", active: true });
+        window.location.reload();
+        return;
+      }
       if (data.url && data.ok !== false) {
         leaving = true;
         window.location.assign(data.url);
@@ -117,14 +141,29 @@ export function Paywall({ title, body, clientRef, compact, hook, perks = true }:
           "Opening secure checkout…"
         ) : (
           <>
-            Unlock everything for {PLAN_PRICE_LABEL}/month
+            {ready && !user ? "Sign up to unlock" : "Unlock everything"} for {PLAN_PRICE_LABEL}/month
             <IconArrowRight size={18} className="btn-arrow" />
           </>
         )}
       </button>
       <p className="mt-3 text-center text-xs text-[var(--muted)]">
-        Secure checkout by Stripe. Cancel anytime from your account.
+        {ready && !user ? (
+          <>
+            Takes a few seconds with Google. Already have an account?{" "}
+            <a href={loginHref.replace("mode=signup&", "")} className="login-link">
+              Sign in
+            </a>
+          </>
+        ) : (
+          "Secure checkout by Stripe. Cancel anytime from your account."
+        )}
       </p>
+      {ready && !user && hasOldBrowserPlan() && (
+        <p className="notice mt-4" role="status">
+          You paid on this browser before accounts existed. Sign in and your plan moves to your
+          account automatically.
+        </p>
+      )}
 
       {message && (
         <p className="notice mt-4" role="alert">
@@ -135,6 +174,14 @@ export function Paywall({ title, body, clientRef, compact, hook, perks = true }:
       <CodeEntry />
     </div>
   );
+}
+
+function hasOldBrowserPlan(): boolean {
+  try {
+    return Boolean(readAppState().billing.sessionId);
+  } catch {
+    return false;
+  }
 }
 
 /**

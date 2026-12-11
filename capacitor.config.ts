@@ -15,7 +15,8 @@ const config: CapacitorConfig = {
   appName: "firstoffer",
   webDir: "native/www",
   backgroundColor: "#f3efe6",
-  appendUserAgent: "firstofferApp/android",
+  // firstofferLogin/1: this build can do Google sign-in through the browser.
+  appendUserAgent: "firstofferApp/android firstofferLogin/1",
   server: {
     url: `${site}/stack`,
     cleartext: false,
