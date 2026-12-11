@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { useRef, useState } from "react";
 import { PLAN_PRICE_LABEL } from "@/lib/entitlements";
 import { fetchRetry } from "@/lib/net";
+import { setBilling } from "@/lib/store";
 import { IconArrowRight, IconCheck, IconLock } from "./Icons";
 
 type Props = {
@@ -127,6 +128,123 @@ export function Paywall({ title, body, clientRef, compact, hook, perks = true }:
       {message && (
         <p className="notice mt-4" role="alert">
           {message}
+        </p>
+      )}
+
+      <CodeEntry />
+    </div>
+  );
+}
+
+/**
+ * Looks like an ordinary discount code box. The real code is DEV_ACCESS_CODE on
+ * the server; it is checked there and never ships to the browser.
+ */
+function CodeEntry() {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const lock = useRef(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (lock.current || !code.trim()) return;
+    lock.current = true;
+    setBusy(true);
+    setError(null);
+    let unlocked = false;
+    try {
+      const res = await fetch("/api/dev-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ code: code.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.ok && data.ok) {
+        unlocked = true;
+        setDone(true);
+        // Show the confirmation, then reload so every screen asks the server
+        // again with the new cookie.
+        window.setTimeout(() => {
+          setBilling({ plan: "monthly", active: true, dev: true });
+          window.location.reload();
+        }, 700);
+        return;
+      }
+      setError(data.error || "That code isn’t valid.");
+      setCode("");
+    } catch {
+      setError("Couldn’t check the code. Check your connection and try again.");
+    } finally {
+      if (!unlocked) {
+        lock.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  return (
+    <div className="mt-4 text-center">
+      {!open ? (
+        <button
+          type="button"
+          className="text-xs font-semibold text-[var(--muted)] underline decoration-[1.5px] underline-offset-[0.24em] [text-decoration-color:color-mix(in_srgb,var(--ink)_20%,transparent)] transition-colors hover:text-[var(--ink)]"
+          onClick={() => setOpen(true)}
+        >
+          Have a discount code?
+        </button>
+      ) : (
+          <motion.form
+            key="code"
+            onSubmit={(e) => void submit(e)}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto flex max-w-sm items-stretch gap-2"
+          >
+            <label htmlFor="access-code" className="sr-only">
+              Discount code
+            </label>
+            <input
+              id="access-code"
+              className="field min-w-0 flex-1 !py-2 text-center font-mono uppercase tracking-[0.12em] placeholder:normal-case placeholder:tracking-normal placeholder:font-sans"
+              type="text"
+              inputMode="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={128}
+              placeholder="Discount code"
+              autoFocus
+              value={code}
+              disabled={busy}
+              onChange={(e) => {
+                setCode(e.target.value);
+                if (error) setError(null);
+              }}
+            />
+            <button
+              type="submit"
+              className="btn-ghost !w-auto shrink-0 !px-4 !py-2 text-sm"
+              disabled={busy || !code.trim()}
+            >
+              {done ? <IconCheck size={16} strokeWidth={2.6} /> : busy ? "…" : "Apply"}
+            </button>
+          </motion.form>
+      )}
+      {error && (
+        <p className="mt-2 text-xs font-semibold text-[var(--pop-deep)]" role="alert">
+          {error}
+        </p>
+      )}
+      {done && (
+        <p className="mt-2 text-xs font-semibold text-[var(--ink)]" role="status">
+          Code applied. Everything’s unlocked…
         </p>
       )}
     </div>

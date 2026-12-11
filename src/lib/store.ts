@@ -282,6 +282,7 @@ function normalize(parsed: Partial<AppState>): AppState {
       plan: active ? plan : "free",
       active,
       sessionId: typeof billing?.sessionId === "string" ? billing.sessionId : undefined,
+      dev: active && billing?.dev === true ? true : undefined,
       updatedAt: typeof billing?.updatedAt === "string" ? billing.updatedAt : undefined,
     },
     freeRightSwipesUsed:
@@ -574,6 +575,7 @@ export function setBilling(billing: BillingState): boolean {
       plan: active ? plan : "free",
       active,
       sessionId: active && typeof billing.sessionId === "string" ? billing.sessionId : undefined,
+      dev: active && billing.dev === true ? true : undefined,
       updatedAt: serverNowISO(),
     },
   }));
