@@ -86,6 +86,8 @@ export async function loadAdzuna(opts: {
   maxKm: number;
   place: string;
   countryCode?: string;
+  /** Result pages of 50. Subscribers get two. */
+  pages?: number;
 }): Promise<Job[]> {
   const id = process.env.ADZUNA_APP_ID;
   const key = process.env.ADZUNA_APP_KEY;
@@ -103,19 +105,24 @@ export async function loadAdzuna(opts: {
     sort_by: "date",
     "content-type": "application/json",
   });
-  let results: AdzunaResult[] = [];
-  try {
-    const res = await fetchRetry(
-      `${process.env.ADZUNA_API_BASE || "https://api.adzuna.com"}/v1/api/jobs/${country}/search/1?${params}`,
-      { headers: { Accept: "application/json" }, next: { revalidate: 60 * 60 } },
-      9000,
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as { results?: AdzunaResult[] };
-    results = Array.isArray(data.results) ? data.results : [];
-  } catch {
-    return [];
-  }
+  const fetchPage = async (page: number): Promise<AdzunaResult[]> => {
+    try {
+      const res = await fetchRetry(
+        `${process.env.ADZUNA_API_BASE || "https://api.adzuna.com"}/v1/api/jobs/${country}/search/${page}?${params}`,
+        { headers: { Accept: "application/json" }, next: { revalidate: 60 * 60 } },
+        9000,
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as { results?: AdzunaResult[] };
+      return Array.isArray(data.results) ? data.results : [];
+    } catch {
+      return [];
+    }
+  };
+  let results = await fetchPage(1);
+  // Page two only when page one was full, so quiet towns cost one call.
+  if ((opts.pages ?? 1) > 1 && results.length >= 50) results = [...results, ...(await fetchPage(2))];
+  if (!results.length) return [];
 
   const jobs: Job[] = [];
   for (const hit of results) {

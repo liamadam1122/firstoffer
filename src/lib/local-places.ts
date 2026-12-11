@@ -165,6 +165,14 @@ async function loadFromNominatim(
 
 /** Most places we return. Enough for a full deck, small enough to stay fast. */
 export const MAX_PLACES = 30;
+/** Subscribers: more places, every kind, ranked on the device. */
+export const MAX_PLACES_PAID = 60;
+/**
+ * Overpass caps how many results it returns and doesn't sort them by distance,
+ * so in a dense city a big radius could drop the closest places. A second,
+ * small ring around them always comes back complete.
+ */
+const INNER_RING_KM = 2;
 /** Overpass gets slow and noisy past this; dense towns have plenty inside it. */
 const OVERPASS_MAX_KM = 25;
 
@@ -276,17 +284,29 @@ const ALL_KINDS: Record<string, { title: string; tags: string[] }> = Object.assi
   ...Object.values(EXTRA_KINDS),
 );
 
-function overpassQuery(origin: Pin, radiusM: number, keys: string[]): string {
+function overpassLines(origin: Pin, radiusM: number, keys: string[]): string {
   const around = `(around:${Math.round(radiusM)},${origin.lat.toFixed(5)},${origin.lng.toFixed(5)})`;
   const groups: Record<string, string[]> = {};
   for (const key of keys) {
     const [tag, value] = key.split("=");
     (groups[tag] ||= []).push(value);
   }
-  const lines = Object.entries(groups).map(
-    ([tag, values]) => `nwr["${tag}"~"^(${values.join("|")})$"]["name"]${around};`,
+  return Object.entries(groups)
+    .map(([tag, values]) => `nwr["${tag}"~"^(${values.join("|")})$"]["name"]${around};`)
+    .join("");
+}
+
+/** One request: the near ring in full, then the whole radius. */
+function overpassQuery(origin: Pin, radiusM: number, keys: string[]): string {
+  const innerM = INNER_RING_KM * 1000;
+  if (radiusM <= innerM * 1.5) {
+    return `[out:json][timeout:12];(${overpassLines(origin, radiusM, keys)});out center tags 900;`;
+  }
+  return (
+    `[out:json][timeout:12];` +
+    `(${overpassLines(origin, innerM, keys)})->.near;.near out center tags 400;` +
+    `(${overpassLines(origin, radiusM, keys)})->.far;.far out center tags 900;`
   );
-  return `[out:json][timeout:12];(${lines.join("")});out center tags 600;`;
 }
 
 function kindOf(tags: Record<string, string>): { title: string; tags: string[] } | null {
@@ -398,6 +418,7 @@ async function loadFromOverpass(
   }
 
   // Every place in range, nearest first. `pickPlaces` decides which make the deck.
+  // (The near ring and the full radius overlap; `seen` above drops the repeats.)
   return jobs.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
 }
 
@@ -417,27 +438,51 @@ export function extraKindKeys(prefer: string[]): string[] {
  * fills up by distance. Liked kinds come first in the list; callers that trim
  * the list keep them.
  */
-export function pickPlaces(all: Job[], prefer: string[], max = MAX_PLACES): Job[] {
+export function pickPlaces(
+  all: Job[],
+  prefer: string[],
+  max = MAX_PLACES,
+  variety = max > MAX_PLACES,
+): Job[] {
   const byDistance = (a: Job, b: Job) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0);
   const sorted = [...all].sort(byDistance);
-  if (!prefer.length) return sorted.slice(0, max);
+  if (!prefer.length && !variety) return sorted.slice(0, max);
   const picked: Job[] = [];
   const taken = new Set<string>();
+  const take = (job: Job) => {
+    picked.push(job);
+    taken.add(job.id);
+  };
   // Up to 2/3 of the deck goes to liked kinds, shared fairly between them.
-  const perKind = Math.max(3, Math.floor((max * 2) / 3 / prefer.length));
-  for (const id of prefer) {
-    let count = 0;
-    for (const job of sorted) {
-      if (count >= perKind || picked.length >= max) break;
-      if (taken.has(job.id) || !job.tags.includes(id)) continue;
-      picked.push(job);
-      taken.add(job.id);
-      count++;
+  if (prefer.length) {
+    const perKind = Math.max(3, Math.floor((max * 2) / 3 / prefer.length));
+    for (const id of prefer) {
+      let count = 0;
+      for (const job of sorted) {
+        if (count >= perKind || picked.length >= max) break;
+        if (taken.has(job.id) || !job.tags.includes(id)) continue;
+        take(job);
+        count++;
+      }
     }
   }
-  const liked = [...picked].sort(byDistance);
-  const rest = sorted.filter((job) => !taken.has(job.id)).slice(0, Math.max(0, max - liked.length));
-  return [...liked, ...rest];
+  // Variety: the nearest two of every other kind of place, so the deck isn't
+  // thirty cafés because the street is full of them. Up to a third of the deck.
+  if (variety) {
+    const cap = picked.length + Math.floor(max / 3);
+    const perTitle = new Map<string, number>();
+    for (const job of sorted) {
+      if (picked.length >= Math.min(cap, max)) break;
+      if (taken.has(job.id)) continue;
+      const n = perTitle.get(job.title) ?? 0;
+      if (n >= 2) continue;
+      perTitle.set(job.title, n + 1);
+      take(job);
+    }
+  }
+  const chosen = [...picked].sort(byDistance);
+  const rest = sorted.filter((job) => !taken.has(job.id)).slice(0, Math.max(0, max - chosen.length));
+  return [...chosen, ...rest];
 }
 
 /**
@@ -450,17 +495,14 @@ export async function loadLocalPlaces(
   maxKm: number,
   unit: DistanceUnit = "km",
   prefer: string[] = [],
+  /** Subscribers: every kind of place, more of them. Ranking happens on the device. */
+  everyKind = false,
 ): Promise<Job[]> {
-  const extra = extraKindKeys(prefer);
-  const [base, more] = await Promise.all([
-    loadFromOverpass(origin, maxKm, unit),
-    extra.length ? loadFromOverpass(origin, maxKm, unit, extra) : Promise.resolve([] as Job[]),
-  ]);
-  if (base && base.length) {
-    const ids = new Set(base.map((job) => job.id));
-    const merged = [...base, ...(more ?? []).filter((job) => !ids.has(job.id))];
-    return pickPlaces(merged, prefer);
-  }
-  if (more && more.length) return pickPlaces(more, prefer);
-  return pickPlaces(await loadFromNominatim(origin, maxKm, unit), prefer);
+  const max = everyKind ? MAX_PLACES_PAID : MAX_PLACES;
+  const keys = everyKind
+    ? Object.keys(ALL_KINDS)
+    : [...Object.keys(PLACE_KINDS), ...extraKindKeys(prefer)];
+  const found = await loadFromOverpass(origin, maxKm, unit, keys);
+  if (found && found.length) return pickPlaces(found, prefer, max);
+  return pickPlaces(await loadFromNominatim(origin, maxKm, unit), prefer, max);
 }
