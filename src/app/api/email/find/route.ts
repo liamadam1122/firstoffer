@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ to: "", foundOn: "", message: SLOW }, { status: 429 });
   }
 
-  const access = await resolvePaidAccess({ clientRef, sessionId: body.sessionId });
+  const access = await resolvePaidAccess({ clientRef, sessionId: body.sessionId, req });
   if (!access.paid) {
     return NextResponse.json(
       { to: "", foundOn: "", message: "Email lookup comes with the plan." },

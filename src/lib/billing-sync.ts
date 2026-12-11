@@ -29,6 +29,7 @@ export function useStripeBilling(): boolean {
           configured?: boolean;
           active?: boolean;
           plan?: "weekly" | "monthly" | null;
+          dev?: boolean;
         };
         if (cancel) return;
         if (
@@ -36,7 +37,7 @@ export function useStripeBilling(): boolean {
           data.active &&
           (data.plan === "weekly" || data.plan === "monthly")
         ) {
-          setBilling({ plan: data.plan, active: true, sessionId });
+          setBilling({ plan: data.plan, active: true, sessionId, dev: data.dev === true });
           return;
         }
         if (billing.active) setBilling({ plan: "free", active: false });
