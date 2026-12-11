@@ -13,6 +13,7 @@ too lazy to start searching? **firstoffer** is a deck of first jobs — supermar
 7. **Fresh ads only** — job ads older than 30 days are dropped; this week's ads come first and each card says when it was posted. Job boards are re-checked every 30–60 minutes, and the deck reloads when you come back to it after 30 minutes away
 8. **Where ads come from** — Adzuna (UK, US, Canada, Brazil, Mexico and 10 European countries) and Careerjet (the rest of Western and Northern Europe, Poland, Czechia, Slovakia, Hungary, Ukraine and Latin America), plus Craigslist in North America. Each needs its free key in Vercel
 9. **Never an empty deck** — when job ads are thin, nearby cafés, bars, restaurants, shops and hotels from OpenStreetMap (Overpass) fill it, labeled as places that may be hiring, never as job ads
+10. **Open in Google Maps** — every card links to the business. With `GOOGLE_PLACES_API_KEY` set (free: only place IDs are requested) the link opens the exact place page; without it, a search for the name at its address or coordinates
 
 ## run locally
 
