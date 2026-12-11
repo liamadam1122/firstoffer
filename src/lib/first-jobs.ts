@@ -368,6 +368,8 @@ export async function loadFirstJobs(opts: {
   unit?: DistanceUnit;
   /** The visitor's IP and user agent; Careerjet requires them. */
   client?: { ip: string; userAgent: string };
+  /** Subscribers: interest ids, so nearby places include the kinds they like. */
+  prefer?: string[];
 }): Promise<JobsPayload> {
   const unit = opts.unit === "km" || opts.unit === "mi" ? opts.unit : undefined;
   const distance =
@@ -468,11 +470,14 @@ export async function loadFirstJobs(opts: {
   // Never an empty deck: when postings are thin, add the cafés, bars, restaurants
   // and shops around them from OpenStreetMap, labeled as places that may hire.
   const local =
-    posted.length < PLACES_TARGET ? await loadLocalPlaces(origin, maxKm, unit) : [];
+    posted.length < PLACES_TARGET
+      ? await loadLocalPlaces(origin, maxKm, unit, opts.prefer ?? [])
+      : [];
   if (local.length) sources.push("OpenStreetMap");
 
   const postedIds = new Set(posted.map((job) => job.id));
   const byDistance = (a: Job, b: Job) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0);
+  // Places they'd like come first in `local`, so this trim keeps them.
   const localExtra = local
     .filter((job) => !postedIds.has(job.id))
     .slice(0, Math.max(0, PLACES_TARGET - posted.length) + 10);

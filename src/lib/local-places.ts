@@ -177,38 +177,109 @@ type OverpassElement = {
   tags?: Record<string, string>;
 };
 
-/** OSM tag value -> what the card calls the place, and which deck lane it fits. */
+/** OSM tag value -> what the card calls the place, and which deck lane and interests it fits. */
 const PLACE_KINDS: Record<string, { title: string; tags: string[] }> = {
-  "amenity=cafe": { title: "Café", tags: ["food"] },
-  "amenity=restaurant": { title: "Restaurant", tags: ["food"] },
-  "amenity=bar": { title: "Bar", tags: ["food"] },
-  "amenity=pub": { title: "Pub", tags: ["food"] },
-  "amenity=fast_food": { title: "Fast food", tags: ["food"] },
-  "amenity=ice_cream": { title: "Ice cream shop", tags: ["food", "shops"] },
-  "amenity=biergarten": { title: "Beer garden", tags: ["food"] },
-  "shop=supermarket": { title: "Supermarket", tags: ["shops"] },
-  "shop=convenience": { title: "Corner shop", tags: ["shops"] },
-  "shop=bakery": { title: "Bakery", tags: ["food", "shops"] },
-  "shop=pastry": { title: "Pastry shop", tags: ["food", "shops"] },
-  "shop=greengrocer": { title: "Greengrocer", tags: ["shops"] },
-  "shop=butcher": { title: "Butcher", tags: ["shops"] },
-  "shop=deli": { title: "Deli", tags: ["food", "shops"] },
-  "shop=clothes": { title: "Clothing shop", tags: ["shops"] },
-  "shop=shoes": { title: "Shoe shop", tags: ["shops"] },
-  "shop=books": { title: "Bookshop", tags: ["shops"] },
+  "amenity=cafe": { title: "Café", tags: ["food", "coffee"] },
+  "amenity=restaurant": { title: "Restaurant", tags: ["food", "cooking", "serving"] },
+  "amenity=bar": { title: "Bar", tags: ["food", "serving"] },
+  "amenity=pub": { title: "Pub", tags: ["food", "serving"] },
+  "amenity=fast_food": { title: "Fast food", tags: ["food", "cooking"] },
+  "amenity=ice_cream": { title: "Ice cream shop", tags: ["food", "shops", "baking"] },
+  "amenity=biergarten": { title: "Beer garden", tags: ["food", "serving"] },
+  "shop=supermarket": { title: "Supermarket", tags: ["shops", "groceries"] },
+  "shop=convenience": { title: "Corner shop", tags: ["shops", "groceries"] },
+  "shop=bakery": { title: "Bakery", tags: ["food", "shops", "baking"] },
+  "shop=pastry": { title: "Pastry shop", tags: ["food", "shops", "baking"] },
+  "shop=greengrocer": { title: "Greengrocer", tags: ["shops", "groceries", "plants"] },
+  "shop=butcher": { title: "Butcher", tags: ["shops", "groceries"] },
+  "shop=deli": { title: "Deli", tags: ["food", "shops", "cooking"] },
+  "shop=clothes": { title: "Clothing shop", tags: ["shops", "fashion"] },
+  "shop=shoes": { title: "Shoe shop", tags: ["shops", "fashion"] },
+  "shop=books": { title: "Bookshop", tags: ["shops", "books"] },
   "shop=gift": { title: "Gift shop", tags: ["shops"] },
-  "shop=florist": { title: "Florist", tags: ["shops"] },
-  "shop=sports": { title: "Sports shop", tags: ["shops"] },
-  "shop=toys": { title: "Toy shop", tags: ["shops"] },
-  "shop=department_store": { title: "Department store", tags: ["shops"] },
-  "tourism=hotel": { title: "Hotel", tags: ["people"] },
-  "tourism=hostel": { title: "Hostel", tags: ["people"] },
+  "shop=florist": { title: "Florist", tags: ["shops", "plants"] },
+  "shop=sports": { title: "Sports shop", tags: ["shops", "sports"] },
+  "shop=toys": { title: "Toy shop", tags: ["shops", "kids"] },
+  "shop=department_store": { title: "Department store", tags: ["shops", "groceries", "fashion"] },
+  "tourism=hotel": { title: "Hotel", tags: ["people", "travel"] },
+  "tourism=hostel": { title: "Hostel", tags: ["people", "travel"] },
 };
 
-function overpassQuery(origin: Pin, radiusM: number): string {
+/**
+ * More kinds of place, asked for only when a subscriber's interests call for them,
+ * so a reader sees bookshops and a gamer sees game shops, not only cafés.
+ * Keyed by interest id (see src/lib/taste.ts).
+ */
+const EXTRA_KINDS: Record<string, Record<string, { title: string; tags: string[] }>> = {
+  books: {
+    "shop=stationery": { title: "Stationery shop", tags: ["shops", "books", "art"] },
+  },
+  sports: {
+    "leisure=fitness_centre": { title: "Gym", tags: ["people", "sports"] },
+    "leisure=sports_centre": { title: "Sports centre", tags: ["people", "sports"] },
+    "shop=outdoor": { title: "Outdoor shop", tags: ["shops", "sports", "plants"] },
+  },
+  kids: {
+    "shop=baby_goods": { title: "Baby shop", tags: ["shops", "kids"] },
+  },
+  animals: {
+    "shop=pet": { title: "Pet shop", tags: ["shops", "animals"] },
+    "shop=pet_grooming": { title: "Pet groomer", tags: ["animals"] },
+  },
+  music: {
+    "shop=musical_instrument": { title: "Music shop", tags: ["shops", "music"] },
+    "shop=music": { title: "Record shop", tags: ["shops", "music"] },
+  },
+  tech: {
+    "shop=electronics": { title: "Electronics shop", tags: ["shops", "tech"] },
+    "shop=mobile_phone": { title: "Phone shop", tags: ["shops", "tech"] },
+    "shop=computer": { title: "Computer shop", tags: ["shops", "tech"] },
+    "shop=video_games": { title: "Game shop", tags: ["shops", "tech"] },
+    "shop=games": { title: "Game shop", tags: ["shops", "tech", "film"] },
+  },
+  art: {
+    "shop=art": { title: "Art shop", tags: ["shops", "art"] },
+    "shop=craft": { title: "Craft shop", tags: ["shops", "art"] },
+    "shop=frame": { title: "Framing shop", tags: ["shops", "art"] },
+    "shop=photo": { title: "Photo shop", tags: ["shops", "art"] },
+  },
+  plants: {
+    "shop=garden_centre": { title: "Garden centre", tags: ["shops", "plants", "outdoors"] },
+  },
+  beauty: {
+    "shop=hairdresser": { title: "Hair salon", tags: ["people", "beauty"] },
+    "shop=beauty": { title: "Beauty salon", tags: ["people", "beauty"] },
+    "shop=cosmetics": { title: "Cosmetics shop", tags: ["shops", "beauty"] },
+    "shop=perfumery": { title: "Perfume shop", tags: ["shops", "beauty"] },
+  },
+  travel: {
+    "tourism=guest_house": { title: "Guest house", tags: ["people", "travel"] },
+  },
+  fashion: {
+    "shop=second_hand": { title: "Second-hand shop", tags: ["shops", "fashion"] },
+    "shop=bag": { title: "Bag shop", tags: ["shops", "fashion"] },
+  },
+  bikes: {
+    "shop=bicycle": { title: "Bike shop", tags: ["shops", "bikes"] },
+  },
+  film: {
+    "amenity=cinema": { title: "Cinema", tags: ["people", "film"] },
+    "amenity=theatre": { title: "Theatre", tags: ["people", "film"] },
+    "leisure=bowling_alley": { title: "Bowling alley", tags: ["people", "film", "sports"] },
+    "leisure=amusement_arcade": { title: "Arcade", tags: ["people", "film", "tech"] },
+  },
+};
+
+const ALL_KINDS: Record<string, { title: string; tags: string[] }> = Object.assign(
+  {},
+  PLACE_KINDS,
+  ...Object.values(EXTRA_KINDS),
+);
+
+function overpassQuery(origin: Pin, radiusM: number, keys: string[]): string {
   const around = `(around:${Math.round(radiusM)},${origin.lat.toFixed(5)},${origin.lng.toFixed(5)})`;
   const groups: Record<string, string[]> = {};
-  for (const key of Object.keys(PLACE_KINDS)) {
+  for (const key of keys) {
     const [tag, value] = key.split("=");
     (groups[tag] ||= []).push(value);
   }
@@ -219,9 +290,9 @@ function overpassQuery(origin: Pin, radiusM: number): string {
 }
 
 function kindOf(tags: Record<string, string>): { title: string; tags: string[] } | null {
-  for (const key of ["amenity", "shop", "tourism"]) {
+  for (const key of ["amenity", "shop", "tourism", "leisure"]) {
     const value = tags[key];
-    if (value && PLACE_KINDS[`${key}=${value}`]) return PLACE_KINDS[`${key}=${value}`];
+    if (value && ALL_KINDS[`${key}=${value}`]) return ALL_KINDS[`${key}=${value}`];
   }
   return null;
 }
@@ -251,12 +322,14 @@ async function loadFromOverpass(
   origin: Pin,
   maxKm: number,
   unit: DistanceUnit,
+  keys: string[] = Object.keys(PLACE_KINDS),
 ): Promise<Job[] | null> {
+  if (!keys.length) return [];
   const radiusKm = Math.min(Math.max(maxKm, 1), OVERPASS_MAX_KM);
   // OVERPASS_URL lets you point at another Overpass instance (or a mirror) if the main one is busy.
   const endpoint = process.env.OVERPASS_URL || "https://overpass-api.de/api/interpreter";
   const url = `${endpoint}?data=${encodeURIComponent(
-    overpassQuery(origin, radiusKm * 1000),
+    overpassQuery(origin, radiusKm * 1000, keys),
   )}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 13000);
@@ -324,21 +397,70 @@ async function loadFromOverpass(
     });
   }
 
-  return jobs
-    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-    .slice(0, MAX_PLACES);
+  // Every place in range, nearest first. `pickPlaces` decides which make the deck.
+  return jobs.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+}
+
+/** OSM keys worth a second query for these interests. Empty for no interests. */
+export function extraKindKeys(prefer: string[]): string[] {
+  const keys = new Set<string>();
+  for (const id of prefer) {
+    for (const key of Object.keys(EXTRA_KINDS[id] ?? {})) keys.add(key);
+  }
+  return [...keys];
 }
 
 /**
- * Nearby cafés, restaurants, bars, shops and hotels that might hire.
- * Overpass first (complete, one request); Nominatim if Overpass is down.
+ * Which nearby places make the deck. Without interests: the nearest ones.
+ * With interests: the nearest few of each kind they like are kept first (so a
+ * book lover in a street full of cafés still sees the bookshop), then the rest
+ * fills up by distance. Liked kinds come first in the list; callers that trim
+ * the list keep them.
+ */
+export function pickPlaces(all: Job[], prefer: string[], max = MAX_PLACES): Job[] {
+  const byDistance = (a: Job, b: Job) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0);
+  const sorted = [...all].sort(byDistance);
+  if (!prefer.length) return sorted.slice(0, max);
+  const picked: Job[] = [];
+  const taken = new Set<string>();
+  // Up to 2/3 of the deck goes to liked kinds, shared fairly between them.
+  const perKind = Math.max(3, Math.floor((max * 2) / 3 / prefer.length));
+  for (const id of prefer) {
+    let count = 0;
+    for (const job of sorted) {
+      if (count >= perKind || picked.length >= max) break;
+      if (taken.has(job.id) || !job.tags.includes(id)) continue;
+      picked.push(job);
+      taken.add(job.id);
+      count++;
+    }
+  }
+  const liked = [...picked].sort(byDistance);
+  const rest = sorted.filter((job) => !taken.has(job.id)).slice(0, Math.max(0, max - liked.length));
+  return [...liked, ...rest];
+}
+
+/**
+ * Nearby cafés, restaurants, bars, shops and hotels that might hire, plus the
+ * kinds of place a subscriber said they like (`prefer`, interest ids).
+ * Overpass first (complete, one request per set); Nominatim if Overpass is down.
  */
 export async function loadLocalPlaces(
   origin: Pin,
   maxKm: number,
   unit: DistanceUnit = "km",
+  prefer: string[] = [],
 ): Promise<Job[]> {
-  const fromOverpass = await loadFromOverpass(origin, maxKm, unit);
-  if (fromOverpass && fromOverpass.length) return fromOverpass;
-  return loadFromNominatim(origin, maxKm, unit);
+  const extra = extraKindKeys(prefer);
+  const [base, more] = await Promise.all([
+    loadFromOverpass(origin, maxKm, unit),
+    extra.length ? loadFromOverpass(origin, maxKm, unit, extra) : Promise.resolve([] as Job[]),
+  ]);
+  if (base && base.length) {
+    const ids = new Set(base.map((job) => job.id));
+    const merged = [...base, ...(more ?? []).filter((job) => !ids.has(job.id))];
+    return pickPlaces(merged, prefer);
+  }
+  if (more && more.length) return pickPlaces(more, prefer);
+  return pickPlaces(await loadFromNominatim(origin, maxKm, unit), prefer);
 }

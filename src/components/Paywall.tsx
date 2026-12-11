@@ -19,6 +19,7 @@ type Props = {
 
 export const PLAN_PERKS = [
   "Every first job near you: cafés, shops, restaurants, supermarkets",
+  "A deck ranked by your hobbies and past jobs, that learns from every swipe",
   "A ready-to-send application email for each job you like",
   "The hiring email address, when it’s public on the posting or their site",
   "A saved list so you know what you sent and who replied",

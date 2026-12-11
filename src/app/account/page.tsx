@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { TastePicker } from "@/components/TastePicker";
 import { IconArrowRight, IconPin, IconUser } from "@/components/Icons";
 import { syncServerClock, serverNowISO } from "@/lib/clock";
 import {
@@ -23,6 +24,7 @@ import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
 import { profileReady } from "@/lib/types";
+import type { Facet, Lang } from "@/lib/taste";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -33,6 +35,8 @@ export default function AccountPage() {
   const [phone, setPhone] = useState("");
   const [photo, setPhoto] = useState("");
   const [hobbies, setHobbies] = useState("");
+  const [into, setInto] = useState<Facet[]>([]);
+  const [languages, setLanguages] = useState<Lang[]>([]);
   const [done, setDone] = useState("");
   const [howFar, setHowFar] = useState("");
   const [unit, setUnit] = useState<DistanceUnit | "">("");
@@ -75,6 +79,8 @@ export default function AccountPage() {
       setPhone(profile.phone || "");
       setPhoto(profile.photo || "");
       setHobbies(profile.hobbies || "");
+      setInto(profile.into ?? []);
+      setLanguages(profile.languages ?? []);
       setDone(profile.resumeText || "");
       setHowFar(profile.maxDistance ? String(profile.maxDistance) : "");
       setUnit(profile.distanceUnit || "");
@@ -88,6 +94,8 @@ export default function AccountPage() {
       setPhone(draft.phone || "");
       setPhoto(draft.photo.startsWith("data:image/") ? draft.photo : "");
       setHobbies(draft.hobbies);
+      setInto(draft.into ?? []);
+      setLanguages(draft.languages ?? []);
       setDone(draft.done);
       setHowFar(draft.howFar);
       setUnit(draft.unit);
@@ -106,13 +114,15 @@ export default function AccountPage() {
       phone,
       photo,
       hobbies,
+      into,
+      languages,
       done,
       howFar,
       unit,
       city,
       geo,
     });
-  }, [seeded, name, email, phone, photo, hobbies, done, howFar, unit, city, geo]);
+  }, [seeded, name, email, phone, photo, hobbies, into, languages, done, howFar, unit, city, geo]);
 
   function say(text: string | null, asAlert = false) {
     setNote(text);
@@ -385,6 +395,11 @@ export default function AccountPage() {
       maxDistance: readDistance(howFar) ?? undefined,
       distanceUnit: unit === "mi" || unit === "km" ? unit : undefined,
       hobbies: hobbies.trim(),
+      into,
+      languages,
+      hoursWanted: state.profile?.hoursWanted,
+      likes: state.profile?.likes,
+      willDo: state.profile?.willDo,
       photo: photo || undefined,
       availability: state.profile?.availability,
       resumeText: done.trim(),
@@ -567,11 +582,21 @@ export default function AccountPage() {
               </>
             )}
 
+            <div className="mt-6">
+              <TastePicker
+                idPrefix="account"
+                into={into}
+                languages={languages}
+                onInto={setInto}
+                onLanguages={setLanguages}
+              />
+            </div>
+
             <label
               className="field-label mt-6 block"
               htmlFor="account-hobbies"
             >
-              What do you like doing?
+              Anything else you like doing?
             </label>
             <textarea
               id="account-hobbies"
