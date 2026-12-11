@@ -79,6 +79,19 @@ function BillingInner() {
   }
 
   const active = state.billing.active;
+  const dev = active && state.billing.dev === true;
+
+  async function lockDevice() {
+    setCanceling(true);
+    try {
+      await fetchRetry("/api/dev-access", { method: "DELETE" });
+      setBilling({ plan: "free", active: false });
+    } catch {
+      setNote("Couldn’t reach the server. Check your connection and try again.");
+    } finally {
+      setCanceling(false);
+    }
+  }
 
   return (
     <AppShell>
@@ -110,12 +123,31 @@ function BillingInner() {
           <div className="surface mt-8 px-6 py-6">
             <p className="eyebrow">active</p>
             <p className="mt-2 font-display text-2xl font-bold text-[var(--ink)]">
-              {state.billing.plan === "weekly" ? PLAN_COPY.weekly.amountLabel : PLAN_COPY.monthly.amountLabel}
+              {dev
+                ? "Full access"
+                : state.billing.plan === "weekly"
+                  ? PLAN_COPY.weekly.amountLabel
+                  : PLAN_COPY.monthly.amountLabel}
             </p>
+            {dev && (
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                Unlocked with a discount code on this device. Nothing is billed.
+              </p>
+            )}
             <div className="btn-row mt-6 flex flex-wrap gap-3">
               <Link href="/stack" className="btn-primary">
                 Back to my jobs
               </Link>
+              {dev ? (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => void lockDevice()}
+                  disabled={canceling}
+                >
+                  {canceling ? "Locking…" : "Lock this device"}
+                </button>
+              ) : (
               <button
                 type="button"
                 className="btn-ghost"
@@ -132,6 +164,7 @@ function BillingInner() {
               >
                 {canceling ? "Canceling…" : "Cancel plan"}
               </button>
+              )}
             </div>
           </div>
         ) : (

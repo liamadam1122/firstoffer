@@ -3,6 +3,7 @@ import {
   normalizeClientRef,
   ownsCheckoutSession,
 } from "@/lib/billing-auth";
+import { hasDevAccess } from "@/lib/dev-access";
 import { paidSession } from "@/lib/paid-access";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
@@ -11,6 +12,14 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const sessionId = searchParams.get("session_id");
   const clientRef = normalizeClientRef(searchParams.get("client_ref"));
+
+  // Developer unlock: works even before Stripe keys exist.
+  if (hasDevAccess(req)) {
+    return NextResponse.json(
+      { configured: true, active: true, plan: "monthly", dev: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   if (!stripeConfigured()) {
     return NextResponse.json({

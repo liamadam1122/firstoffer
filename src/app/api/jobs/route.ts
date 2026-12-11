@@ -26,6 +26,7 @@ export async function GET(req: Request) {
   const access = await resolvePaidAccess({
     clientRef: params.get("client_ref"),
     sessionId: params.get("session_id"),
+    req,
   });
 
   const cappedDistance = clampDistance(

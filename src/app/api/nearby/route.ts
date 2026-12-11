@@ -35,6 +35,7 @@ export async function GET(req: Request) {
   const access = await resolvePaidAccess({
     clientRef: searchParams.get("client_ref"),
     sessionId: searchParams.get("session_id"),
+    req,
   });
 
   const maxKm = access.paid ? PAID_NEARBY_RADIUS_KM : FREE_NEARBY_RADIUS_KM;
