@@ -119,44 +119,72 @@ export default function AccountPage() {
     setAlert(asAlert);
   }
 
+  /** Fills the city from coordinates. `approximate` = from the network, not GPS. */
+  async function applyCoords(lat: number, lng: number, approximate: boolean) {
+    if (lock.current) return;
+    setGeo({ lat, lng });
+    let short = "";
+    try {
+      const res = await fetchRetry(`/api/geocode?lat=${lat}&lng=${lng}`);
+      if (res.ok) {
+        const data = (await res.json()) as { label?: string };
+        if (data.label && !hasBlockedLanguage(data.label)) {
+          short = data.label.split(",")[0]?.trim() || data.label;
+        }
+      }
+    } catch {
+      // coords are enough
+    }
+    if (lock.current) return;
+    if (short) {
+      setCity(short);
+      setGeo({ lat, lng, label: short });
+    }
+    if (approximate) {
+      say(
+        short
+          ? `Around ${short}, from your connection. Type the city if that’s wrong.`
+          : "Using your rough area from your connection. Type the city to be exact.",
+      );
+    } else {
+      say(short || "Got it. Using your location.");
+    }
+  }
+
+  /** Desktop apps, a denied prompt or location services off: use the network's rough area. */
+  async function approximateLocation() {
+    try {
+      const res = await fetchRetry("/api/locate");
+      const data = (await res.json()) as { found?: boolean; lat?: number; lng?: number };
+      if (data.found && typeof data.lat === "number" && typeof data.lng === "number") {
+        await applyCoords(data.lat, data.lng, true);
+        return;
+      }
+    } catch {
+      // fall through
+    }
+    say("Couldn’t find where you are. Type the city.", true);
+  }
+
   function shareLocation() {
     if (lock.current || locating.current) return;
     locating.current = true;
     say("Finding where you are…");
-    if (!navigator.geolocation) {
+    const done = () => {
       locating.current = false;
-      say("This browser won’t share where you are. Type the city.", true);
+    };
+    if (!navigator.geolocation) {
+      void approximateLocation().finally(done);
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        locating.current = false;
-        if (lock.current) return;
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setGeo({ lat, lng });
-        try {
-          const res = await fetchRetry(`/api/geocode?lat=${lat}&lng=${lng}`);
-          if (res.ok) {
-            const data = (await res.json()) as { label?: string };
-            if (data.label && !hasBlockedLanguage(data.label)) {
-              const short = data.label.split(",")[0]?.trim() || data.label;
-              setCity(short);
-              setGeo({ lat, lng, label: short });
-              say(short);
-              return;
-            }
-          }
-        } catch {
-          // coords are enough
-        }
-        say("Got it. Using your location.");
+      (pos) => {
+        void applyCoords(pos.coords.latitude, pos.coords.longitude, false).finally(done);
       },
       () => {
-        locating.current = false;
-        say("Location is blocked. Type the city.", true);
+        void approximateLocation().finally(done);
       },
-      { enableHighAccuracy: false, timeout: 10000 },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
     );
   }
 

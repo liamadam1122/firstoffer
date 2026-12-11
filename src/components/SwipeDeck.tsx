@@ -20,6 +20,27 @@ import {
   IconX,
 } from "./Icons";
 
+/** Nearby places: the town from "street, town", never the street or the name. */
+function placeTown(location: string): string {
+  const parts = location.split(",").map((part) => part.trim()).filter(Boolean);
+  return parts.length >= 2 ? parts[parts.length - 1] : "";
+}
+
+/**
+ * Google Maps search for this business. With a street address we search the
+ * name plus address; a place with coordinates but no address gets an exact pin.
+ */
+export function mapsUrl(job: { company: string; location: string; lat?: number; lng?: number; localPlace?: boolean }): string | null {
+  const name = job.company.trim();
+  if (!name) return null;
+  const hasAddress = job.localPlace ? job.location.includes(",") : Boolean(cardPlace(job.location));
+  let query: string;
+  if (hasAddress) query = `${name}, ${job.location}`;
+  else if (job.localPlace && Number.isFinite(job.lat) && Number.isFinite(job.lng)) query = `${job.lat},${job.lng}`;
+  else return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
 function cardPlace(location: string): string {
   const first = location.split(/[•|·]/)[0]?.split(",")[0]?.trim() ?? "";
   if (!first || /see posting/i.test(first)) return "";
@@ -384,8 +405,10 @@ export function JobCardStatic({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = openId === job.id;
-  const help = score?.help ?? null;
-  const place = cardPlace(job.location) || "Nearby";
+  // A nearby place has no posting, so it never "asked for help".
+  const help = job.localPlace ? null : (score?.help ?? null);
+  const place = (job.localPlace ? placeTown(job.location) : cardPlace(job.location)) || "Nearby";
+  const maps = mapsUrl(job);
   const total = score ? outOfTen(score.total) : null;
 
   return (
@@ -421,6 +444,18 @@ export function JobCardStatic({
         <h2 className="break-anywhere mt-2.5 font-display text-[1.75rem] font-bold leading-[0.98] text-[var(--ink)] sm:mt-3 sm:text-[2rem]">
           {job.company}
         </h2>
+        {maps && !locked && (
+          <a
+            href={maps}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="maps-link"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <IconPin size={13} />
+            Open in Google Maps
+          </a>
+        )}
         {job.title && job.title !== job.company ? (
           <p className="break-anywhere mt-2 text-[1.02rem] font-semibold leading-snug text-[var(--ink-soft)]">
             {job.title}
@@ -450,6 +485,11 @@ export function JobCardStatic({
             <p className="break-anywhere inline-flex items-start gap-2 text-[0.98rem] font-semibold leading-snug text-[var(--ink)]">
               <IconClock size={18} className="mt-0.5 shrink-0 text-[var(--muted)]" />
               {job.effort}
+            </p>
+          )}
+          {postedLabel(job.postedAt) && (
+            <p className="font-mono text-[0.8rem] uppercase tracking-[0.06em] text-[var(--muted)]">
+              {postedLabel(job.postedAt)}
             </p>
           )}
         </div>
@@ -515,4 +555,16 @@ export function JobCardStatic({
       </div>
     </article>
   );
+}
+
+/** "Posted today", "Posted 3 days ago": only when the job board gave a date. */
+function postedLabel(postedAt?: string): string | null {
+  const t = postedAt ? Date.parse(postedAt) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const days = Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
+  if (days === 0) return "Posted today";
+  if (days === 1) return "Posted yesterday";
+  if (days < 7) return `Posted ${days} days ago`;
+  const weeks = Math.floor(days / 7);
+  return weeks === 1 ? "Posted 1 week ago" : `Posted ${weeks} weeks ago`;
 }
