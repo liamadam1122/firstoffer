@@ -9,6 +9,7 @@ import {
 } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Job } from "@/lib/job";
+import { fallbackUrl, lookupParams, type MapsTarget } from "@/lib/maps-link";
 import { outOfTen, type CardScore } from "@/lib/score";
 import {
   IconClock,
@@ -26,19 +27,42 @@ function placeTown(location: string): string {
   return parts.length >= 2 ? parts[parts.length - 1] : "";
 }
 
-/**
- * Google Maps search for this business. With a street address we search the
- * name plus address; a place with coordinates but no address gets an exact pin.
- */
-export function mapsUrl(job: { company: string; location: string; lat?: number; lng?: number; localPlace?: boolean }): string | null {
+/** What to look up on Google Maps for this card, or null when there's nothing to find. */
+export function mapsTarget(job: { company: string; location: string; lat?: number; lng?: number; localPlace?: boolean }): MapsTarget | null {
   const name = job.company.trim();
   if (!name) return null;
-  const hasAddress = job.localPlace ? job.location.includes(",") : Boolean(cardPlace(job.location));
-  let query: string;
-  if (hasAddress) query = `${name}, ${job.location}`;
-  else if (job.localPlace && Number.isFinite(job.lat) && Number.isFinite(job.lng)) query = `${job.lat},${job.lng}`;
-  else return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  if (job.localPlace) {
+    // Map places carry their own coordinates; "street, town" when OSM has an address.
+    return { name, address: job.location.includes(",") ? job.location : "", lat: job.lat, lng: job.lng };
+  }
+  // Job ads only know the town, and their coordinates are the town's centre.
+  return cardPlace(job.location) ? { name, address: job.location } : null;
+}
+
+const placeLinks = new Map<string, string | null>();
+
+/** Link to the business on Google Maps: the exact place once /api/maps finds it. */
+function usePlaceLink(target: MapsTarget | null, enabled: boolean): string | null {
+  const params = target ? lookupParams(target) : "";
+  const fallback = target ? fallbackUrl(target) : null;
+  const [found, setFound] = useState<{ params: string; url: string | null } | null>(() =>
+    placeLinks.has(params) ? { params, url: placeLinks.get(params) ?? null } : null,
+  );
+  useEffect(() => {
+    if (!enabled || !params || placeLinks.has(params)) return;
+    const ac = new AbortController();
+    fetch(`/api/maps?${params}`, { signal: ac.signal })
+      .then((res) => (res.ok ? res.json() : { url: null }))
+      .then((data: { url?: unknown }) => {
+        const url = typeof data.url === "string" && data.url.startsWith("https://www.google.com/maps/") ? data.url : null;
+        placeLinks.set(params, url);
+        setFound({ params, url });
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [enabled, params]);
+  const exact = found?.params === params ? found.url : placeLinks.get(params);
+  return exact || fallback;
 }
 
 function cardPlace(location: string): string {
@@ -408,7 +432,7 @@ export function JobCardStatic({
   // A nearby place has no posting, so it never "asked for help".
   const help = job.localPlace ? null : (score?.help ?? null);
   const place = (job.localPlace ? placeTown(job.location) : cardPlace(job.location)) || "Nearby";
-  const maps = mapsUrl(job);
+  const maps = usePlaceLink(mapsTarget(job), !locked);
   const total = score ? outOfTen(score.total) : null;
 
   return (
