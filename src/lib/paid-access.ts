@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { normalizeClientRef, ownsCheckoutSession } from "@/lib/billing-auth";
+import { hasDevAccess } from "@/lib/dev-access";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
 export type PaidAccess = {
@@ -28,7 +29,11 @@ export function paidSession(session: Stripe.Checkout.Session): boolean {
 export async function resolvePaidAccess(input: {
   clientRef?: unknown;
   sessionId?: unknown;
+  /** The incoming request, so a developer unlock cookie counts as the plan. */
+  req?: Request;
 }): Promise<PaidAccess> {
+  if (hasDevAccess(input.req)) return { paid: true, plan: "monthly" };
+
   const clientRef = normalizeClientRef(input.clientRef);
   const sessionId =
     typeof input.sessionId === "string" ? input.sessionId.trim().slice(0, 200) : "";

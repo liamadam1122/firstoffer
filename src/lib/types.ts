@@ -113,6 +113,8 @@ export type BillingState = {
   plan: "free" | "weekly" | "monthly";
   active: boolean;
   sessionId?: string;
+  /** Unlocked with the developer code, not a Stripe plan. */
+  dev?: boolean;
   updatedAt?: string;
 };
 
