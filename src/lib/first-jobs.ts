@@ -26,6 +26,11 @@ export type JobsPayload = {
   live: boolean;
   note: string;
   place: string;
+  /**
+   * Subscribers: real job ads a little past their distance (up to `beyondKm`
+   * further), kept out of the deck and offered with "want to see it?".
+   */
+  beyond?: Job[];
 };
 
 type GhJob = {
@@ -370,6 +375,10 @@ export async function loadFirstJobs(opts: {
   client?: { ip: string; userAgent: string };
   /** Subscribers: interest ids, so nearby places include the kinds they like. */
   prefer?: string[];
+  /** Subscribers: every ad in range and every kind of place; the device ranks them. */
+  everything?: boolean;
+  /** Subscribers: also look this many km past their distance for job ads. */
+  beyondKm?: number;
 }): Promise<JobsPayload> {
   const unit = opts.unit === "km" || opts.unit === "mi" ? opts.unit : undefined;
   const distance =
@@ -424,13 +433,24 @@ export async function loadFirstJobs(opts: {
 
   const origin = { lat, lng };
   const sources: string[] = [];
+  const beyondKm =
+    typeof opts.beyondKm === "number" && opts.beyondKm > 0 ? Math.min(opts.beyondKm, 20) : 0;
+  // Ads are searched a little wider; places stay inside their distance.
+  const searchKm = maxKm + beyondKm;
   const [gh, coolblue, help, saved, adzuna, careerjet] = await Promise.all([
-    loadGreenhouse(origin, maxKm),
-    loadCoolblue(origin, maxKm),
-    loadHelpPosts({ origin, maxKm, countryCode, place }),
-    placeSaved(origin, maxKm),
-    loadAdzuna({ origin, maxKm, place, countryCode }),
-    loadCareerjet({ origin, maxKm, place, countryCode, client: opts.client }),
+    loadGreenhouse(origin, searchKm),
+    loadCoolblue(origin, searchKm),
+    loadHelpPosts({ origin, maxKm: searchKm, countryCode, place }),
+    placeSaved(origin, searchKm),
+    loadAdzuna({ origin, maxKm: searchKm, place, countryCode, pages: opts.everything ? 2 : 1 }),
+    loadCareerjet({
+      origin,
+      maxKm: searchKm,
+      place,
+      countryCode,
+      client: opts.client,
+      limit: opts.everything ? 150 : 60,
+    }),
   ]);
   if (gh.length) sources.push("Greenhouse");
   if (coolblue.length) sources.push("SmartRecruiters");
@@ -454,7 +474,7 @@ export async function loadFirstJobs(opts: {
     };
   });
   const liveIds = new Set(filled.map((job) => job.id));
-  const posted = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
+  const found = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
     .filter(inPerson)
     .filter(fresh)
     .filter((job) => isFirstJobTitle(job.title, job.company))
@@ -462,16 +482,23 @@ export async function loadFirstJobs(opts: {
       (job) =>
         typeof job.distanceKm === "number" &&
         Number.isFinite(job.distanceKm) &&
-        job.distanceKm <= maxKm,
+        job.distanceKm <= searchKm,
     )
     .map((job) => labelDistance(job, unit))
     .filter(defined);
+  const posted = found.filter((job) => (job.distanceKm ?? 0) <= maxKm);
+  const beyond = beyondKm
+    ? found
+        .filter((job) => (job.distanceKm ?? 0) > maxKm)
+        .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
+        .slice(0, 12)
+    : [];
 
   // Never an empty deck: when postings are thin, add the cafés, bars, restaurants
   // and shops around them from OpenStreetMap, labeled as places that may hire.
   const local =
-    posted.length < PLACES_TARGET
-      ? await loadLocalPlaces(origin, maxKm, unit, opts.prefer ?? [])
+    opts.everything || posted.length < PLACES_TARGET
+      ? await loadLocalPlaces(origin, maxKm, unit, opts.prefer ?? [], Boolean(opts.everything))
       : [];
   if (local.length) sources.push("OpenStreetMap");
 
@@ -480,14 +507,17 @@ export async function loadFirstJobs(opts: {
   // Places they'd like come first in `local`, so this trim keeps them.
   const localExtra = local
     .filter((job) => !postedIds.has(job.id))
-    .slice(0, Math.max(0, PLACES_TARGET - posted.length) + 10);
+    .slice(0, opts.everything ? undefined : Math.max(0, PLACES_TARGET - posted.length) + 10);
   // Real postings first: this week's ads nearest first, then older ones; then places.
   const thisWeek = (job: Job) => ageDays(job) <= 7;
   const postedOrder = [
     ...posted.filter(thisWeek).sort(byDistance),
     ...posted.filter((job) => !thisWeek(job)).sort(byDistance),
   ];
-  const jobs = [...postedOrder, ...localExtra.sort(byDistance)].slice(0, 40);
+  const jobs = [...postedOrder, ...localExtra.sort(byDistance)].slice(
+    0,
+    opts.everything ? 240 : 40,
+  );
 
   if (!jobs.length) {
     return {
@@ -496,6 +526,7 @@ export async function loadFirstJobs(opts: {
       live: false,
       place,
       note: `Nothing within that distance of ${place}.`,
+      beyond,
     };
   }
 
@@ -512,5 +543,6 @@ export async function loadFirstJobs(opts: {
           ? "Public postings first, then nearby places from the map (no public help-wanted poster found for those)."
           : "These are from public postings."
         : "Saved from their career pages.",
+    beyond,
   };
 }

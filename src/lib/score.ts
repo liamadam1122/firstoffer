@@ -165,7 +165,7 @@ export function cardScore(
   const personal = taste ? tasteFit(job, taste) : null;
   // With a taste profile, the facets do the matching; the old keyword check is the fallback.
   let fit = personal
-    ? 34 + personal.points + (personal.why.length ? 0 : relatesToThem(profile, job) ? 20 : 0)
+    ? 40 + personal.points + (personal.why.length ? 0 : relatesToThem(profile, job) ? 18 : 0)
     : relatesToThem(profile, job)
       ? 72
       : 28;

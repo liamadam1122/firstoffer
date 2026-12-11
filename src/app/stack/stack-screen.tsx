@@ -20,6 +20,7 @@ import {
   profileSignals,
 } from "@/lib/taste";
 import { TuneSheet } from "@/components/TuneSheet";
+import { BeyondBar, BeyondNotice } from "@/components/BeyondNotice";
 import {
   readAppState,
   rememberJobs,
@@ -340,6 +341,10 @@ export function StackScreen() {
   const hydrated = useHasHydrated();
   const state = useAppState();
   const [jobs, setJobs] = useState<Job[]>([]);
+  // Ads a little past their distance, offered with "want to see it?".
+  const [beyond, setBeyond] = useState<Job[]>([]);
+  const [peek, setPeek] = useState(false);
+  const [beyondDismissed, setBeyondDismissed] = useState(false);
   const [note, setNote] = useState("Looking for jobs…");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -428,6 +433,7 @@ export function StackScreen() {
           locked?: number;
           lockedPlaces?: number;
           paid?: boolean;
+          beyond?: Job[];
         };
         if (cancelled) return;
         if (!res.ok) {
@@ -443,6 +449,11 @@ export function StackScreen() {
           typeof data.lockedPlaces === "number" && data.lockedPlaces > 0 ? data.lockedPlaces : 0,
         );
         setPaid(Boolean(data.paid));
+        const past = Array.isArray(data.beyond) ? data.beyond : [];
+        setBeyond(past);
+        if (past.length) rememberJobs(past);
+        setPeek(false);
+        setBeyondDismissed(false);
       } catch {
         if (cancelled) return;
         setJobs([]);
@@ -521,9 +532,13 @@ export function StackScreen() {
     };
   }, [profile, likedTags, skippedTags, taste]);
 
+  const beyondOpen = useMemo(() => beyond.filter((job) => !seen.has(job.id)), [beyond, seen]);
+  // Swiped through the ones outside the range: back to the normal deck by itself.
+  const peeking = peek && beyondOpen.length > 0;
+
   const ranked = useMemo(() => {
     if (!profile || !scoreFor) return [];
-    const open = jobs.filter((job) => !seen.has(job.id));
+    const open = (peeking ? beyond : jobs).filter((job) => !seen.has(job.id));
     if (taste) {
       // Stable input order so ties keep the server's order (fresh ads first).
       return diversify(
@@ -543,7 +558,7 @@ export function StackScreen() {
       if (diff) return diff;
       return a.id < b.id ? -1 : 1;
     });
-  }, [jobs, seen, profile, likedTags, taste, scoreFor]);
+  }, [jobs, beyond, peeking, seen, profile, likedTags, taste, scoreFor]);
 
   // An undone card goes back on top, wherever the ranking would put it.
   const queue = useMemo(() => {
@@ -922,7 +937,28 @@ export function StackScreen() {
         </>
       )}
 
-      {tab === "swipe" && ready && !error && paid && jobs.length === 0 && (
+      {tab === "swipe" &&
+        ready &&
+        !error &&
+        paid &&
+        !peeking &&
+        !beyondDismissed &&
+        beyondOpen.length > 0 &&
+        profile.maxDistance &&
+        profile.distanceUnit && (
+          <BeyondNotice
+            jobs={beyondOpen}
+            maxDistance={profile.maxDistance}
+            unit={profile.distanceUnit}
+            onShow={() => {
+              setPinnedId(null);
+              setPeek(true);
+            }}
+            onDismiss={() => setBeyondDismissed(true)}
+          />
+        )}
+
+      {tab === "swipe" && ready && !error && paid && jobs.length === 0 && !peeking && (
         <div className="empty-state items-start">
           <p className="eyebrow">nothing yet</p>
           <p className="page-title mt-2">No jobs within {reach || "that distance"} right now</p>
@@ -936,8 +972,17 @@ export function StackScreen() {
         </div>
       )}
 
-      {tab === "swipe" && ready && !error && paid && jobs.length > 0 && (
+      {tab === "swipe" && ready && !error && paid && (jobs.length > 0 || peeking) && (
         <>
+          {peeking ? (
+            <BeyondBar
+              count={beyondOpen.length}
+              onBack={() => {
+                setPinnedId(null);
+                setPeek(false);
+              }}
+            />
+          ) : (
           <div className="mx-auto mb-3 flex w-full max-w-md items-center justify-between gap-3 sm:mb-4">
             <p className="font-mono text-[0.78rem] uppercase tracking-[0.08em] text-[var(--muted)]">
               {taste && (taste.signals.size > 0 || taste.learned.size > 0)
@@ -949,7 +994,9 @@ export function StackScreen() {
               Tune my deck
             </button>
           </div>
+          )}
           <SwipeDeck
+            key={peeking ? "beyond" : "deck"}
             jobs={queue}
             wantedIds={wantedIds}
             scoreFor={scoreFor ?? undefined}

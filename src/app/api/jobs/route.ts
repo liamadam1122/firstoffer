@@ -47,6 +47,10 @@ export async function GET(req: Request) {
     },
     // Personal deck is part of the plan. Interest ids only, validated against the list.
     prefer: access.paid ? readPreferParam(params.get("prefer")) : [],
+    // Subscribers see every ad and every kind of place, ranked on their device,
+    // plus ads up to 10 of their own unit (km or mi) past their distance.
+    everything: access.paid,
+    beyondKm: access.paid && unit ? toKm(10, unit) : 0,
   });
 
   const all = payload.jobs;
@@ -74,5 +78,6 @@ export async function GET(req: Request) {
     lockedPlaces: hidden.filter((job) => job.localPlace).length,
     paid: access.paid,
     plan: access.plan,
+    beyond: access.paid ? (payload.beyond ?? []) : [],
   });
 }
