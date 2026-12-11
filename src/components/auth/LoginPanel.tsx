@@ -38,6 +38,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
   const [mode, setMode] = useState<Mode>(initialMode);
   const [stage, setStage] = useState<Stage>({ kind: "form" });
   const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState<null | "google" | "email" | "verify" | "resend">(null);
@@ -141,6 +142,8 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
       if (!auth) throw new Error("Sign-in isn’t switched on yet. Try again later.");
       const fb = await import("firebase/auth");
       if (mode === "signup") {
+        const cleanName = fullName.trim().replace(/\s+/g, " ");
+        if (cleanName.length < 2) throw new Error("Add your full name. It signs your applications.");
         if (password.length < 8) throw new Error("Pick a password with at least 8 characters.");
         if (await isPwnedPassword(password)) {
           throw new Error(
@@ -148,6 +151,8 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
           );
         }
         const created = await fb.createUserWithEmailAndPassword(auth, address, password);
+        // The name is fixed to the account from here on.
+        await fb.updateProfile(created.user, { displayName: cleanName.slice(0, 80) }).catch(() => undefined);
         await finish(created.user);
         return;
       }
@@ -254,7 +259,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                   {mode === "reset"
                     ? "Type the email you signed up with and we’ll send a link to pick a new password."
                     : mode === "signup"
-                      ? "Your plan and saved jobs follow your account to your phone, laptop and the app."
+                      ? "Your plan and saved jobs follow your account to your phone, laptop and the app. Your name and email sign your applications, so use the real ones."
                       : "Sign in to pick up your plan and your saved jobs on this device."}
                 </p>
 
@@ -290,6 +295,24 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                 )}
 
                 <form onSubmit={submitEmail} noValidate={false} className={mode === "reset" ? "mt-6" : ""}>
+                  {mode === "signup" && (
+                    <>
+                      <label className="field-label" htmlFor="login-name">
+                        Full name
+                      </label>
+                      <input
+                        id="login-name"
+                        className="field mt-2 mb-5"
+                        type="text"
+                        autoComplete="name"
+                        required
+                        maxLength={80}
+                        value={fullName}
+                        disabled={!configured}
+                        onChange={(e) => setFullName(e.target.value)}
+                      />
+                    </>
+                  )}
                   <label className="field-label" htmlFor="login-email">
                     Email
                   </label>
@@ -360,7 +383,13 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                   <button
                     type="submit"
                     className="btn-primary mt-6 w-full"
-                    disabled={!configured || busy != null || !email.trim() || (mode !== "reset" && !password)}
+                    disabled={
+                      !configured ||
+                      busy != null ||
+                      !email.trim() ||
+                      (mode !== "reset" && !password) ||
+                      (mode === "signup" && !fullName.trim())
+                    }
                   >
                     {busy === "email" ? (
                       mode === "reset" ? "Sending…" : mode === "signup" ? "Making your account…" : "Signing in…"

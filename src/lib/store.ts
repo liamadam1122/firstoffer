@@ -189,6 +189,10 @@ export function sanitizeProfile(input: unknown): Profile | null {
     availability: cleanAvailability(profile.availability),
     resumeText: cleanText(profile.resumeText, 4000),
     createdAt: asString(profile.createdAt) || serverNowISO(),
+    hobbiesChangedAt:
+      asString(profile.hobbiesChangedAt) && !Number.isNaN(Date.parse(asString(profile.hobbiesChangedAt)))
+        ? asString(profile.hobbiesChangedAt)
+        : undefined,
     geo,
   };
 }
