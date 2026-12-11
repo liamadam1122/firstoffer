@@ -31,7 +31,12 @@ export type VerifyResult =
   | { ok: true; user: SessionUser }
   | { ok: false; reason: "config" | "invalid" | "unverified" | "stale" };
 
-export async function verifyFirebaseIdToken(idToken: unknown, nowMs = Date.now()): Promise<VerifyResult> {
+export async function verifyFirebaseIdToken(
+  idToken: unknown,
+  nowMs = Date.now(),
+  /** Sensitive actions (delete account) pass a shorter window: a sign-in from just now. */
+  maxSignInAgeS = MAX_SIGN_IN_AGE_S,
+): Promise<VerifyResult> {
   const projectId = firebaseProjectId();
   if (!projectId) return { ok: false, reason: "config" };
   if (typeof idToken !== "string" || idToken.length < 20 || idToken.length > 8192) {
@@ -64,7 +69,7 @@ export async function verifyFirebaseIdToken(idToken: unknown, nowMs = Date.now()
   const authTime = typeof claims.auth_time === "number" ? claims.auth_time : NaN;
   if (!Number.isFinite(authTime) || authTime > now + 30) return { ok: false, reason: "invalid" };
   if (typeof claims.exp === "number" && claims.exp <= now) return { ok: false, reason: "invalid" };
-  if (now - authTime > MAX_SIGN_IN_AGE_S) return { ok: false, reason: "stale" };
+  if (now - authTime > maxSignInAgeS) return { ok: false, reason: "stale" };
 
   const firebase = (claims.firebase ?? {}) as { sign_in_provider?: unknown };
   const provider = typeof firebase.sign_in_provider === "string" ? firebase.sign_in_provider : "";
