@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { normalizeClientRef } from "@/lib/billing-auth";
+import { sessionUser, type SessionUser } from "@/lib/auth/session";
+import { UID_KEY, accountPlan, ensureCustomer } from "@/lib/billing-account";
 import {
   amountAllowed,
   appBaseUrl,
@@ -58,21 +59,21 @@ export async function POST(req: Request) {
     );
   }
 
-  const clientRef = normalizeClientRef(body.clientRef);
-  if (!clientRef) {
+  // The plan belongs to an account, so checkout needs one. The paywall sends
+  // people to /login first; this is the server-side guarantee.
+  const user = sessionUser(req);
+  if (!user) {
     return NextResponse.json(
-      { ok: false, error: "This browser isn’t set up for checkout." },
-      { status: 400 },
+      { ok: false, code: "signin", error: "Sign in first so the plan is saved to your account." },
+      { status: 401 },
     );
   }
 
-  const outcome = await oneCharge(clientRef, () =>
-    startCheckout(req, plan, clientRef),
-  );
+  const outcome = await oneCharge(user.uid, () => startCheckout(req, plan, user));
   return NextResponse.json(outcome.body, { status: outcome.status });
 }
 
-async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string): Promise<Outcome> {
+async function startCheckout(req: Request, plan: CheckoutPlan, user: SessionUser): Promise<Outcome> {
   if (!stripeConfigured()) {
     return {
       status: 503,
@@ -99,16 +100,24 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
       };
     }
 
+    // Already paying (another device, or a double tap): don't sell it twice.
+    const current = await accountPlan(stripe, user, { fresh: true });
+    if (current.paid) {
+      return { status: 200, body: { ok: true, already: true, url: null } };
+    }
+
+    const customer = await ensureCustomer(stripe, user);
     const base = appBaseUrl(req);
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      customer: customer.id,
       line_items: [{ price, quantity: 1 }],
       success_url: `${base}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/billing?canceled=1`,
-      client_reference_id: clientRef,
-      metadata: { plan, clientRef },
+      client_reference_id: user.uid,
+      metadata: { plan, [UID_KEY]: user.uid },
       subscription_data: {
-        metadata: { plan, clientRef },
+        metadata: { plan, [UID_KEY]: user.uid },
       },
     });
 
@@ -123,7 +132,7 @@ async function startCheckout(req: Request, plan: CheckoutPlan, clientRef: string
   } catch {
     return {
       status: 502,
-        body: { ok: false, error: "Stripe didn’t open checkout." },
+      body: { ok: false, error: "Stripe didn’t open checkout." },
     };
   }
 }

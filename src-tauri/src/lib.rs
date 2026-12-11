@@ -7,8 +7,15 @@
 //! postings) and anything that would open a new window to the system browser,
 //! and mailto: application emails to the mail app. Every other web navigation,
 //! including Stripe checkout and its 3-D Secure frames, stays in the window.
+//!
+//! Sign in with Google: Google refuses to sign in inside app windows, so the
+//! page opens the sign-in in the system browser, which finishes with a
+//! firstoffer://auth?code=... link. The OS hands that link to this app, and we
+//! load /login/finish?code=... in the window. The page then proves (with a
+//! secret only this window holds) that it started the sign-in.
 
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
@@ -47,6 +54,44 @@ fn decide(target: &Url) -> Nav {
     }
 }
 
+/// Our own link scheme, registered with the OS.
+const APP_SCHEME: &str = "firstoffer";
+
+/// firstoffer://auth?code=h1.xxx -> <site>/login/finish?code=h1.xxx. Anything else is ignored.
+fn auth_target(site: &Url, link: &Url) -> Option<Url> {
+    if link.scheme() != APP_SCHEME || link.host_str() != Some("auth") {
+        return None;
+    }
+    let code = link
+        .query_pairs()
+        .find(|(k, _)| k == "code")
+        .map(|(_, v)| v.into_owned())?;
+    let ok = code.starts_with("h1.")
+        && code.len() <= 3000
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.');
+    if !ok {
+        return None;
+    }
+    let mut target = site.join("login/finish").ok()?;
+    target.query_pairs_mut().append_pair("code", &code);
+    Some(target)
+}
+
+/// Bring the window forward, and load the sign-in finish page if a link came in.
+fn handle_links(app: &AppHandle, site: &Url, links: &[Url]) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if let Some(target) = links.iter().find_map(|link| auth_target(site, link)) {
+        let _ = window.navigate(target);
+    }
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
 fn percent_decode(input: &str) -> String {
     url::form_urlencoded::parse(format!("u={}", input.replace('+', "%2B")).as_bytes())
         .next()
@@ -61,6 +106,7 @@ fn init_script(site: &Url, version: &str) -> String {
   if (location.hostname !== {host:?}) return;
   window.__FIRSTOFFER_APP__ = "desktop";
   window.__FIRSTOFFER_APP_VERSION__ = {version:?};
+  window.__FIRSTOFFER_APP_LOGIN__ = 1;
   function outside(href) {{
     location.href = "{scheme}:" + encodeURIComponent(href);
   }}
@@ -94,13 +140,38 @@ fn init_script(site: &Url, version: &str) -> String {
 pub fn run() {
     let site = Url::parse(SITE).expect("FIRSTOFFER_URL must be a full https:// address");
 
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default();
+
+    // Must be the first plugin: a second launch (how Windows and Linux deliver
+    // firstoffer:// links) passes its link here and quits.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }));
+    }
+
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             let handle = app.handle().clone();
             let home = site.clone();
-            let start = site.join("stack").unwrap_or_else(|_| site.clone());
             let version = app.package_info().version.to_string();
+
+            // Opened by a sign-in link while closed (Windows/Linux): start on it.
+            let start = app
+                .deep_link()
+                .get_current()
+                .ok()
+                .flatten()
+                .and_then(|links| links.iter().find_map(|link| auth_target(&home, link)))
+                .unwrap_or_else(|| home.join("stack").unwrap_or_else(|_| home.clone()));
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start))
                 .title("firstoffer")
@@ -117,6 +188,18 @@ pub fn run() {
                     Nav::Block => false,
                 })
                 .build()?;
+
+            // AppImage and portable copies aren't registered by an installer.
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            {
+                let _ = app.deep_link().register_all();
+            }
+
+            let links_handle = app.handle().clone();
+            let links_site = home.clone();
+            app.deep_link().on_open_url(move |event| {
+                handle_links(&links_handle, &links_site, &event.urls());
+            });
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -153,6 +236,23 @@ mod tests {
         }
         assert!(matches!(nav("firstoffer-open:javascript%3Aalert(1)"), Nav::Block));
         assert!(matches!(nav("file:///etc/passwd"), Nav::Block));
+    }
+
+    #[test]
+    fn sign_in_links_open_the_finish_page_only() {
+        let site = Url::parse("https://firstoffer.example/").unwrap();
+        let link = |u: &str| auth_target(&site, &Url::parse(u).unwrap());
+        let code = format!("h1.{}", "Ab-_9".repeat(12));
+        let got = link(&format!("firstoffer://auth?code={code}")).expect("valid link");
+        assert_eq!(got.as_str(), format!("https://firstoffer.example/login/finish?code={code}"));
+        assert!(got.host_str() == Some("firstoffer.example"));
+        // Wrong host, wrong scheme, junk codes: ignored.
+        assert!(link(&format!("firstoffer://evil?code={code}")).is_none());
+        assert!(link(&format!("https://auth?code={code}")).is_none());
+        assert!(link("firstoffer://auth?code=javascript:alert(1)").is_none());
+        assert!(link("firstoffer://auth?code=h1.%22%3E%3Cscript%3E").is_none());
+        assert!(link("firstoffer://auth").is_none());
+        assert!(link(&format!("firstoffer://auth?code=h1.{}", "a".repeat(4000))).is_none());
     }
 
     fn urlencode(s: &str) -> String {
