@@ -6,7 +6,7 @@ firstoffer accounts use **Firebase Authentication** (Google's sign-in service, f
 - Email accounts must click a confirmation link before they can sign in.
 - New passwords are checked against known data leaks (Have I Been Pwned, k-anonymity: only 5 characters of a hash leave the device).
 - After sign-in the server sets its own signed, httpOnly cookie (`fo_session`, 30 days, renewed while used). Pages can't read or forge it.
-- The **$5 plan belongs to the account**, not the browser: the Stripe customer is tagged `firebase_uid` and carries the account email. Sign in on any device and it's unlocked. A plan bought on a browser before accounts existed moves to the account the first time that browser signs in.
+- The **€5 plan belongs to the account**, not the browser: the Stripe customer is tagged `firebase_uid` and carries the account email. Sign in on any device and it's unlocked. A plan bought on a browser before accounts existed moves to the account the first time that browser signs in.
 
 Why Firebase: it works on `firstoffer.vercel.app` without owning a domain (Clerk needs one), it sends the confirmation and reset emails itself, and the server only needs the public project id to check sign-ins, so there is no private key to leak.
 

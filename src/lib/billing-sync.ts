@@ -11,6 +11,7 @@ type Status = {
   active?: boolean;
   plan?: "weekly" | "monthly" | null;
   dev?: boolean;
+  endsAt?: number | null;
 };
 
 async function fetchStatus(fresh = false): Promise<Status> {
@@ -62,7 +63,12 @@ export function useStripeBilling(): boolean {
           if (cancel) return;
         }
         if (data.configured && data.active && (data.plan === "weekly" || data.plan === "monthly")) {
-          setBilling({ plan: data.plan, active: true, dev: data.dev === true });
+          setBilling({
+            plan: data.plan,
+            active: true,
+            dev: data.dev === true,
+            endsAt: typeof data.endsAt === "number" ? data.endsAt : undefined,
+          });
           return;
         }
         if (readAppState().billing.active) {

@@ -66,7 +66,7 @@ Local builds: `FIRSTOFFER_URL=https://… npm run app:desktop` (needs Rust), or
 
 ## App Store / Google Play later
 
-The same shells can go to the stores, but store rules decide how the $5/month is paid:
+The same shells can go to the stores, but store rules decide how the €5/month is paid:
 
 - **Apple, US storefront:** linking out to Stripe is allowed with no Apple fee (court order, under appeal; may change in 2027).
 - **Apple, EU (Spain):** link-out to Stripe needs Apple's StoreKit External Purchase entitlement, monthly reporting, and a **10–15% commission to Apple** (10% for small businesses). Users under 18 must pass a parental gate before the link, and under-13s can't be linked out at all, which matters because firstoffer is for teens.

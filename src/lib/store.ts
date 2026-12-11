@@ -283,6 +283,8 @@ function normalize(parsed: Partial<AppState>): AppState {
       active,
       sessionId: typeof billing?.sessionId === "string" ? billing.sessionId : undefined,
       dev: active && billing?.dev === true ? true : undefined,
+      endsAt:
+        active && typeof billing?.endsAt === "number" && Number.isFinite(billing.endsAt) ? billing.endsAt : undefined,
       updatedAt: typeof billing?.updatedAt === "string" ? billing.updatedAt : undefined,
     },
     freeRightSwipesUsed:
@@ -577,6 +579,8 @@ export function setBilling(billing: BillingState): boolean {
       // Only a pre-accounts checkout id, kept so the plan can move to an account.
       sessionId: typeof billing.sessionId === "string" ? billing.sessionId.slice(0, 200) : undefined,
       dev: active && billing.dev === true ? true : undefined,
+      endsAt:
+        active && typeof billing.endsAt === "number" && Number.isFinite(billing.endsAt) ? billing.endsAt : undefined,
       updatedAt: serverNowISO(),
     },
   }));

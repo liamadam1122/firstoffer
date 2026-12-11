@@ -4,14 +4,18 @@ import { UID_KEY, accountPlan, ensureCustomer } from "@/lib/billing-account";
 import {
   amountAllowed,
   appBaseUrl,
+  CHECKOUT_INTEGRATION_ID,
   getStripe,
   isCheckoutPlan,
-  PLAN_CENTS,
+  PLAN_CURRENCY,
   priceIdFor,
+  priceMatches,
   quantityAllowed,
   stripeConfigured,
+  taxMode,
   type CheckoutPlan,
 } from "@/lib/stripe";
+import type Stripe from "stripe";
 
 type Outcome = { status: number; body: Record<string, unknown> };
 
@@ -92,8 +96,7 @@ async function startCheckout(req: Request, plan: CheckoutPlan, user: SessionUser
 
   try {
     const listed = await stripe.prices.retrieve(price);
-    const expected = PLAN_CENTS[plan];
-    if (listed.unit_amount !== expected || listed.currency !== "usd") {
+    if (!listed.active || !priceMatches(plan, listed, PLAN_CURRENCY)) {
       return {
         status: 400,
         body: { ok: false, error: "That isn’t a price we charge." },
@@ -108,9 +111,11 @@ async function startCheckout(req: Request, plan: CheckoutPlan, user: SessionUser
 
     const customer = await ensureCustomer(stripe, user);
     const base = appBaseUrl(req);
-    const session = await stripe.checkout.sessions.create({
+    const params: Stripe.Checkout.SessionCreateParams = {
       mode: "subscription",
       customer: customer.id,
+      // No payment_method_types: Stripe shows the methods switched on in the
+      // Dashboard that fit each buyer (cards, Apple/Google Pay, Link, ...).
       line_items: [{ price, quantity: 1 }],
       success_url: `${base}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/billing?canceled=1`,
@@ -119,6 +124,22 @@ async function startCheckout(req: Request, plan: CheckoutPlan, user: SessionUser
       subscription_data: {
         metadata: { plan, [UID_KEY]: user.uid },
       },
+      integration_identifier: CHECKOUT_INTEGRATION_ID,
+    };
+    const tax = taxMode();
+    if (tax === "managed") {
+      // Stripe is the merchant of record: it works out, collects and pays the tax.
+      params.managed_payments = { enabled: true };
+    } else if (tax === "automatic") {
+      params.automatic_tax = { enabled: true };
+      // The customer already exists, so save the address typed at checkout
+      // and tax that one (not an older saved address).
+      params.customer_update = { address: "auto", name: "auto" };
+      params.billing_address_collection = "required";
+    }
+    const session = await stripe.checkout.sessions.create(params, {
+      // A retried request (flaky network, double tap on another instance) reuses the same session.
+      idempotencyKey: `fo-checkout-${user.uid}-${plan}-${Math.floor(Date.now() / 60_000)}`,
     });
 
     return {
