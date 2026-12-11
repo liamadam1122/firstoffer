@@ -180,9 +180,10 @@ export function TuneSheet({
                 </button>
               )}
               <p className="mt-4 text-xs leading-relaxed text-[var(--muted)]">
-                All of this is worked out on your device. Employers never see it, and nothing is
+                The ranking is worked out on your device. Employers never see it, and nothing is
                 sold or shared. The search only sends the kinds of place you like (for example
-                “books”), never your own words.
+                “books”), never your own words. When you’re logged in, your answers and swipes
+                are saved to your account so your phone and laptop show the same deck.
               </p>
             </div>
 

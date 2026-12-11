@@ -19,6 +19,7 @@ import type {
 import { isEmail, tidyEmail } from "@/lib/email";
 import { hasBlockedLanguage } from "@/lib/language";
 import { isFacet, isLang } from "@/lib/taste";
+import { toSyncBlob, type SyncBlob } from "@/lib/sync-blob";
 
 const STORAGE_KEY = "firstoffer-state-v2";
 
@@ -643,4 +644,53 @@ export function resetAppState() {
     clientRef: latest.clientRef || newClientRef(),
     unlockDay: todayKey(),
   }));
+}
+
+function cleanCatalog(value: Record<string, unknown>): Record<string, Job> {
+  const out: Record<string, Job> = {};
+  for (const [id, raw] of Object.entries(value).slice(0, 3000)) {
+    if (!raw || typeof raw !== "object") continue;
+    const job = raw as Partial<Job>;
+    if (
+      job.id !== id ||
+      typeof job.company !== "string" ||
+      typeof job.title !== "string" ||
+      typeof job.snippet !== "string" ||
+      !Array.isArray(job.tags) ||
+      !Array.isArray(job.requirements) ||
+      typeof job.sourceUrl !== "string" ||
+      !/^https?:\/\//.test(job.sourceUrl)
+    ) {
+      continue;
+    }
+    out[id] = job as Job;
+  }
+  return out;
+}
+
+/** This device's copy of what follows the account between devices. */
+export function exportSyncBlob(): SyncBlob {
+  return toSyncBlob(getSnapshot());
+}
+
+/**
+ * Put a merged copy (see mergeSync) into this device. Everything goes through
+ * the same cleaning as local storage, so a bad server copy can't break the app.
+ */
+export function applySyncBlob(blob: SyncBlob): boolean {
+  return commit((latest) => ({
+    ...latest,
+    profile: blob.profile ?? latest.profile,
+    applications: blob.applications,
+    skippedIds: blob.skippedIds,
+    wanted: blob.wanted,
+    jobCatalog: { ...latest.jobCatalog, ...cleanCatalog(blob.jobCatalog) },
+    tasteFrom: blob.tasteFrom,
+    tasteSkipsFrom: blob.tasteSkipsFrom,
+  }));
+}
+
+/** Called after every saved change; used by the account sync to know when to push. */
+export function subscribeAppState(listener: () => void) {
+  return subscribe(listener);
 }
