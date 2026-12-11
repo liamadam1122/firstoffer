@@ -7,7 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { TastePicker } from "@/components/TastePicker";
 import { AccountCard } from "@/components/auth/AccountCard";
 import { useAccount } from "@/lib/auth/account";
-import { IconArrowRight, IconPin, IconUser } from "@/components/Icons";
+import { IconArrowRight, IconLock, IconPin, IconUser } from "@/components/Icons";
 import { syncServerClock, serverNowISO } from "@/lib/clock";
 import {
   clearOnboardingDraft,
@@ -25,8 +25,13 @@ import {
 import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
-import { profileReady } from "@/lib/types";
 import type { Facet, Lang } from "@/lib/taste";
+import { profileReady, type Profile } from "@/lib/types";
+import { HOBBY_COOLDOWN_DAYS, formatDay, nextHobbyChange } from "@/lib/profile-lock";
+
+function alreadyReadyEarly(profile: Profile | null | undefined): boolean {
+  return profileReady(profile ?? null);
+}
 
 export default function AccountPage() {
   const router = useRouter();
@@ -107,16 +112,21 @@ export default function AccountPage() {
     setSeeded(true);
   }, [hydrated, seeded, state.profile]);
 
-  // Signed in and no reply-to email yet: start from the account's email.
+  // Name and email belong to the account: once someone is signed in (or has
+  // finished signup) they show here locked, and the account's values win.
   const account = useAccount();
   const accountEmail = account.user?.email ?? "";
+  const accountName = account.user?.name ?? "";
+  const savedProfile = state.profile;
+  const nameLocked = Boolean(accountName || (alreadyReadyEarly(savedProfile) && savedProfile?.name));
+  const emailLocked = Boolean(accountEmail || (alreadyReadyEarly(savedProfile) && savedProfile?.email));
   useEffect(() => {
-    if (!seeded || !accountEmail) return;
+    if (!seeded) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEmail((current) => current || accountEmail);
-    if (!name && account.user?.name) setName(account.user.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seeded, accountEmail]);
+    if (accountEmail) setEmail(accountEmail);
+    if (accountName) setName(accountName);
+  }, [seeded, accountEmail, accountName]);
+  const hobbyLockUntil = alreadyReadyEarly(savedProfile) ? nextHobbyChange(savedProfile) : null;
 
   useEffect(() => {
     if (!seeded) return;
@@ -286,6 +296,15 @@ export default function AccountPage() {
     );
   }
 
+  /** Stamp a change to hobbies/experience after signup; first-time entry doesn't count. */
+  function hobbiesChangedAtFor(): string | undefined {
+    const before = state.profile;
+    if (!alreadyReady || !before) return before?.hobbiesChangedAt;
+    const changed =
+      (before.hobbies || "").trim() !== hobbies.trim() || (before.resumeText || "").trim() !== done.trim();
+    return changed ? serverNowISO() : before.hobbiesChangedAt;
+  }
+
   async function saveAccount(event: React.FormEvent) {
     event.preventDefault();
     if (lock.current || busy) return;
@@ -417,6 +436,7 @@ export default function AccountPage() {
       availability: state.profile?.availability,
       resumeText: done.trim(),
       createdAt: state.profile?.createdAt || serverNowISO(),
+      hobbiesChangedAt: hobbiesChangedAtFor(),
       geo:
         lat != null && lng != null
           ? {
@@ -487,6 +507,12 @@ export default function AccountPage() {
             : "Your name, email and phone go at the bottom of every application, so employers can reach you."}
         </p>
 
+        {alreadyReady && (
+          <div className="mt-6">
+            <AccountCard />
+          </div>
+        )}
+
         {!alreadyReady && (
           <>
             <div className="progress-track mt-5" aria-hidden="true">
@@ -503,32 +529,46 @@ export default function AccountPage() {
             <label className="field-label mt-6" htmlFor="account-name">
               Full name
             </label>
-            <input
-              id="account-name"
-              key={`name-${fieldKey}`}
-              className="field mt-2"
-              value={name}
-              autoComplete="name"
-              maxLength={80}
-              onChange={(event) => take(event.target.value, setName)}
-            />
+            <div className="relative">
+              <input
+                id="account-name"
+                key={`name-${fieldKey}`}
+                className="field mt-2"
+                value={name}
+                autoComplete="name"
+                maxLength={80}
+                readOnly={nameLocked}
+                aria-describedby={nameLocked ? "identity-locked" : undefined}
+                data-locked={nameLocked || undefined}
+                onChange={(event) => take(event.target.value, setName)}
+              />
+              {nameLocked && <IconLock size={15} className="field-lock" />}
+            </div>
 
             <label className="field-label mt-6" htmlFor="account-email">
               Email
             </label>
-            <input
-              id="account-email"
-              className="field mt-2"
-              type="email"
-              value={email}
-              autoComplete="email"
-              inputMode="email"
-              maxLength={120}
-              placeholder="you@gmail.com"
-              onChange={(event) => take(event.target.value, setEmail)}
-            />
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Applications are sent from this address.
+            <div className="relative">
+              <input
+                id="account-email"
+                className="field mt-2"
+                type="email"
+                value={email}
+                autoComplete="email"
+                inputMode="email"
+                maxLength={120}
+                placeholder="you@gmail.com"
+                readOnly={emailLocked}
+                aria-describedby={emailLocked ? "identity-locked" : undefined}
+                data-locked={emailLocked || undefined}
+                onChange={(event) => take(event.target.value, setEmail)}
+              />
+              {emailLocked && <IconLock size={15} className="field-lock" />}
+            </div>
+            <p className="mt-2 text-sm text-[var(--muted)]" id="identity-locked">
+              {nameLocked || emailLocked
+                ? "Applications are signed with this name and sent from this address. They come from your account, so they can’t be changed."
+                : "Applications are sent from this address."}
             </p>
 
             <label className="field-label mt-6" htmlFor="account-phone">
@@ -611,11 +651,21 @@ export default function AccountPage() {
             >
               Anything else you like doing?
             </label>
+            {alreadyReady && (
+              <p className="hobby-lock-note mt-3" role="status">
+                <IconLock size={13} />
+                {hobbyLockUntil
+                  ? `Your hobbies and experience can change again on ${formatDay(hobbyLockUntil)}.`
+                  : `You can update hobbies and experience once every ${HOBBY_COOLDOWN_DAYS} days, so take a moment to get them right.`}
+              </p>
+            )}
             <textarea
               id="account-hobbies"
               key={`hobbies-${fieldKey}`}
               className="field mt-2 min-h-28"
               value={hobbies}
+              readOnly={Boolean(hobbyLockUntil)}
+              data-locked={hobbyLockUntil ? true : undefined}
               maxLength={500}
               placeholder="Baking, soccer, helping at my cousin’s shop…"
               onChange={(event) => take(event.target.value, setHobbies)}
@@ -632,6 +682,8 @@ export default function AccountPage() {
               key={`done-${fieldKey}`}
               className="field mt-2 min-h-32"
               value={done}
+              readOnly={Boolean(hobbyLockUntil)}
+              data-locked={hobbyLockUntil ? true : undefined}
               maxLength={4000}
               placeholder="Babysitting, a school project, a summer job, a team you’re on…"
               onChange={(event) => take(event.target.value, setDone)}
@@ -741,9 +793,6 @@ export default function AccountPage() {
               </>
             )}
           </button>
-        </div>
-        <div className="mt-12">
-          <AccountCard />
         </div>
         {alreadyReady && (
           <div className="account-section mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm">
