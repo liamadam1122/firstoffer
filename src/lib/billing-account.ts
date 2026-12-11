@@ -18,9 +18,19 @@ export type AccountPlan = {
   plan: "weekly" | "monthly" | null;
   customerId: string | null;
   subscription: Stripe.Subscription | null;
+  /** Unix seconds when a canceled plan stops; null while it renews. */
+  endsAt: number | null;
 };
 
-const NONE: AccountPlan = { paid: false, plan: null, customerId: null, subscription: null };
+const NONE: AccountPlan = { paid: false, plan: null, customerId: null, subscription: null, endsAt: null };
+
+/** When a plan that was canceled (but is still paid up) stops. */
+export function planEndsAt(sub: Stripe.Subscription): number | null {
+  if (sub.cancel_at) return sub.cancel_at;
+  if (!sub.cancel_at_period_end) return null;
+  const ends = sub.items?.data?.map((i) => i.current_period_end).filter((n) => typeof n === "number") ?? [];
+  return ends.length ? Math.max(...ends) : null;
+}
 
 export async function findCustomer(stripe: Stripe, user: SessionUser): Promise<Stripe.Customer | null> {
   const listed = await stripe.customers.list({ email: user.email, limit: 100 });
@@ -70,7 +80,7 @@ export async function accountPlan(
   if (customer) {
     const sub = await liveSubscription(stripe, customer.id);
     value = sub
-      ? { paid: true, plan: planOf(sub), customerId: customer.id, subscription: sub }
+      ? { paid: true, plan: planOf(sub), customerId: customer.id, subscription: sub, endsAt: planEndsAt(sub) }
       : { ...NONE, customerId: customer.id };
   }
   cache.set(user.uid, { at: Date.now(), value });

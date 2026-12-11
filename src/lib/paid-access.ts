@@ -7,6 +7,8 @@ import { getStripe, stripeConfigured } from "@/lib/stripe";
 export type PaidAccess = {
   paid: boolean;
   plan: "weekly" | "monthly" | null;
+  /** Unix seconds when a canceled plan stops; null while it renews. */
+  endsAt?: number | null;
 };
 
 /**
@@ -38,7 +40,7 @@ export async function resolvePaidAccess(input: { req?: Request; fresh?: boolean 
 
   try {
     const plan = await accountPlan(stripe, user, { fresh: input.fresh });
-    return { paid: plan.paid, plan: plan.paid ? plan.plan : null };
+    return { paid: plan.paid, plan: plan.paid ? plan.plan : null, endsAt: plan.paid ? plan.endsAt : null };
   } catch {
     // Fail closed: if Stripe can't answer, nothing unlocks.
     return { paid: false, plan: null };

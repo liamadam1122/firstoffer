@@ -67,14 +67,24 @@ export function entitlementsFor(
   };
 }
 
+/**
+ * The currency of the Stripe Price (NEXT_PUBLIC_PLAN_CURRENCY: "eur" default,
+ * or "usd"). Checkout refuses a Price in any other currency, so what the app
+ * shows and what Stripe charges can't drift apart.
+ */
+export const PLAN_CURRENCY: "eur" | "usd" =
+  (process.env.NEXT_PUBLIC_PLAN_CURRENCY || "").trim().toLowerCase() === "usd" ? "usd" : "eur";
+
+const SYMBOL = PLAN_CURRENCY === "usd" ? "$" : "€";
+
 /** The one plan the app sells. Must match PLAN_CENTS.monthly in lib/stripe. */
-export const PLAN_PRICE_LABEL = "$5";
+export const PLAN_PRICE_LABEL = `${SYMBOL}5`;
 
 export const PLAN_COPY = {
   weekly: {
     label: "Weekly",
     blurb: "Every job near you for 7 days",
-    amountLabel: "$4 / week",
+    amountLabel: `${SYMBOL}4 / week`,
     outcome: "every job near you this week, and your whole saved list",
   },
   monthly: {
