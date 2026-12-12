@@ -37,16 +37,15 @@ export function LoginScreen() {
   return (
     <AppShell showNav={false}>
       <div className="mx-auto flex w-full max-w-[27rem] flex-1 flex-col justify-center py-4 sm:py-10">
-        {params.get("verified") === "1" && (
-          <p className="notice mb-5" role="status">
-            Email confirmed. Sign in below, or go back to the tab where you signed up and tap
-            “I’ve confirmed it”.
-          </p>
-        )}
         <LoginPanel
           context="web"
           next={next}
           onIdToken={exchange}
+          onSignedIn={(account) => {
+            setAccount(account);
+            void refreshAccount();
+            router.replace(next);
+          }}
           initialMode={params.get("mode") === "signup" ? "signup" : "signin"}
         />
       </div>

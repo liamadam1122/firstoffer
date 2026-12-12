@@ -10,9 +10,17 @@ export type Account = {
   provider: string;
 };
 
-type Snapshot = { ready: boolean; configured: boolean; user: Account | null };
+type Snapshot = {
+  ready: boolean;
+  configured: boolean;
+  /** firstoffer's own email + password accounts are on. */
+  accounts: boolean;
+  /** Google sign-in (Firebase) is on. */
+  google: boolean;
+  user: Account | null;
+};
 
-let snapshot: Snapshot = { ready: false, configured: true, user: null };
+let snapshot: Snapshot = { ready: false, configured: true, accounts: false, google: false, user: null };
 const listeners = new Set<() => void>();
 let inflight: Promise<Snapshot> | null = null;
 
@@ -26,8 +34,19 @@ export function refreshAccount(): Promise<Snapshot> {
   inflight = (async () => {
     try {
       const res = await fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" });
-      const data = (await res.json()) as { configured?: boolean; user?: Account | null };
-      emit({ ready: true, configured: data.configured !== false, user: data.user ?? null });
+      const data = (await res.json()) as {
+        configured?: boolean;
+        accounts?: boolean;
+        google?: boolean;
+        user?: Account | null;
+      };
+      emit({
+        ready: true,
+        configured: data.configured !== false,
+        accounts: data.accounts === true,
+        google: data.google === true,
+        user: data.user ?? null,
+      });
     } catch {
       // Offline: keep what we knew, but stop showing a spinner.
       emit({ ...snapshot, ready: true });
@@ -40,7 +59,7 @@ export function refreshAccount(): Promise<Snapshot> {
 }
 
 export function setAccount(user: Account | null) {
-  emit({ ready: true, configured: snapshot.configured, user });
+  emit({ ...snapshot, ready: true, user });
 }
 
 function subscribe(listener: () => void) {
@@ -49,7 +68,7 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-const SERVER: Snapshot = { ready: false, configured: true, user: null };
+const SERVER: Snapshot = { ready: false, configured: true, accounts: false, google: false, user: null };
 
 export function useAccount(): Snapshot {
   return useSyncExternalStore(

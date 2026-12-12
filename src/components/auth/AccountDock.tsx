@@ -9,7 +9,7 @@ import { readAppState, setBilling, setProfile, useAppState } from "@/lib/store";
 import { Avatar } from "./Avatar";
 
 /**
- * Bottom-left account button (desktop): your picture, and a menu with your
+ * Bottom-right account button (desktop): your picture, and a menu with your
  * account, plan and sign out. Also keeps the profile's name and email in step
  * with the signed-in account, since applications are signed with them.
  */

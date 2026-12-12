@@ -1,10 +1,11 @@
+import { redisSecret } from "@/lib/redis";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
  * Server-side sign-in session for firstoffer.
  *
- * Firebase Auth proves who someone is (Google, or email + password with a
- * confirmed address). We check that proof once, then keep our own short,
+ * Our own email + password accounts (lib/auth/accounts.ts), or Firebase for
+ * Google when it's set up, prove who someone is. We check that once, then keep our own short,
  * signed, httpOnly cookie. Nothing in the browser can forge or read it, and
  * it works the same in the website, the PWA and the desktop/Android apps.
  */
@@ -35,6 +36,8 @@ function rootSecret(): string | null {
   // the server has. Rotating either one signs everybody out, which is fine.
   const stripe = process.env.STRIPE_SECRET_KEY?.trim();
   if (stripe) return `stripe-derived:${stripe}`;
+  const store = redisSecret();
+  if (store) return `redis-derived:${store}`;
   return null;
 }
 

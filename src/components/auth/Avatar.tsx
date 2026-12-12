@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import type { Account } from "@/lib/auth/account";
+import { useAppState } from "@/lib/store";
 
-/** Profile picture from Google, or a stamped initial. */
+/** Their profile photo (Google's, or the one added in Your details), else a stamped initial. */
 export function Avatar({ user, size = 36, className = "" }: { user: Account | null; size?: number; className?: string }) {
   const [broken, setBroken] = useState(false);
+  const { profile } = useAppState();
+  const own = profile?.photo && /^data:image\/(?:png|jpe?g|webp);base64,/.test(profile.photo) ? profile.photo : null;
+  const src = user ? user.picture || own : null;
   const initial = user ? (user.name || user.email).trim().charAt(0).toUpperCase() : "";
   return (
     <span
@@ -13,9 +17,9 @@ export function Avatar({ user, size = 36, className = "" }: { user: Account | nu
       style={{ width: size, height: size, fontSize: size * 0.44 }}
       aria-hidden="true"
     >
-      {user?.picture && !broken ? (
+      {src && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={user.picture} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
       ) : user ? (
         initial
       ) : (

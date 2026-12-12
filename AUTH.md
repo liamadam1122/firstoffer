@@ -1,16 +1,30 @@
 # Sign-in
 
-firstoffer accounts use **Firebase Authentication** (Google's sign-in service, free):
+firstoffer has its **own accounts: name, email and password**. Nothing to set up at Google.
 
-- **Continue with Google** (main button), or **email + password**.
-- Email accounts must click a confirmation link before they can sign in.
-- New passwords are checked against known data leaks (Have I Been Pwned, k-anonymity: only 5 characters of a hash leave the device).
-- After sign-in the server sets its own signed, httpOnly cookie (`fo_session`, 30 days, renewed while used). Pages can't read or forge it.
-- The **€5 plan belongs to the account**, not the browser: the Stripe customer is tagged `firebase_uid` and carries the account email. Sign in on any device and it's unlocked. A plan bought on a browser before accounts existed moves to the account the first time that browser signs in.
+- Passwords are never stored. Only a salted **scrypt** hash is kept, in Upstash Redis (the same store as device sync), keyed by a hash of the email.
+- 8 wrong passwords for one email locks it for 15 minutes; 30 tries per IP per 10 minutes. Unknown emails get the same answer as wrong passwords.
+- New passwords are checked against known data leaks (Have I Been Pwned, k-anonymity).
+- After sign-in the server sets its own signed, httpOnly cookie (`fo_session`, 30 days, renewed while used). Changing the password signs out every other device; deleting the account removes it, cancels the plan and unlinks Stripe.
+- The **€5 plan belongs to the account**: the Stripe customer is tagged with the account id (metadata `firebase_uid`, the name is historical) and email.
+- Not yet: password reset by email (needs an email sender such as Resend) and email confirmation.
 
-Why Firebase: it works on `firstoffer.vercel.app` without owning a domain (Clerk needs one), it sends the confirmation and reset emails itself, and the server only needs the public project id to check sign-ins, so there is no private key to leak.
+## Setup (once, 2 minutes): add the store
 
-## Setup (once, about 10 minutes)
+1. Open https://vercel.com, sign in, click the **firstoffer** project.
+2. Click the **Storage** tab, then **Create Database**.
+3. Pick **Upstash for Redis**, click **Continue**.
+4. Plan **Free**, region **Frankfurt (eu-central-1)**, click **Create**.
+5. When it asks which projects to connect, keep **firstoffer** with all environments ticked, click **Connect**.
+6. **Deployments** tab, open the top deployment, **⋯ > Redeploy**.
+
+That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`. The cookie key comes from `AUTH_SECRET` if set, else from the Stripe secret key, else from the Redis token.
+
+## Optional: Google sign-in (Firebase)
+
+Google sign-in stays built in and shows up only once Firebase is configured as below. Email + password always uses firstoffer's own accounts.
+
+### Firebase setup (about 10 minutes)
 
 1. Go to https://console.firebase.google.com, **Create a project** (name it `firstoffer`; Google Analytics off).
 2. **Build > Authentication > Get started > Sign-in method**: enable **Google** (pick your support email) and **Email/Password**.
@@ -27,7 +41,7 @@ Why Firebase: it works on `firstoffer.vercel.app` without owning a domain (Clerk
    | `AUTH_SECRET` | a long random string, e.g. from a password manager's generator (48+ characters) |
 6. **Redeploy** (the `NEXT_PUBLIC_` values are built into the page).
 
-Do this **before** merging the sign-in PR: once it's live, checkout needs an account, so without these values nobody can pay.
+
 
 If Google ever shows "This app isn't verified" or only lets test users in: Google Cloud console > APIs & Services > OAuth consent screen > **Publish app** (email + profile only, so no review is needed).
 
