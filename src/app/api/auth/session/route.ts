@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { accountForSession, accountsConfigured } from "@/lib/auth/accounts";
 import { firebaseConfigured, verifyFirebaseIdToken } from "@/lib/auth/firebase-token";
 import {
   NO_STORE,
@@ -15,17 +16,26 @@ import {
   sessionCookieOptions,
   sessionFromRequest,
   sessionsConfigured,
+  type SessionUser,
 } from "@/lib/auth/session";
 
 /** Who is signed in. Also slides an active session forward. */
 export async function GET(req: Request) {
-  const configured = firebaseConfigured() && sessionsConfigured();
+  const accounts = accountsConfigured() && sessionsConfigured();
+  const google = firebaseConfigured() && sessionsConfigured();
+  const configured = accounts || google;
   const session = sessionFromRequest(req);
   if (!session) {
-    return NextResponse.json({ configured, user: null }, { headers: NO_STORE });
+    return NextResponse.json({ configured, accounts, google, user: null }, { headers: NO_STORE });
+  }
+  if (session.user.provider === "password" && accounts && !(await stillValid(session.user, session.iat))) {
+    // Deleted account, or the password changed on another device: sign this one out.
+    const res = NextResponse.json({ configured, accounts, google, user: null }, { headers: NO_STORE });
+    res.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions(req), maxAge: 0 });
+    return res;
   }
   const res = NextResponse.json(
-    { configured, user: publicUser(session.user) },
+    { configured, accounts, google, user: publicUser(session.user) },
     { headers: NO_STORE },
   );
   if (session.stale) {
@@ -35,7 +45,7 @@ export async function GET(req: Request) {
   return res;
 }
 
-/** Swap a fresh Firebase ID token for a firstoffer session cookie. */
+/** Swap a fresh Firebase ID token (Google sign-in) for a firstoffer session cookie. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return authError(403, "That sign-in came from another site.");
   if (!allowAuthAttempt(req, "session")) {
@@ -56,6 +66,11 @@ export async function POST(req: Request) {
     if (result.reason === "config") return authError(503, "Sign-in isn’t switched on yet.", "config");
     return authError(401, "We couldn’t confirm that sign-in. Try again.", "invalid");
   }
+  // Email + password is firstoffer's own account system (/api/auth/login), so
+  // one email never ends up as two different accounts.
+  if (result.user.provider !== "google.com") {
+    return authError(400, "Sign in with your email and password below.", "use-password");
+  }
   return signedIn(req, result.user);
 }
 
@@ -65,4 +80,16 @@ export async function DELETE(req: Request) {
   const res = NextResponse.json({ ok: true }, { headers: NO_STORE });
   res.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions(req), maxAge: 0 });
   return res;
+}
+
+async function stillValid(user: SessionUser, iat: number): Promise<boolean> {
+  try {
+    const account = await accountForSession(user);
+    if (!account) return false;
+    const changed = account.passwordChangedAt ? Math.floor(Date.parse(account.passwordChangedAt) / 1000) : 0;
+    return !(changed > iat);
+  } catch {
+    // Store briefly unreachable: don't sign people out over it.
+    return true;
+  }
 }

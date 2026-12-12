@@ -26,6 +26,9 @@ export async function POST(req: Request) {
     if (result.reason === "config") return authError(503, "Sign-in isn’t switched on yet.", "config");
     return authError(401, "We couldn’t confirm that sign-in. Try again.", result.reason);
   }
+  if (result.user.provider !== "google.com") {
+    return authError(400, "Sign in with your email and password inside the app.", "use-password");
+  }
   const code = issueHandoff(result.user, body.challenge);
   if (!code) return authError(503, "Sign-in isn’t switched on yet.", "config");
   return NextResponse.json({ ok: true, code }, { headers: NO_STORE });

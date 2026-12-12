@@ -7,13 +7,12 @@ import type { User } from "firebase/auth";
 import { appCanUseBrowserLogin, appShell, startBrowserLogin } from "@/lib/auth/app-login";
 import { firebaseAuth, firebaseClientConfigured, friendlyAuthError } from "@/lib/auth/firebase-client";
 import { isPwnedPassword } from "@/lib/auth/pwned";
-import { IconArrowRight, IconCheck, IconLock, IconMail } from "@/components/Icons";
+import { IconArrowRight, IconLock } from "@/components/Icons";
+import { useAccount, type Account } from "@/lib/auth/account";
 
 type Mode = "signin" | "signup" | "reset";
 type Stage =
   | { kind: "form" }
-  | { kind: "verify"; email: string }
-  | { kind: "reset-sent"; email: string }
   | { kind: "browser"; next: string };
 
 /** Where the panel runs: a normal browser, or the system browser serving an app. */
@@ -29,12 +28,14 @@ type Props = {
    * readable message to show it.
    */
   onIdToken: (idToken: string) => Promise<void>;
+  /** Signed in with a firstoffer email account (web only): the cookie is already set. */
+  onSignedIn?: (user: Account) => void;
   initialMode?: Mode;
 };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }: Props) {
+export function LoginPanel({ context, next, onIdToken, onSignedIn, initialMode = "signin" }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [stage, setStage] = useState<Stage>({ kind: "form" });
   const [email, setEmail] = useState("");
@@ -47,7 +48,12 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
   const [shell, setShell] = useState<ReturnType<typeof appShell>>(null);
   const [appLogin, setAppLogin] = useState(false);
   const lock = useRef(false);
-  const configured = firebaseClientConfigured();
+  const status = useAccount();
+  /** Google needs Firebase set up on both ends. */
+  const googleOn = firebaseClientConfigured() && (!status.ready || status.google);
+  /** Email + password: firstoffer's own accounts, right on this page (not the app hand-off page). */
+  const emailOn = context === "web" && (!status.ready || status.accounts);
+  const configured = googleOn || emailOn;
 
   useEffect(() => {
     // Read once on the client: these depend on the app window, not the server.
@@ -58,8 +64,8 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
 
   // Warm Firebase up while they read, so the Google window opens on the tap.
   useEffect(() => {
-    if (configured && !shell) void firebaseAuth();
-  }, [configured, shell]);
+    if (googleOn && !shell) void firebaseAuth();
+  }, [googleOn, shell]);
 
   async function run(kind: NonNullable<typeof busy>, task: () => Promise<void>) {
     if (lock.current) return;
@@ -78,15 +84,8 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
     }
   }
 
-  /** A signed-in Firebase user: confirmed email goes through, otherwise ask them to confirm. */
+  /** A signed-in Google (Firebase) user: swap it for this page's session. */
   async function finish(user: User) {
-    const google = user.providerData.some((p) => p.providerId === "google.com");
-    if (!user.emailVerified && !google) {
-      const { sendEmailVerification } = await import("firebase/auth");
-      await sendEmailVerification(user, { url: `${location.origin}/login?verified=1` }).catch(() => undefined);
-      setStage({ kind: "verify", email: user.email || email });
-      return;
-    }
     const token = await user.getIdToken(true);
     await onIdToken(token);
     // The firstoffer cookie (or app code) is the session now; drop Firebase's copy.
@@ -121,26 +120,8 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
   function submitEmail(event: React.FormEvent) {
     event.preventDefault();
     const address = email.trim().toLowerCase();
-    if (mode === "reset") {
-      void run("email", async () => {
-        const auth = await firebaseAuth();
-        if (!auth) throw new Error("Sign-in isn’t switched on yet. Try again later.");
-        const { sendPasswordResetEmail } = await import("firebase/auth");
-        try {
-          await sendPasswordResetEmail(auth, address, { url: `${location.origin}/login` });
-        } catch (e) {
-          // Don't reveal whether an account exists. Only real problems show.
-          const code = (e as { code?: string }).code;
-          if (code !== "auth/user-not-found") throw e;
-        }
-        setStage({ kind: "reset-sent", email: address });
-      });
-      return;
-    }
+    if (mode === "reset") return;
     void run("email", async () => {
-      const auth = await firebaseAuth();
-      if (!auth) throw new Error("Sign-in isn’t switched on yet. Try again later.");
-      const fb = await import("firebase/auth");
       if (mode === "signup") {
         const cleanName = fullName.trim().replace(/\s+/g, " ");
         if (cleanName.length < 2) throw new Error("Add your full name. It signs your applications.");
@@ -150,42 +131,30 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
             "That password has shown up in a data leak on another site. Pick one you haven’t used before.",
           );
         }
-        const created = await fb.createUserWithEmailAndPassword(auth, address, password);
-        // The name is fixed to the account from here on.
-        await fb.updateProfile(created.user, { displayName: cleanName.slice(0, 80) }).catch(() => undefined);
-        await finish(created.user);
-        return;
       }
-      const signed = await fb.signInWithEmailAndPassword(auth, address, password);
-      await finish(signed.user);
-    });
-  }
-
-  function confirmed() {
-    void run("verify", async () => {
-      const auth = await firebaseAuth();
-      const user = auth?.currentUser;
-      if (!user) {
-        setStage({ kind: "form" });
-        setMode("signin");
-        throw new Error("Sign in again to finish.");
+      const res = await fetch(mode === "signup" ? "/api/auth/register" : "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify(
+          mode === "signup"
+            ? { name: fullName, email: address, password }
+            : { email: address, password },
+        ),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        user?: Account;
+        error?: string;
+        code?: string;
+      };
+      if (!res.ok || !data.ok || !data.user) {
+        if (data.code === "exists") setMode("signin");
+        throw new Error(data.error || "We couldn’t sign you in. Try again.");
       }
-      await user.reload();
-      if (!user.emailVerified) {
-        throw new Error("Not confirmed yet. Open the link in the email, then tap this again.");
-      }
-      await finish(user);
-    });
-  }
-
-  function resend() {
-    void run("resend", async () => {
-      const auth = await firebaseAuth();
-      const user = auth?.currentUser;
-      if (!user) throw new Error("Sign in again to get a new link.");
-      const { sendEmailVerification } = await import("firebase/auth");
-      await sendEmailVerification(user, { url: `${location.origin}/login?verified=1` });
-      setNote("Sent. It can take a minute, and check spam too.");
+      setPassword("");
+      onSignedIn?.(data.user);
     });
   }
 
@@ -199,15 +168,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
   }
 
   const title =
-    stage.kind === "verify" ? (
-      <>
-        Check your <em>inbox</em>.
-      </>
-    ) : stage.kind === "reset-sent" ? (
-      <>
-        Reset link <em>sent</em>.
-      </>
-    ) : stage.kind === "browser" ? (
+    stage.kind === "browser" ? (
       <>
         Finish in your <em>browser</em>.
       </>
@@ -236,7 +197,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
           <IconLock size={13} /> {context === "for-app" ? "app sign-in" : "your account"}
         </span>
         <span className="login-pass-stamp" aria-hidden="true">
-          {stage.kind === "verify" ? "one more step" : "secure"}
+          secure
         </span>
       </div>
 
@@ -257,7 +218,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
               <>
                 <p className="mt-3 text-[0.97rem] leading-relaxed text-[var(--ink-soft)]">
                   {mode === "reset"
-                    ? "Type the email you signed up with and we’ll send a link to pick a new password."
+                    ? "We can’t email reset links yet. If you’re still signed in on another device (your phone, laptop or the app), open Account settings there and pick a new password."
                     : mode === "signup"
                       ? "Your plan and saved jobs follow your account to your phone, laptop and the app. Your name and email sign your applications, so use the real ones."
                       : "Sign in to pick up your plan and your saved jobs on this device."}
@@ -269,7 +230,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                   </p>
                 )}
 
-                {mode !== "reset" && (
+                {mode !== "reset" && googleOn && (
                   <>
                     <button
                       type="button"
@@ -288,13 +249,22 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                       </p>
                     )}
 
-                    <div className="login-or" role="separator">
-                      <span>or with email</span>
-                    </div>
+                    {emailOn && (
+                      <div className="login-or" role="separator">
+                        <span>or with email</span>
+                      </div>
+                    )}
                   </>
                 )}
 
-                <form onSubmit={submitEmail} noValidate={false} className={mode === "reset" ? "mt-6" : ""}>
+                {context === "for-app" && !googleOn && (
+                  <p className="notice mt-5" role="status">
+                    Sign in with your email and password right inside the app.
+                  </p>
+                )}
+
+                {emailOn && mode !== "reset" && (
+                <form onSubmit={submitEmail} noValidate={false} className={googleOn ? "" : "mt-6"}>
                   {mode === "signup" && (
                     <>
                       <label className="field-label" htmlFor="login-name">
@@ -331,8 +301,6 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                     onChange={(e) => setEmail(e.target.value)}
                   />
 
-                  {mode !== "reset" && (
-                    <>
                       <div className="mt-5 flex items-baseline justify-between gap-3">
                         <label className="field-label" htmlFor="login-password">
                           Password
@@ -377,8 +345,6 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                       {mode === "signup" && (
                         <PasswordMeter id="password-hint" value={password} />
                       )}
-                    </>
-                  )}
 
                   <button
                     type="submit"
@@ -387,21 +353,23 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                       !configured ||
                       busy != null ||
                       !email.trim() ||
-                      (mode !== "reset" && !password) ||
+                      !password ||
                       (mode === "signup" && !fullName.trim())
                     }
                   >
                     {busy === "email" ? (
-                      mode === "reset" ? "Sending…" : mode === "signup" ? "Making your account…" : "Signing in…"
+                      mode === "signup" ? "Making your account…" : "Signing in…"
                     ) : (
                       <>
-                        {mode === "reset" ? "Send reset link" : mode === "signup" ? "Create account" : "Sign in"}
+                        {mode === "signup" ? "Create account" : "Sign in"}
                         <IconArrowRight size={18} className="btn-arrow" />
                       </>
                     )}
                   </button>
                 </form>
+                )}
 
+                {emailOn && (
                 <p className="mt-5 text-center text-sm text-[var(--ink-soft)]">
                   {mode === "signin" ? (
                     <>
@@ -419,54 +387,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
                     </>
                   )}
                 </p>
-              </>
-            )}
-
-            {stage.kind === "verify" && (
-              <>
-                <p className="mt-3 text-[0.97rem] leading-relaxed text-[var(--ink-soft)]">
-                  We sent a link to <span className="login-email-chip">{stage.email}</span>. Open it to
-                  confirm the address is yours, then come back here.
-                </p>
-                <div className="login-envelope mt-6" aria-hidden="true">
-                  <IconMail size={26} strokeWidth={1.8} />
-                </div>
-                <button
-                  type="button"
-                  className="btn-primary mt-6 w-full"
-                  onClick={confirmed}
-                  disabled={busy != null}
-                >
-                  {busy === "verify" ? "Checking…" : "I’ve confirmed it"}
-                  {busy !== "verify" && <IconCheck size={18} strokeWidth={2.6} />}
-                </button>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm">
-                  <button type="button" className="login-link" onClick={resend} disabled={busy != null}>
-                    {busy === "resend" ? "Sending…" : "Send it again"}
-                  </button>
-                  <button type="button" className="login-link" onClick={startOver}>
-                    Use a different email
-                  </button>
-                </div>
-              </>
-            )}
-
-            {stage.kind === "reset-sent" && (
-              <>
-                <p className="mt-3 text-[0.97rem] leading-relaxed text-[var(--ink-soft)]">
-                  If there’s an account for <span className="login-email-chip">{stage.email}</span>, a
-                  link to pick a new password is on its way. It can take a minute; check spam too.
-                </p>
-                <button
-                  type="button"
-                  className="btn-primary mt-7 w-full"
-                  onClick={() => {
-                    setStage({ kind: "form" });
-                    switchMode("signin");
-                  }}
-                >
-                  Back to sign in
-                </button>
+                )}
               </>
             )}
 
@@ -512,7 +433,7 @@ export function LoginPanel({ context, next, onIdToken, initialMode = "signin" }:
       </div>
 
       <div className="login-pass-foot">
-        <span>Sign-in runs on Google’s Firebase, so we never see a Google password. Payments go through Stripe.</span>
+        <span>We never keep your password itself, only a scrambled version nobody can turn back into it. Payments go through Stripe.</span>
         {context === "web" && (
           <Link href="/" className="login-link whitespace-nowrap">
             Back home

@@ -10,7 +10,6 @@ import { Avatar } from "@/components/auth/Avatar";
 import { ConfirmIdentity } from "@/components/auth/ConfirmIdentity";
 import { IconArrowRight, IconCheck, IconLock } from "@/components/Icons";
 import { setAccount, signOut, useAccount, type Account } from "@/lib/auth/account";
-import { firebaseAuth, friendlyAuthError } from "@/lib/auth/firebase-client";
 import { isPwnedPassword } from "@/lib/auth/pwned";
 import { useStripeBilling } from "@/lib/billing-sync";
 import { PLAN_COPY } from "@/lib/entitlements";
@@ -157,142 +156,101 @@ function SignOutButton() {
   );
 }
 
+async function accountCall(body: Record<string, unknown>): Promise<{ ok?: boolean; error?: string; user?: Account }> {
+  const res = await fetch("/api/account", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    cache: "no-store",
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; user?: Account };
+  if (!res.ok || !data.ok) throw new Error(data.error || "That didn’t work. Try again.");
+  return data;
+}
+
 function PasswordSection({ user }: { user: Account }) {
-  const [stage, setStage] = useState<"idle" | "confirm" | "form" | "done">("idle");
-  const [fbUser, setFbUser] = useState<User | null>(null);
-  const [hasPassword, setHasPassword] = useState(user.provider === "password");
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resetSent, setResetSent] = useState(false);
+
+  if (user.provider === "google.com") {
+    return (
+      <Section title="Password" eyebrow="security">
+        <p className="text-sm text-[var(--ink-soft)]">
+          You sign in with Google, so there’s no firstoffer password. Your Google account’s password and
+          2-step verification protect it.
+        </p>
+      </Section>
+    );
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!fbUser || busy) return;
+    if (busy) return;
     setError(null);
-    if (next.length < 8) return setError("Pick a password with at least 8 characters.");
-    if (next !== again) return setError("The two passwords don’t match.");
+    if (next.length < 8) return setError("Pick a new password with at least 8 characters.");
+    if (next !== again) return setError("The two new passwords don’t match.");
+    if (next === current) return setError("The new password is the same as the current one.");
     setBusy(true);
     try {
       if (await isPwnedPassword(next)) {
         throw new Error("That password has shown up in a data leak on another site. Pick one you haven’t used before.");
       }
-      const fb = await import("firebase/auth");
-      if (fbUser.providerData.some((p) => p.providerId === "password")) {
-        await fb.updatePassword(fbUser, next);
-      } else {
-        await fb.linkWithCredential(fbUser, fb.EmailAuthProvider.credential(user.email, next));
-      }
-      setHasPassword(true);
-      setStage("done");
+      await accountCall({ action: "change-password", password: current, next });
+      setDone(true);
+      setOpen(false);
+      setCurrent("");
       setNext("");
       setAgain("");
-      const auth = await firebaseAuth();
-      if (auth) await fb.signOut(auth).catch(() => undefined);
     } catch (err) {
-      const msg = err instanceof Error && !("code" in err) ? err.message : friendlyAuthError(err);
-      if (msg) setError(msg);
+      setError(err instanceof Error ? err.message : "Couldn’t change the password.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function sendReset() {
-    const auth = await firebaseAuth();
-    if (!auth) return;
-    const { sendPasswordResetEmail } = await import("firebase/auth");
-    await sendPasswordResetEmail(auth, user.email, { url: `${location.origin}/login` }).catch(() => undefined);
-    setResetSent(true);
-  }
-
-  const verb = hasPassword ? "Change password" : "Add a password";
   return (
     <Section title="Password" eyebrow="security">
       <p className="text-sm text-[var(--ink-soft)]">
-        {hasPassword
-          ? "Use at least 8 characters. We check new passwords against known data leaks."
-          : "You sign in with Google. Add a password to also sign in with your email, for example in the app."}
+        Use at least 8 characters. Changing it signs you out on your other devices.
       </p>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
-          key={stage}
+          key={open ? "form" : done ? "done" : "idle"}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22, ease: EASE }}
         >
-          {stage === "idle" && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-              <button type="button" className="btn-ghost" onClick={() => setStage("confirm")}>
-                {verb}
-              </button>
-              {hasPassword && (
-                <button type="button" className="login-link text-sm" onClick={() => void sendReset()} disabled={resetSent}>
-                  {resetSent ? "Reset link sent to your email" : "Forgot it? Email me a reset link"}
-                </button>
-              )}
-            </div>
+          {!open && done && (
+            <p className="notice mt-4 flex items-center gap-2" role="status">
+              <IconCheck size={16} strokeWidth={2.6} /> Password changed. Use the new one next time you sign in.
+            </p>
           )}
-          {stage === "confirm" && (
-            <div className="mt-4">
-              <ConfirmIdentity
-                account={user}
-                actionLabel="change your password"
-                onConfirmed={(u) => {
-                  setFbUser(u);
-                  setHasPassword(u.providerData.some((p) => p.providerId === "password"));
-                  setStage("form");
-                }}
-              />
-              <button type="button" className="login-link mt-3 text-sm" onClick={() => setStage("idle")}>
-                Cancel
-              </button>
-            </div>
+          {!open && (
+            <button type="button" className="btn-ghost mt-4" onClick={() => { setOpen(true); setDone(false); setError(null); }}>
+              Change password
+            </button>
           )}
-          {stage === "form" && (
+          {open && (
             <form className="mt-4" onSubmit={save}>
-              <label className="field-label" htmlFor="new-password">
-                New password
-              </label>
-              <input
-                id="new-password"
-                className="field mt-2"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={128}
-                required
-                value={next}
-                onChange={(e) => setNext(e.target.value)}
-              />
-              <label className="field-label mt-4 block" htmlFor="new-password-again">
-                Type it again
-              </label>
-              <input
-                id="new-password-again"
-                className="field mt-2"
-                type="password"
-                autoComplete="new-password"
-                maxLength={128}
-                required
-                value={again}
-                onChange={(e) => setAgain(e.target.value)}
-              />
+              <PasswordField id="current-password" label="Current password" value={current} onChange={setCurrent} autoComplete="current-password" />
+              <PasswordField id="new-password" label="New password" value={next} onChange={setNext} autoComplete="new-password" className="mt-4" />
+              <PasswordField id="new-password-again" label="New password again" value={again} onChange={setAgain} autoComplete="new-password" className="mt-4" />
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-                <button type="submit" className="btn-primary" disabled={busy || !next || !again}>
-                  {busy ? "Saving…" : hasPassword ? "Save new password" : "Add password"}
+                <button type="submit" className="btn-primary" disabled={busy || !current || !next || !again}>
+                  {busy ? "Saving…" : "Save new password"}
                 </button>
-                <button type="button" className="login-link text-sm" onClick={() => setStage("idle")}>
+                <button type="button" className="login-link text-sm" onClick={() => { setOpen(false); setError(null); }}>
                   Cancel
                 </button>
               </div>
             </form>
-          )}
-          {stage === "done" && (
-            <p className="notice mt-4 flex items-center gap-2" role="status">
-              <IconCheck size={16} strokeWidth={2.6} /> Password saved. Use it next time you sign in with your email.
-            </p>
           )}
         </motion.div>
       </AnimatePresence>
@@ -305,39 +263,84 @@ function PasswordSection({ user }: { user: Account }) {
   );
 }
 
+function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  autoComplete,
+  className = "",
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete: string;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="field mt-2"
+        type="password"
+        autoComplete={autoComplete}
+        maxLength={128}
+        required
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
 function DeleteSection({ user }: { user: Account }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const armed = typed.trim().toUpperCase() === "DELETE";
+  const google = user.provider === "google.com";
 
-  async function remove(fbUser: User) {
+  function cleanUp() {
+    setAccount(null);
+    resetAppState();
+    setBilling({ plan: "free", active: false });
+    try {
+      localStorage.removeItem("fo_app_login");
+    } catch {
+      // ignore
+    }
+    window.location.assign("/?deleted=1");
+  }
+
+  async function removeOwn(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || !armed || !password) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/account", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        cache: "no-store",
-        body: JSON.stringify({ action: "delete", idToken: await fbUser.getIdToken() }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) throw new Error(data.error || "Couldn’t delete the account. Nothing was changed.");
-      // Billing is stopped and the session is gone; now remove the sign-in itself.
+      await accountCall({ action: "delete", password });
+      cleanUp();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t delete the account.");
+      setBusy(false);
+    }
+  }
+
+  async function removeGoogle(fbUser: User) {
+    setBusy(true);
+    setError(null);
+    try {
+      await accountCall({ action: "delete", idToken: await fbUser.getIdToken() });
       await fbUser.delete().catch(() => undefined);
-      setAccount(null);
-      resetAppState();
-      setBilling({ plan: "free", active: false });
-      try {
-        localStorage.removeItem("fo_app_login");
-      } catch {
-        // ignore
-      }
-      window.location.assign("/?deleted=1");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t delete the account.");
+      cleanUp();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t delete the account.");
       setBusy(false);
     }
   }
@@ -345,8 +348,8 @@ function DeleteSection({ user }: { user: Account }) {
   return (
     <Section title="Delete account" eyebrow="danger zone" tone="danger">
       <p className="text-sm text-[var(--ink-soft)]">
-        Cancels your plan straight away (no more charges), deletes your sign-in, and clears your saved
-        jobs and details on this device. This can’t be undone.
+        Cancels your plan straight away (no more charges), deletes your account, and clears your saved
+        jobs and details. This can’t be undone.
       </p>
       {!open ? (
         <button type="button" className="btn-danger mt-4" onClick={() => setOpen(true)}>
@@ -364,16 +367,38 @@ function DeleteSection({ user }: { user: Account }) {
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
-          {armed && (
-            <div className="mt-4">
-              {busy ? (
-                <p className="loading-line" role="status">Deleting…</p>
-              ) : (
-                <ConfirmIdentity account={user} actionLabel="delete your account" onConfirmed={remove} />
-              )}
-            </div>
-          )}
-          <button type="button" className="login-link mt-4 text-sm" onClick={() => { setOpen(false); setTyped(""); }}>
+          {armed &&
+            (busy ? (
+              <p className="loading-line mt-4" role="status">
+                Deleting…
+              </p>
+            ) : google ? (
+              <div className="mt-4">
+                <ConfirmIdentity account={user} actionLabel="delete your account" onConfirmed={removeGoogle} />
+              </div>
+            ) : (
+              <form className="mt-4" onSubmit={removeOwn}>
+                <PasswordField
+                  id="delete-password"
+                  label="Your password"
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete="current-password"
+                />
+                <button type="submit" className="btn-danger mt-4" disabled={!password}>
+                  Delete my account for good
+                </button>
+              </form>
+            ))}
+          <button
+            type="button"
+            className="login-link mt-4 block text-sm"
+            onClick={() => {
+              setOpen(false);
+              setTyped("");
+              setPassword("");
+            }}
+          >
             Keep my account
           </button>
         </div>
