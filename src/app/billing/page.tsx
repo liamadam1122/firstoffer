@@ -9,7 +9,15 @@ import { AccountCard } from "@/components/auth/AccountCard";
 import { useStripeBilling } from "@/lib/billing-sync";
 import { PLAN_COPY, PLAN_PRICE_LABEL } from "@/lib/entitlements";
 import { fetchRetry } from "@/lib/net";
-import { setBilling, useAppState, useHasHydrated } from "@/lib/store";
+import { readAppState, setBilling, useAppState, useHasHydrated } from "@/lib/store";
+
+function formatDay(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 function BillingInner() {
   const hydrated = useHasHydrated();
@@ -19,7 +27,33 @@ function BillingInner() {
   const canceled = params.get("canceled") === "1";
   const [note, setNote] = useState<string | null>(null);
   const [canceling, setCanceling] = useState(false);
+  const [opening, setOpening] = useState(false);
   const lock = useRef(false);
+
+  async function openPortal() {
+    if (lock.current) return;
+    lock.current = true;
+    setOpening(true);
+    setNote(null);
+    try {
+      const res = await fetchRetry("/api/billing/portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (data.url) {
+        window.location.assign(data.url);
+        return;
+      }
+      setNote(data.error || "Stripe didn’t open the billing page. Try again in a minute.");
+    } catch {
+      setNote("Couldn’t reach Stripe. Check your connection and try again.");
+    } finally {
+      lock.current = false;
+      setOpening(false);
+    }
+  }
 
   async function cancelPlan() {
     if (lock.current) return;
@@ -36,11 +70,17 @@ function BillingInner() {
         configured?: boolean;
         active?: boolean;
         ended?: boolean;
+        endsAt?: number | null;
         error?: string;
       };
       if (!data.configured) {
         setBilling({ plan: "free", active: false });
         setNote("Payments aren’t switched on, so nothing was charged.");
+        return;
+      }
+      if (data.active && typeof data.endsAt === "number") {
+        const current = readAppState().billing;
+        setBilling({ ...current, endsAt: data.endsAt });
         return;
       }
       if (data.ended) {
@@ -78,6 +118,7 @@ function BillingInner() {
 
   const active = state.billing.active;
   const dev = active && state.billing.dev === true;
+  const endsAt = active && !dev ? state.billing.endsAt : undefined;
 
   async function lockDevice() {
     setCanceling(true);
@@ -136,6 +177,13 @@ function BillingInner() {
                 Unlocked with a discount code on this device. Nothing is billed.
               </p>
             )}
+            {!dev && (
+              <p className="mt-1 text-sm text-[var(--muted)]">
+                {endsAt
+                  ? `Canceled. Open until ${formatDay(endsAt)}, then it stops. No more charges.`
+                  : "Renews every month. Cancel anytime and keep it until the month you paid for ends."}
+              </p>
+            )}
             <div className="btn-row mt-6 flex flex-wrap gap-3">
               <Link href="/stack" className="btn-primary">
                 Back to my jobs
@@ -150,22 +198,34 @@ function BillingInner() {
                   {canceling ? "Locking…" : "Lock this device"}
                 </button>
               ) : (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Cancel your plan now? Your deck locks straight away.",
-                    )
-                  ) {
-                    void cancelPlan();
-                  }
-                }}
-                disabled={canceling}
-              >
-                {canceling ? "Canceling…" : "Cancel plan"}
-              </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => void openPortal()}
+                    disabled={opening || canceling}
+                  >
+                    {opening ? "Opening…" : endsAt ? "Keep my plan" : "Card & invoices"}
+                  </button>
+                  {!endsAt && (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Cancel your plan? You keep every job until the month you paid for ends, and you won’t be charged again.",
+                          )
+                        ) {
+                          void cancelPlan();
+                        }
+                      }}
+                      disabled={canceling || opening}
+                    >
+                      {canceling ? "Canceling…" : "Cancel plan"}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

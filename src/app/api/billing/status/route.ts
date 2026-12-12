@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   const fresh = new URL(req.url).searchParams.get("fresh") === "1";
   const access = await resolvePaidAccess({ req, fresh });
   return NextResponse.json(
-    { configured: true, signedIn, active: access.paid, plan: access.plan },
+    { configured: true, signedIn, active: access.paid, plan: access.plan, endsAt: access.endsAt ?? null },
     { headers: NO_STORE },
   );
 }

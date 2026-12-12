@@ -124,6 +124,8 @@ export type BillingState = {
   sessionId?: string;
   /** Unlocked with the developer code, not a Stripe plan. */
   dev?: boolean;
+  /** Unix seconds when a canceled (still paid-up) plan stops. */
+  endsAt?: number;
   updatedAt?: string;
 };
 
