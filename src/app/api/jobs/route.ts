@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readUnit, toKm, type DistanceUnit } from "@/lib/distance";
 import { PAID_NEARBY_RADIUS_KM, previewCount } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
-import { resolvePaidAccess } from "@/lib/paid-access";
+import { resolveAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
 import { readPreferParam } from "@/lib/taste";
 
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   const distance = Number(params.get("distance"));
   const unit = readUnit(params.get("unit"));
 
-  const access = await resolvePaidAccess({ req });
+  const access = await resolveAccess({ req });
 
   const cappedDistance = clampDistance(
     Number.isFinite(distance) ? distance : undefined,

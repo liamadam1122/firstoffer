@@ -7,6 +7,7 @@ import { HeroDeck } from "@/components/HeroDeck";
 import { IconArrowRight, IconCheck } from "@/components/Icons";
 import { PLAN_PERKS } from "@/components/Paywall";
 import { PLAN_PRICE_LABEL } from "@/lib/entitlements";
+import { PAYWALL_ON } from "@/lib/paywall";
 import { useAppState, useHasHydrated } from "@/lib/store";
 import { profileReady } from "@/lib/types";
 
@@ -61,7 +62,7 @@ export default function HomePage() {
   const hydrated = useHasHydrated();
   const state = useAppState();
   const ready = hydrated && profileReady(state.profile);
-  const paid = hydrated && state.billing.active;
+  const paid = !PAYWALL_ON || (hydrated && state.billing.active);
   const startHref = ready ? "/stack" : "/account";
   const startLabel = ready ? (paid ? "Open my jobs" : "See the jobs near me") : "Find jobs near me";
 
@@ -125,7 +126,7 @@ export default function HomePage() {
               <IconArrowRight size={18} className="btn-arrow" />
             </Link>
             <p className="text-sm font-semibold text-[var(--muted)]">
-              {PLAN_PRICE_LABEL}/month · cancel anytime
+              {PAYWALL_ON ? `${PLAN_PRICE_LABEL}/month · cancel anytime` : "Free · no card, no catch"}
             </p>
           </motion.div>
         </div>
@@ -187,17 +188,24 @@ export default function HomePage() {
         <div className="grid gap-10 rounded-[28px] border-[1.5px] border-[var(--ink)] bg-[var(--ink)] px-6 py-10 text-[var(--panel)] shadow-[0_6px_0_var(--ink-deep)] sm:px-10 sm:py-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
           <div>
             <p className="font-mono text-[0.74rem] uppercase tracking-[0.06em] text-[color-mix(in_srgb,var(--panel)_70%,transparent)]">
-              One plan
+              {PAYWALL_ON ? "One plan" : "What it costs"}
             </p>
-            <p className="mt-3 font-display text-[4.5rem] font-bold leading-[0.9] tracking-[-0.05em] sm:text-[5.5rem]">
-              {PLAN_PRICE_LABEL}
-              <span className="ml-2 align-middle font-sans text-lg font-semibold tracking-normal text-[color-mix(in_srgb,var(--panel)_70%,transparent)]">
-                / month
-              </span>
-            </p>
+            {PAYWALL_ON ? (
+              <p className="mt-3 font-display text-[4.5rem] font-bold leading-[0.9] tracking-[-0.05em] sm:text-[5.5rem]">
+                {PLAN_PRICE_LABEL}
+                <span className="ml-2 align-middle font-sans text-lg font-semibold tracking-normal text-[color-mix(in_srgb,var(--panel)_70%,transparent)]">
+                  / month
+                </span>
+              </p>
+            ) : (
+              <p className="mt-3 font-display text-[4.5rem] font-bold leading-[0.9] tracking-[-0.05em] sm:text-[5.5rem]">
+                Nothing.
+              </p>
+            )}
             <p className="mt-4 max-w-sm text-[1.02rem] leading-relaxed text-[color-mix(in_srgb,var(--panel)_82%,transparent)]">
-              Less than one hour of your first paycheck. Cancel from your account whenever
-              you’ve landed the job.
+              {PAYWALL_ON
+                ? "Less than one hour of your first paycheck. Cancel from your account whenever you’ve landed the job."
+                : "No card, no trial that runs out. Every job near you is open from the first swipe. Make an account only if you want your list on your phone and laptop too."}
             </p>
             <Link href={startHref} className="btn-pop mt-8 text-[1.02rem]">
               {startLabel}
@@ -234,9 +242,11 @@ export default function HomePage() {
             <Link href="/download" className="hover:text-[var(--ink)]">
               Get the app
             </Link>
-            <Link href="/billing" className="hover:text-[var(--ink)]">
-              Plan
-            </Link>
+            {PAYWALL_ON && (
+              <Link href="/billing" className="hover:text-[var(--ink)]">
+                Plan
+              </Link>
+            )}
             <Link href="/feedback" className="hover:text-[var(--ink)]">
               Feedback
             </Link>

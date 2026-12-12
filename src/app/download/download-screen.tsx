@@ -55,7 +55,7 @@ export function DownloadScreen() {
           Keep it <em>one tap away.</em>
         </h1>
         <p className="page-lede mt-3">
-          Same deck, same saved jobs, same plan. It gets its own icon, opens full screen and
+          Same deck, same saved jobs. It gets its own icon, opens full screen and
           skips the browser bar.
         </p>
 

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useAccount } from "@/lib/auth/account";
 import { readAppState, setBilling, setProfile, useAppState } from "@/lib/store";
+import { PAYWALL_ON } from "@/lib/paywall";
 import { Avatar } from "./Avatar";
 
 /**
@@ -72,16 +73,18 @@ export function AccountDock() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-[var(--ink)]">{user.name || "Your account"}</p>
                 <p className="truncate font-mono text-[0.72rem] text-[var(--muted)]">{user.email}</p>
-                <p className="mt-0.5 text-[0.72rem] font-semibold text-[var(--ink-soft)]">
-                  {billing.active ? (
-                    <>
-                      <span className="status-dot mr-1.5 !h-[0.45rem] !w-[0.45rem]" />
-                      {billing.dev ? "Full access" : "Plan active"}
-                    </>
-                  ) : (
-                    "No plan yet"
-                  )}
-                </p>
+                {(PAYWALL_ON || (billing.active && !billing.dev)) && (
+                  <p className="mt-0.5 text-[0.72rem] font-semibold text-[var(--ink-soft)]">
+                    {billing.active ? (
+                      <>
+                        <span className="status-dot mr-1.5 !h-[0.45rem] !w-[0.45rem]" />
+                        {billing.dev ? "Full access" : "Plan active"}
+                      </>
+                    ) : (
+                      "No plan yet"
+                    )}
+                  </p>
+                )}
               </div>
             </div>
             <div className="account-menu-list">
@@ -91,9 +94,11 @@ export function AccountDock() {
               <Link href="/account" role="menuitem">
                 Your details and search
               </Link>
-              <Link href="/billing" role="menuitem">
-                Plan and billing
-              </Link>
+              {(PAYWALL_ON || (billing.active && !billing.dev)) && (
+                <Link href="/billing" role="menuitem">
+                  Plan and billing
+                </Link>
+              )}
               <Link href="/download" role="menuitem">
                 Get the app
               </Link>

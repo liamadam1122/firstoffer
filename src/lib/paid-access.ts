@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { sessionUser } from "@/lib/auth/session";
 import { LIVE_SUBSCRIPTION, accountPlan } from "@/lib/billing-account";
 import { hasDevAccess } from "@/lib/dev-access";
+import { PAYWALL_ON } from "@/lib/paywall";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
 export type PaidAccess = {
@@ -45,6 +46,16 @@ export async function resolvePaidAccess(input: { req?: Request; fresh?: boolean 
     // Fail closed: if Stripe can't answer, nothing unlocks.
     return { paid: false, plan: null };
   }
+}
+
+/**
+ * What this request may see. With the paywall off (the default) that's
+ * everything, for everyone. With it on, only a live plan or the discount code.
+ * Use resolvePaidAccess directly only to ask "does this person really pay?".
+ */
+export async function resolveAccess(input: { req?: Request; fresh?: boolean }): Promise<PaidAccess> {
+  if (!PAYWALL_ON) return { paid: true, plan: null };
+  return resolvePaidAccess(input);
 }
 
 export function clientIp(req: Request): string {

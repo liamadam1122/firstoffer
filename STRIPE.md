@@ -1,5 +1,7 @@
 # Stripe setup (firstoffer)
 
+> **Off for now (2026-12-12):** firstoffer is free for everyone. All of this only applies with `NEXT_PUBLIC_PAYWALL=on`.
+
 One plan: **€5 / month**, paid-only. The plan belongs to the signed-in account (see AUTH.md).
 Never paste keys in chat, issues or code. They go only into Vercel env vars, marked **Sensitive**.
 

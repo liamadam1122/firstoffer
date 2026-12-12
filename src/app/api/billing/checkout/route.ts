@@ -15,6 +15,7 @@ import {
   taxMode,
   type CheckoutPlan,
 } from "@/lib/stripe";
+import { PAYWALL_ON } from "@/lib/paywall";
 import type Stripe from "stripe";
 
 type Outcome = { status: number; body: Record<string, unknown> };
@@ -40,6 +41,14 @@ function oneCharge(key: string, run: () => Promise<Outcome>): Promise<Outcome> {
 }
 
 export async function POST(req: Request) {
+  // Free for everyone: never start a new charge while the paywall is off.
+  if (!PAYWALL_ON) {
+    return NextResponse.json(
+      { ok: false, code: "free", error: "firstoffer is free now. Nothing to pay." },
+      { status: 410 },
+    );
+  }
+
   let body: {
     plan?: unknown;
     clientRef?: unknown;
