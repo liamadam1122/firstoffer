@@ -488,6 +488,16 @@ export function JobCardStatic({
       </div>
 
       <div className="relative flex min-w-0 flex-1 flex-col gap-3.5 px-5 pb-4 pt-5 sm:gap-4 sm:px-6 sm:pb-5 sm:pt-6">
+        {score?.why.length ? (
+          <div className="why-stub">
+            <p className="why-stub-label">picked for you</p>
+            <ul>
+              {score.why.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {help ? <p className="help-line">{help}</p> : null}
         {job.localPlace ? (
           <p className="notice py-2! text-sm leading-snug">

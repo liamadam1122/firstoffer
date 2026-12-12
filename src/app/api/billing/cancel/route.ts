@@ -1,93 +1,52 @@
 import { NextResponse } from "next/server";
-import {
-  normalizeClientRef,
-  ownsCheckoutSession,
-  ownsSubscription,
-} from "@/lib/billing-auth";
+import { sameOrigin, sessionUser } from "@/lib/auth/session";
+import { UID_KEY, accountPlan, forgetAccountPlan } from "@/lib/billing-account";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
 const ENDED = new Set(["canceled", "unpaid", "incomplete_expired"]);
+const OFF = "Stripe isn’t connected, so nothing was charged.";
 
+/** Cancel the signed-in account's plan. Only its own subscription can be touched. */
 export async function POST(req: Request) {
   if (!stripeConfigured()) {
     return NextResponse.json(
-      {
-        ok: false,
-        configured: false,
-        active: false,
-        ended: false,
-        error: "Stripe isn’t connected, so nothing was charged.",
-      },
+      { ok: false, configured: false, active: false, ended: false, error: OFF },
       { status: 503 },
     );
   }
-
   const stripe = getStripe();
   if (!stripe) {
     return NextResponse.json(
-      {
-        ok: false,
-        configured: false,
-        active: false,
-        ended: false,
-        error: "Stripe isn’t connected, so nothing was charged.",
-      },
+      { ok: false, configured: false, active: false, ended: false, error: OFF },
       { status: 503 },
     );
   }
-
-  let sessionId = "";
-  let clientRef: string | null = null;
-  try {
-    const body = (await req.json()) as {
-      sessionId?: unknown;
-      clientRef?: unknown;
-    };
-    if (typeof body.sessionId === "string") sessionId = body.sessionId.slice(0, 200);
-    clientRef = normalizeClientRef(body.clientRef);
-  } catch {
-    sessionId = "";
-    clientRef = null;
+  if (!sameOrigin(req)) {
+    return NextResponse.json({ ok: false, configured: true, active: false, ended: false }, { status: 403 });
   }
-
-  if (!sessionId || !clientRef) {
+  const user = sessionUser(req);
+  if (!user) {
     return NextResponse.json(
-      { ok: false, configured: true, active: false, ended: false },
-      { status: 400 },
+      { ok: false, configured: true, active: false, ended: false, error: "Sign in to manage your plan." },
+      { status: 401 },
     );
   }
 
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    if (!ownsCheckoutSession(session, clientRef)) {
-      return NextResponse.json(
-        { ok: false, configured: true, active: false, ended: false },
-        { status: 403 },
-      );
+    const current = await accountPlan(stripe, user, { fresh: true });
+    const sub = current.subscription;
+    if (!sub) {
+      return NextResponse.json({ ok: true, configured: true, active: false, ended: true });
     }
-
-    const subRef = session.subscription;
-    const subId = typeof subRef === "string" ? subRef : subRef?.id;
-    if (!subId) {
-      return NextResponse.json({
-        ok: false,
-        configured: true,
-        active: false,
-        ended: false,
-      });
+    // Belt and braces: the subscription must sit on this account's customer.
+    const owner = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+    if (owner !== current.customerId || (sub.metadata?.[UID_KEY] && sub.metadata[UID_KEY] !== user.uid)) {
+      return NextResponse.json({ ok: false, configured: true, active: false, ended: false }, { status: 403 });
     }
-
-    const existing = await stripe.subscriptions.retrieve(subId);
-    if (!ownsSubscription(existing, clientRef)) {
-      return NextResponse.json(
-        { ok: false, configured: true, active: false, ended: false },
-        { status: 403 },
-      );
-    }
-
-    const sub = await stripe.subscriptions.cancel(subId);
-    const ended = ENDED.has(sub.status);
-    const active = !ended && (sub.status === "active" || sub.status === "trialing");
+    const canceled = await stripe.subscriptions.cancel(sub.id);
+    forgetAccountPlan(user.uid);
+    const ended = ENDED.has(canceled.status);
+    const active = !ended && (canceled.status === "active" || canceled.status === "trialing");
     return NextResponse.json({ ok: true, configured: true, active, ended });
   } catch {
     return NextResponse.json(

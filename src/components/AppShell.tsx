@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { BrandMark } from "./BrandMark";
+import { AccountDock } from "./auth/AccountDock";
+import { Avatar } from "./auth/Avatar";
+import { useAccount } from "@/lib/auth/account";
 import { IconBookmark, IconCards, IconUser } from "./Icons";
 
 function useNavItems() {
@@ -53,6 +56,7 @@ function HeaderNav() {
 
 function BottomNav() {
   const items = useNavItems();
+  const { user } = useAccount();
 
   return (
     <nav
@@ -70,8 +74,8 @@ function BottomNav() {
               active ? "is-active" : "text-[var(--muted)]"
             }`}
           >
-            <span className="tabbar-icon">
-              <Icon size={19} />
+            <span className={`tabbar-icon ${href === "/account" && user ? "tabbar-avatar" : ""}`}>
+              {href === "/account" && user ? <Avatar user={user} size={22} /> : <Icon size={19} />}
             </span>
             {label}
           </Link>
@@ -135,6 +139,11 @@ export function AppShell({
         {showNav && (
           <Suspense fallback={null}>
             <BottomNav />
+          </Suspense>
+        )}
+        {showNav && (
+          <Suspense fallback={null}>
+            <AccountDock />
           </Suspense>
         )}
       </div>

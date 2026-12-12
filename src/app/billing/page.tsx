@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
+import { AccountCard } from "@/components/auth/AccountCard";
 import { useStripeBilling } from "@/lib/billing-sync";
 import { PLAN_COPY, PLAN_PRICE_LABEL } from "@/lib/entitlements";
 import { fetchRetry } from "@/lib/net";
@@ -29,10 +30,7 @@ function BillingInner() {
       const res = await fetchRetry("/api/billing/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: state.billing.sessionId,
-          clientRef: state.clientRef,
-        }),
+        body: "{}",
       });
       const data = (await res.json()) as {
         configured?: boolean;
@@ -110,9 +108,13 @@ function BillingInner() {
         </h1>
         <p className="page-lede mt-4">
           {active
-            ? "Every job near you is open, and your saved list stays on this browser."
+            ? "Every job near you is open on every device you sign in on."
             : "Everything firstoffer does, for less than an hour of your first paycheck. Stripe handles the payment."}
         </p>
+
+        <div className="mt-6">
+          <AccountCard next="/billing" />
+        </div>
 
         {canceled && (
           <p className="notice mt-6">Checkout was canceled. Nothing was charged.</p>

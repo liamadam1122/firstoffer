@@ -58,6 +58,7 @@ Repo secrets: `ANDROID_KEYSTORE_BASE64` (paste), `ANDROID_KEYSTORE_PASSWORD`,
 - `src/app/manifest.ts`, `public/sw.js`, `public/offline.html`, `public/icons`, `public/splash`: the installable web app. The service worker never touches `/api` and caches only build files and visited pages.
 - `src-tauri/`: Mac/Windows/Linux app ([Tauri 2](https://v2.tauri.app)). Opens `FIRSTOFFER_URL/stack` in a native window. Links to other sites and `mailto:` emails open in the normal browser/mail app; Stripe checkout stays in the window.
 - `android/` + `capacitor.config.ts`: Android app ([Capacitor](https://capacitorjs.com)), same idea. Location permission is declared for "Use my location".
+- Both apps register the `firstoffer://auth` link so Google sign-in can finish in the system browser and come back (see AUTH.md).
 - `assets/`: source art for icons and splash. `.github/workflows/apps.yml`: the release builds.
 
 Local builds: `FIRSTOFFER_URL=https://… npm run app:desktop` (needs Rust), or

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Fraunces, Manrope, IBM_Plex_Mono } from "next/font/google";
+import { AccountSync } from "@/components/AccountSync";
 import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <PwaRegister />
         <AppUpdateNotice />
+        <AccountSync />
       </body>
     </html>
   );

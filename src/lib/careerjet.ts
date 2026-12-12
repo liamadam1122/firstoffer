@@ -173,6 +173,8 @@ export async function loadCareerjet(opts: {
   place: string;
   countryCode?: string;
   client?: { ip: string; userAgent: string };
+  /** Most ads kept before geocoding. */
+  limit?: number;
 }): Promise<Job[]> {
   const key = process.env.CAREERJET_API_KEY;
   const market = opts.countryCode ? MARKETS[opts.countryCode.toLowerCase()] : undefined;
@@ -232,7 +234,7 @@ export async function loadCareerjet(opts: {
       postedAt: posted,
       accent: companyAccent(company),
     });
-    if (out.length >= 60) break;
+    if (out.length >= (opts.limit ?? 60)) break;
   }
 
   // Distance only from a real place on the map: the ad's town, geocoded.
