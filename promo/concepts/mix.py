@@ -7,6 +7,7 @@ OUT = "/home/user/firstoffer/promo/video/public/concepts/"
 C = {
  "A": dict(total=12.0, music="/tmp/music_A.wav", lines=[("chat_0",0.5),("chat_1",3.0),("chat_2",5.4),("chat_3",8.0)], pops=[0.45,2.95,5.35,7.95], whoosh=[9.5]),
  "B": dict(total=10.5, music="/tmp/music_B.wav", lines=[("offi_0p",0.4),("offi_1p",1.8),("offi_2p",4.0),("offi_3p",6.3)], pops=[0.3,1.9,2.2,2.5], whoosh=[3.85,8.2]),
+ "D": dict(total=12.5, music="/tmp/music_D.wav", lines=[("eschat_0",0.5),("eschat_1",3.0),("eschat_2",5.7),("eschat_3",8.5)], pops=[0.45,2.95,5.65,8.45], whoosh=[10.0]),
  "C": dict(total=10.5, music="/tmp/music_C.wav", lines=[("es_0",0.3),("es_1",2.3),("es_2",5.0),("es_3",7.7)], pops=[], whoosh=[2.2,4.9,7.6]),
 }
 def load(p):

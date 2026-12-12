@@ -94,11 +94,17 @@ function EndCard({ line1, line2, free, bio }: { line1: string; line2: string; fr
 /* ---------- A: group chat skit ---------- */
 
 type Msg = { at: number; me: boolean; text?: string; video?: { src: string; start: number } };
-const MSGS: Msg[] = [
+const MSGS_EN: Msg[] = [
   { at: 0.5, me: false, text: "where are you even finding all these jobs?" },
   { at: 3.0, me: true, text: "this app. it shows first jobs near you" },
   { at: 5.4, me: true, video: { src: "swipe", start: 1.0 }, text: "swipe right and it writes the email for you" },
   { at: 8.0, me: false, text: "wait. send it. right now 😭" },
+];
+const MSGS_ES: Msg[] = [
+  { at: 0.5, me: false, text: "¿pero de dónde sacas tantas ofertas?" },
+  { at: 3.0, me: true, text: "de esta app. te enseña trabajos cerca de ti" },
+  { at: 5.7, me: true, video: { src: "swipe", start: 1.0 }, text: "deslizas a la derecha y te escribe el email" },
+  { at: 8.5, me: false, text: "espera. mándamelo. ya 😭" },
 ];
 const msgH = (m: Msg) => (m.video ? 860 : m.text && m.text.length > 30 ? 200 : 130);
 
@@ -130,19 +136,20 @@ function Bubble({ m }: { m: Msg }) {
   );
 }
 
-export const ChatSkit: React.FC = () => {
+export const ChatSkit: React.FC<{ es?: boolean }> = ({ es = false }) => {
   const f = useCurrentFrame();
-  const END = s2f(9.6);
+  const END = s2f(es ? 10.1 : 9.6);
+  const MSGS = es ? MSGS_ES : MSGS_EN;
   return (
     <AbsoluteFill style={{ background: "#fbf8f1" }}>
-      <Audio src={staticFile("concepts/A.wav")} />
-      <Label text="SKIT · REAL APP · EXAMPLE LISTINGS" />
+      <Audio src={staticFile(es ? "concepts/D.wav" : "concepts/A.wav")} />
+      <Label text={es ? "SKETCH · APP REAL · EMPLEOS DE EJEMPLO" : "SKIT · REAL APP · EXAMPLE LISTINGS"} />
       {/* header */}
       <div style={{ position: "absolute", top: 130, left: 0, right: 0, height: 170, borderBottom: "2px solid rgba(23,48,42,.1)", display: "flex", alignItems: "center", gap: 26, padding: "0 60px" }}>
         <div style={{ width: 96, height: 96, borderRadius: 48, background: "#d9e7df", display: "grid", placeItems: "center", fontFamily: "Fraunces", fontWeight: 700, fontSize: 48, color: INK }}>M</div>
         <div>
-          <div style={{ fontFamily: "Manrope", fontWeight: 800, fontSize: 46, color: INK }}>maya 🌻</div>
-          <div style={{ fontFamily: "Manrope", fontWeight: 600, fontSize: 30, color: "rgba(23,48,42,.5)" }}>online</div>
+          <div style={{ fontFamily: "Manrope", fontWeight: 800, fontSize: 46, color: INK }}>{es ? "lucía 🌻" : "maya 🌻"}</div>
+          <div style={{ fontFamily: "Manrope", fontWeight: 600, fontSize: 30, color: "rgba(23,48,42,.5)" }}>{es ? "en línea" : "online"}</div>
         </div>
       </div>
       <div style={{ position: "absolute", left: 50, right: 50, bottom: 140, top: 320, overflow: "hidden" }}>
@@ -156,10 +163,10 @@ export const ChatSkit: React.FC = () => {
         </div>
       </div>
       {/* input bar */}
-      <div style={{ position: "absolute", left: 50, right: 50, bottom: 40, height: 84, borderRadius: 42, border: "2px solid rgba(23,48,42,.15)", fontFamily: "Manrope", fontSize: 34, color: "rgba(23,48,42,.35)", display: "flex", alignItems: "center", paddingLeft: 36 }}>message…</div>
+      <div style={{ position: "absolute", left: 50, right: 50, bottom: 40, height: 84, borderRadius: 42, border: "2px solid rgba(23,48,42,.15)", fontFamily: "Manrope", fontSize: 34, color: "rgba(23,48,42,.35)", display: "flex", alignItems: "center", paddingLeft: 36 }}>{es ? "mensaje…" : "message…"}</div>
       <Sequence from={END}>
         <EndCardWipe>
-          <EndCard line1="Your first job is" line2="around the corner." free="Free · no card, no catch" bio="link in bio" />
+          {es ? <EndCard line1="Tu primer trabajo," line2="a la vuelta de la esquina." free="Gratis · sin tarjeta" bio="link en la bio" /> : <EndCard line1="Your first job is" line2="around the corner." free="Free · no card, no catch" bio="link in bio" />}
         </EndCardWipe>
       </Sequence>
     </AbsoluteFill>
