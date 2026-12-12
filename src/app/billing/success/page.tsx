@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { fetchRetry } from "@/lib/net";
-import { readAppState, setBilling, useHasHydrated } from "@/lib/store";
+import { setBilling, useHasHydrated } from "@/lib/store";
 
 function SuccessInner() {
   const hydrated = useHasHydrated();
@@ -22,36 +22,27 @@ function SuccessInner() {
     }
     let cancelled = false;
     (async () => {
-      try {
-        const clientRef = readAppState().clientRef;
-        const params = new URLSearchParams({
-          session_id: sessionId,
-          client_ref: clientRef,
-        });
-        const res = await fetchRetry(`/api/billing/status?${params.toString()}`);
-        const data = (await res.json()) as {
-          active?: boolean;
-          plan?: "weekly" | "monthly" | null;
-          configured?: boolean;
-        };
-        if (cancelled) return;
-        if (data.configured && data.active && data.plan) {
-          setBilling({
-            plan: data.plan,
-            active: true,
-            sessionId,
-          });
-          setStatus("ok");
-          return;
+      // Stripe can take a moment to mark the subscription active: ask a few times.
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+        try {
+          const res = await fetchRetry("/api/billing/status?fresh=1", { cache: "no-store" });
+          const data = (await res.json()) as {
+            active?: boolean;
+            plan?: "weekly" | "monthly" | null;
+            configured?: boolean;
+          };
+          if (cancelled) return;
+          if (data.configured && data.active && data.plan) {
+            setBilling({ plan: data.plan, active: true });
+            setStatus("ok");
+            return;
+          }
+        } catch {
+          // try again below
         }
-        const current = readAppState().billing;
-        if (!current.active || current.sessionId === sessionId) {
-          setBilling({ plan: "free", active: false });
-        }
-        setStatus("fail");
-      } catch {
-        if (!cancelled) setStatus("fail");
+        await new Promise((r) => setTimeout(r, 1500));
       }
+      if (!cancelled) setStatus("fail");
     })();
     return () => {
       cancelled = true;

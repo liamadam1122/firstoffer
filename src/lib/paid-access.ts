@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
-import { normalizeClientRef, ownsCheckoutSession } from "@/lib/billing-auth";
+import { sessionUser } from "@/lib/auth/session";
+import { LIVE_SUBSCRIPTION, accountPlan } from "@/lib/billing-account";
 import { hasDevAccess } from "@/lib/dev-access";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
 
@@ -7,9 +8,6 @@ export type PaidAccess = {
   paid: boolean;
   plan: "weekly" | "monthly" | null;
 };
-
-/** Subscription states that still get access. past_due keeps it while Stripe retries the card. */
-const LIVE_SUBSCRIPTION = new Set<Stripe.Subscription.Status>(["active", "trialing", "past_due"]);
 
 /**
  * A finished, paid checkout whose subscription is still running.
@@ -25,37 +23,24 @@ export function paidSession(session: Stripe.Checkout.Session): boolean {
   return true;
 }
 
-/** Server-side paid check. Fake localStorage flags never count. */
-export async function resolvePaidAccess(input: {
-  clientRef?: unknown;
-  sessionId?: unknown;
-  /** The incoming request, so a developer unlock cookie counts as the plan. */
-  req?: Request;
-}): Promise<PaidAccess> {
+/**
+ * Server-side paid check. Only two things count: the signed discount-code
+ * cookie, or a signed-in account whose Stripe subscription is live.
+ * Anything the browser claims about itself never does.
+ */
+export async function resolvePaidAccess(input: { req?: Request; fresh?: boolean }): Promise<PaidAccess> {
   if (hasDevAccess(input.req)) return { paid: true, plan: "monthly" };
 
-  const clientRef = normalizeClientRef(input.clientRef);
-  const sessionId =
-    typeof input.sessionId === "string" ? input.sessionId.trim().slice(0, 200) : "";
-
-  if (!stripeConfigured() || !clientRef || !sessionId) {
-    return { paid: false, plan: null };
-  }
-
+  const user = sessionUser(input.req);
+  if (!user || !stripeConfigured()) return { paid: false, plan: null };
   const stripe = getStripe();
   if (!stripe) return { paid: false, plan: null };
 
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ["subscription"],
-    });
-    if (!ownsCheckoutSession(session, clientRef) || !paidSession(session)) {
-      return { paid: false, plan: null };
-    }
-    const plan = session.metadata?.plan;
-    const known = plan === "weekly" || plan === "monthly" ? plan : null;
-    return { paid: known != null, plan: known };
+    const plan = await accountPlan(stripe, user, { fresh: input.fresh });
+    return { paid: plan.paid, plan: plan.paid ? plan.plan : null };
   } catch {
+    // Fail closed: if Stripe can't answer, nothing unlocks.
     return { paid: false, plan: null };
   }
 }

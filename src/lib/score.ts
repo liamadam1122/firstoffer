@@ -1,6 +1,7 @@
 import { toKm } from "@/lib/distance";
 import type { Job, JobKind } from "@/lib/job";
 import type { HoursWanted, Lane, Profile } from "@/lib/types";
+import { tasteFit, type Facet, type Taste } from "@/lib/taste";
 
 export type CardScore = {
   total: number;
@@ -8,6 +9,10 @@ export type CardScore = {
   pay: number | null;
   distance: number | null;
   help: string | null;
+  /** Subscribers: short reasons this card is in their deck. Empty otherwise. */
+  why: string[];
+  /** Kind of card, used to keep the deck varied. */
+  kind: Facet | null;
 };
 
 const WANTED = /\bhelp[-\s]?wanted\b/i;
@@ -152,15 +157,22 @@ export function cardScore(
   profile: Profile,
   liked: Set<string>,
   skipped: Set<string>,
+  taste?: Taste,
 ): CardScore {
   const tags = new Set(job.tags);
   const likes = profile.likes ?? [];
   const will = profile.willDo ?? [];
-  let fit = relatesToThem(profile, job) ? 72 : 28;
+  const personal = taste ? tasteFit(job, taste) : null;
+  // With a taste profile, the facets do the matching; the old keyword check is the fallback.
+  let fit = personal
+    ? 40 + personal.points + (personal.why.length ? 0 : relatesToThem(profile, job) ? 18 : 0)
+    : relatesToThem(profile, job)
+      ? 72
+      : 28;
   fit += Math.round(laneHits(likes, tags) * 24);
   fit += Math.round(laneHits(will, tags) * 16);
   fit += hoursAdjust(job, profile.hoursWanted);
-  for (const tag of job.tags) {
+  for (const tag of personal ? [] : job.tags) {
     if (liked.has(tag)) fit += 4;
     if (skipped.has(tag)) fit -= 6;
   }
@@ -184,5 +196,7 @@ export function cardScore(
     pay,
     distance,
     help: helpLine(job),
+    why: personal?.why ?? [],
+    kind: personal?.primary ?? null,
   };
 }

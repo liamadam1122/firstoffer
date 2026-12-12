@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
-import { IconArrowRight, IconPin, IconUser } from "@/components/Icons";
+import { TastePicker } from "@/components/TastePicker";
+import { AccountCard } from "@/components/auth/AccountCard";
+import { useAccount } from "@/lib/auth/account";
+import { IconArrowRight, IconLock, IconPin, IconUser } from "@/components/Icons";
 import { syncServerClock, serverNowISO } from "@/lib/clock";
 import {
   clearOnboardingDraft,
@@ -22,7 +25,13 @@ import {
 import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
-import { profileReady } from "@/lib/types";
+import type { Facet, Lang } from "@/lib/taste";
+import { profileReady, type Profile } from "@/lib/types";
+import { HOBBY_COOLDOWN_DAYS, formatDay, nextHobbyChange } from "@/lib/profile-lock";
+
+function alreadyReadyEarly(profile: Profile | null | undefined): boolean {
+  return profileReady(profile ?? null);
+}
 
 export default function AccountPage() {
   const router = useRouter();
@@ -33,6 +42,8 @@ export default function AccountPage() {
   const [phone, setPhone] = useState("");
   const [photo, setPhoto] = useState("");
   const [hobbies, setHobbies] = useState("");
+  const [into, setInto] = useState<Facet[]>([]);
+  const [languages, setLanguages] = useState<Lang[]>([]);
   const [done, setDone] = useState("");
   const [howFar, setHowFar] = useState("");
   const [unit, setUnit] = useState<DistanceUnit | "">("");
@@ -75,6 +86,8 @@ export default function AccountPage() {
       setPhone(profile.phone || "");
       setPhoto(profile.photo || "");
       setHobbies(profile.hobbies || "");
+      setInto(profile.into ?? []);
+      setLanguages(profile.languages ?? []);
       setDone(profile.resumeText || "");
       setHowFar(profile.maxDistance ? String(profile.maxDistance) : "");
       setUnit(profile.distanceUnit || "");
@@ -88,6 +101,8 @@ export default function AccountPage() {
       setPhone(draft.phone || "");
       setPhoto(draft.photo.startsWith("data:image/") ? draft.photo : "");
       setHobbies(draft.hobbies);
+      setInto(draft.into ?? []);
+      setLanguages(draft.languages ?? []);
       setDone(draft.done);
       setHowFar(draft.howFar);
       setUnit(draft.unit);
@@ -96,6 +111,22 @@ export default function AccountPage() {
     }
     setSeeded(true);
   }, [hydrated, seeded, state.profile]);
+
+  // Name and email belong to the account: once someone is signed in (or has
+  // finished signup) they show here locked, and the account's values win.
+  const account = useAccount();
+  const accountEmail = account.user?.email ?? "";
+  const accountName = account.user?.name ?? "";
+  const savedProfile = state.profile;
+  const nameLocked = Boolean(accountName || (alreadyReadyEarly(savedProfile) && savedProfile?.name));
+  const emailLocked = Boolean(accountEmail || (alreadyReadyEarly(savedProfile) && savedProfile?.email));
+  useEffect(() => {
+    if (!seeded) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (accountEmail) setEmail(accountEmail);
+    if (accountName) setName(accountName);
+  }, [seeded, accountEmail, accountName]);
+  const hobbyLockUntil = alreadyReadyEarly(savedProfile) ? nextHobbyChange(savedProfile) : null;
 
   useEffect(() => {
     if (!seeded) return;
@@ -106,13 +137,15 @@ export default function AccountPage() {
       phone,
       photo,
       hobbies,
+      into,
+      languages,
       done,
       howFar,
       unit,
       city,
       geo,
     });
-  }, [seeded, name, email, phone, photo, hobbies, done, howFar, unit, city, geo]);
+  }, [seeded, name, email, phone, photo, hobbies, into, languages, done, howFar, unit, city, geo]);
 
   function say(text: string | null, asAlert = false) {
     setNote(text);
@@ -263,6 +296,15 @@ export default function AccountPage() {
     );
   }
 
+  /** Stamp a change to hobbies/experience after signup; first-time entry doesn't count. */
+  function hobbiesChangedAtFor(): string | undefined {
+    const before = state.profile;
+    if (!alreadyReady || !before) return before?.hobbiesChangedAt;
+    const changed =
+      (before.hobbies || "").trim() !== hobbies.trim() || (before.resumeText || "").trim() !== done.trim();
+    return changed ? serverNowISO() : before.hobbiesChangedAt;
+  }
+
   async function saveAccount(event: React.FormEvent) {
     event.preventDefault();
     if (lock.current || busy) return;
@@ -385,10 +427,16 @@ export default function AccountPage() {
       maxDistance: readDistance(howFar) ?? undefined,
       distanceUnit: unit === "mi" || unit === "km" ? unit : undefined,
       hobbies: hobbies.trim(),
+      into,
+      languages,
+      hoursWanted: state.profile?.hoursWanted,
+      likes: state.profile?.likes,
+      willDo: state.profile?.willDo,
       photo: photo || undefined,
       availability: state.profile?.availability,
       resumeText: done.trim(),
       createdAt: state.profile?.createdAt || serverNowISO(),
+      hobbiesChangedAt: hobbiesChangedAtFor(),
       geo:
         lat != null && lng != null
           ? {
@@ -459,6 +507,12 @@ export default function AccountPage() {
             : "Your name, email and phone go at the bottom of every application, so employers can reach you."}
         </p>
 
+        {alreadyReady && (
+          <div className="mt-6">
+            <AccountCard />
+          </div>
+        )}
+
         {!alreadyReady && (
           <>
             <div className="progress-track mt-5" aria-hidden="true">
@@ -475,32 +529,46 @@ export default function AccountPage() {
             <label className="field-label mt-6" htmlFor="account-name">
               Full name
             </label>
-            <input
-              id="account-name"
-              key={`name-${fieldKey}`}
-              className="field mt-2"
-              value={name}
-              autoComplete="name"
-              maxLength={80}
-              onChange={(event) => take(event.target.value, setName)}
-            />
+            <div className="relative">
+              <input
+                id="account-name"
+                key={`name-${fieldKey}`}
+                className="field mt-2"
+                value={name}
+                autoComplete="name"
+                maxLength={80}
+                readOnly={nameLocked}
+                aria-describedby={nameLocked ? "identity-locked" : undefined}
+                data-locked={nameLocked || undefined}
+                onChange={(event) => take(event.target.value, setName)}
+              />
+              {nameLocked && <IconLock size={15} className="field-lock" />}
+            </div>
 
             <label className="field-label mt-6" htmlFor="account-email">
               Email
             </label>
-            <input
-              id="account-email"
-              className="field mt-2"
-              type="email"
-              value={email}
-              autoComplete="email"
-              inputMode="email"
-              maxLength={120}
-              placeholder="you@gmail.com"
-              onChange={(event) => take(event.target.value, setEmail)}
-            />
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Applications are sent from this address.
+            <div className="relative">
+              <input
+                id="account-email"
+                className="field mt-2"
+                type="email"
+                value={email}
+                autoComplete="email"
+                inputMode="email"
+                maxLength={120}
+                placeholder="you@gmail.com"
+                readOnly={emailLocked}
+                aria-describedby={emailLocked ? "identity-locked" : undefined}
+                data-locked={emailLocked || undefined}
+                onChange={(event) => take(event.target.value, setEmail)}
+              />
+              {emailLocked && <IconLock size={15} className="field-lock" />}
+            </div>
+            <p className="mt-2 text-sm text-[var(--muted)]" id="identity-locked">
+              {nameLocked || emailLocked
+                ? "Applications are signed with this name and sent from this address. They come from your account, so they can’t be changed."
+                : "Applications are sent from this address."}
             </p>
 
             <label className="field-label mt-6" htmlFor="account-phone">
@@ -567,17 +635,37 @@ export default function AccountPage() {
               </>
             )}
 
+            <div className="mt-6">
+              <TastePicker
+                idPrefix="account"
+                into={into}
+                languages={languages}
+                onInto={setInto}
+                onLanguages={setLanguages}
+              />
+            </div>
+
             <label
               className="field-label mt-6 block"
               htmlFor="account-hobbies"
             >
-              What do you like doing?
+              Anything else you like doing?
             </label>
+            {alreadyReady && (
+              <p className="hobby-lock-note mt-3" role="status">
+                <IconLock size={13} />
+                {hobbyLockUntil
+                  ? `Your hobbies and experience can change again on ${formatDay(hobbyLockUntil)}.`
+                  : `You can update hobbies and experience once every ${HOBBY_COOLDOWN_DAYS} days, so take a moment to get them right.`}
+              </p>
+            )}
             <textarea
               id="account-hobbies"
               key={`hobbies-${fieldKey}`}
               className="field mt-2 min-h-28"
               value={hobbies}
+              readOnly={Boolean(hobbyLockUntil)}
+              data-locked={hobbyLockUntil ? true : undefined}
               maxLength={500}
               placeholder="Baking, soccer, helping at my cousin’s shop…"
               onChange={(event) => take(event.target.value, setHobbies)}
@@ -594,6 +682,8 @@ export default function AccountPage() {
               key={`done-${fieldKey}`}
               className="field mt-2 min-h-32"
               value={done}
+              readOnly={Boolean(hobbyLockUntil)}
+              data-locked={hobbyLockUntil ? true : undefined}
               maxLength={4000}
               placeholder="Babysitting, a school project, a summer job, a team you’re on…"
               onChange={(event) => take(event.target.value, setDone)}
@@ -705,7 +795,7 @@ export default function AccountPage() {
           </button>
         </div>
         {alreadyReady && (
-          <div className="account-section mt-12 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+          <div className="account-section mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm">
             <Link href="/billing" className="btn-text">
               Plan and billing
             </Link>

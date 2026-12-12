@@ -18,6 +18,8 @@ import type {
 } from "./types";
 import { isEmail, tidyEmail } from "@/lib/email";
 import { hasBlockedLanguage } from "@/lib/language";
+import { isFacet, isLang } from "@/lib/taste";
+import { toSyncBlob, type SyncBlob } from "@/lib/sync-blob";
 
 const STORAGE_KEY = "firstoffer-state-v2";
 
@@ -183,12 +185,23 @@ export function sanitizeProfile(input: unknown): Profile | null {
     maxDistance,
     distanceUnit: maxDistance ? distanceUnit : undefined,
     hobbies: cleanText(profile.hobbies, 500),
+    into: Array.isArray(profile.into)
+      ? [...new Set(profile.into.filter(isFacet))].slice(0, 18)
+      : undefined,
+    languages: Array.isArray(profile.languages)
+      ? [...new Set(profile.languages.filter(isLang))].slice(0, 8)
+      : undefined,
+    updatedAt: asSentAt(profile.updatedAt),
     photo: asPhoto(profile.photo),
     email: cleanEmail(profile.email),
     phone: cleanPhone(profile.phone),
     availability: cleanAvailability(profile.availability),
     resumeText: cleanText(profile.resumeText, 4000),
     createdAt: asString(profile.createdAt) || serverNowISO(),
+    hobbiesChangedAt:
+      asString(profile.hobbiesChangedAt) && !Number.isNaN(Date.parse(asString(profile.hobbiesChangedAt)))
+        ? asString(profile.hobbiesChangedAt)
+        : undefined,
     geo,
   };
 }
@@ -293,6 +306,11 @@ function normalize(parsed: Partial<AppState>): AppState {
     unlocksToday:
       unlockDay === day && typeof parsed.unlocksToday === "number" ? parsed.unlocksToday : 0,
     clientRef: typeof parsed.clientRef === "string" && parsed.clientRef ? parsed.clientRef : newClientRef(),
+    tasteFrom: asSentAt(parsed.tasteFrom),
+    tasteSkipsFrom:
+      typeof parsed.tasteSkipsFrom === "number" && parsed.tasteSkipsFrom > 0
+        ? Math.floor(parsed.tasteSkipsFrom)
+        : undefined,
   };
 }
 
@@ -415,6 +433,7 @@ export function setProfile(profile: Profile): boolean {
       ...clean,
       locationPref: city,
       createdAt: clean.createdAt || serverNowISO(),
+      updatedAt: serverNowISO(),
     },
   }));
 }
@@ -563,6 +582,42 @@ export function updateApplicationDocs(jobId: string, docs: TailoredDocs) {
   }));
 }
 
+/** Change only the personal-ranking answers, from the deck's "tune" sheet. */
+export function setTaste(input: {
+  into?: Profile["into"];
+  languages?: Profile["languages"];
+  hoursWanted?: HoursWanted;
+}): boolean {
+  let wrote = false;
+  const ok = commit((latest) => {
+    if (!latest.profile) return latest;
+    wrote = true;
+    return {
+      ...latest,
+      profile: {
+        ...latest.profile,
+        into: input.into ?? latest.profile.into,
+        languages: input.languages ?? latest.profile.languages,
+        hoursWanted: input.hoursWanted ?? latest.profile.hoursWanted,
+        updatedAt: serverNowISO(),
+      },
+    };
+  });
+  return ok && wrote;
+}
+
+/**
+ * Forget what the deck learned from swipes. Saved jobs and skipped cards stay
+ * where they are; they just stop steering the order.
+ */
+export function forgetTaste() {
+  commit((latest) => ({
+    ...latest,
+    tasteFrom: serverNowISO(),
+    tasteSkipsFrom: latest.skippedIds.length,
+  }));
+}
+
 export function setBilling(billing: BillingState): boolean {
   const plan =
     billing.plan === "weekly" || billing.plan === "monthly" || billing.plan === "free"
@@ -574,7 +629,8 @@ export function setBilling(billing: BillingState): boolean {
     billing: {
       plan: active ? plan : "free",
       active,
-      sessionId: active && typeof billing.sessionId === "string" ? billing.sessionId : undefined,
+      // Only a pre-accounts checkout id, kept so the plan can move to an account.
+      sessionId: typeof billing.sessionId === "string" ? billing.sessionId.slice(0, 200) : undefined,
       dev: active && billing.dev === true ? true : undefined,
       updatedAt: serverNowISO(),
     },
@@ -592,4 +648,53 @@ export function resetAppState() {
     clientRef: latest.clientRef || newClientRef(),
     unlockDay: todayKey(),
   }));
+}
+
+function cleanCatalog(value: Record<string, unknown>): Record<string, Job> {
+  const out: Record<string, Job> = {};
+  for (const [id, raw] of Object.entries(value).slice(0, 3000)) {
+    if (!raw || typeof raw !== "object") continue;
+    const job = raw as Partial<Job>;
+    if (
+      job.id !== id ||
+      typeof job.company !== "string" ||
+      typeof job.title !== "string" ||
+      typeof job.snippet !== "string" ||
+      !Array.isArray(job.tags) ||
+      !Array.isArray(job.requirements) ||
+      typeof job.sourceUrl !== "string" ||
+      !/^https?:\/\//.test(job.sourceUrl)
+    ) {
+      continue;
+    }
+    out[id] = job as Job;
+  }
+  return out;
+}
+
+/** This device's copy of what follows the account between devices. */
+export function exportSyncBlob(): SyncBlob {
+  return toSyncBlob(getSnapshot());
+}
+
+/**
+ * Put a merged copy (see mergeSync) into this device. Everything goes through
+ * the same cleaning as local storage, so a bad server copy can't break the app.
+ */
+export function applySyncBlob(blob: SyncBlob): boolean {
+  return commit((latest) => ({
+    ...latest,
+    profile: blob.profile ?? latest.profile,
+    applications: blob.applications,
+    skippedIds: blob.skippedIds,
+    wanted: blob.wanted,
+    jobCatalog: { ...latest.jobCatalog, ...cleanCatalog(blob.jobCatalog) },
+    tasteFrom: blob.tasteFrom,
+    tasteSkipsFrom: blob.tasteSkipsFrom,
+  }));
+}
+
+/** Called after every saved change; used by the account sync to know when to push. */
+export function subscribeAppState(listener: () => void) {
+  return subscribe(listener);
 }

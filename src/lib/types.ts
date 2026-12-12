@@ -1,4 +1,5 @@
 import type { Job } from "@/lib/job";
+import type { Facet, Lang } from "@/lib/taste";
 
 export type Interest =
   | "engineering"
@@ -64,6 +65,12 @@ export type Profile = {
   distanceUnit?: "mi" | "km";
   /** Hobbies they said relate to the job. */
   hobbies?: string;
+  /** Kinds of work they picked as "I'm into". Ranks the deck for subscribers. */
+  into?: Facet[];
+  /** Languages they speak. Postings that ask for one of these rank higher. */
+  languages?: Lang[];
+  /** Last time they changed any of this, for syncing between devices. */
+  updatedAt?: string;
   /** Small data URL. Absent when they skipped the photo. */
   photo?: string;
   /** Their email, kept after the first time they type it. */
@@ -74,6 +81,8 @@ export type Profile = {
   availability?: string;
   resumeText: string;
   createdAt: string;
+  /** Last time hobbies or experience changed after signup (ISO). Edits are limited to once a week. */
+  hobbiesChangedAt?: string;
   /** Browser geolocation when the user shares it */
   geo?: {
     lat: number;
@@ -131,6 +140,12 @@ export type AppState = {
   unlockDay: string;
   unlocksToday: number;
   clientRef: string;
+  /**
+   * "Forget what the deck learned": saves before this time and the first
+   * `tasteSkipsFrom` skips stop counting toward the personal ranking.
+   */
+  tasteFrom?: string;
+  tasteSkipsFrom?: number;
 };
 
 export const INTEREST_OPTIONS: { id: Interest; label: string }[] = [

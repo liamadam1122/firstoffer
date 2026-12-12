@@ -4,6 +4,7 @@ import { PAID_NEARBY_RADIUS_KM, previewCount } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
 import { resolvePaidAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
+import { readPreferParam } from "@/lib/taste";
 
 /** Swipe search respects the account distance (up to paid max). Free still caps card count. */
 function clampDistance(
@@ -23,11 +24,7 @@ export async function GET(req: Request) {
   const distance = Number(params.get("distance"));
   const unit = readUnit(params.get("unit"));
 
-  const access = await resolvePaidAccess({
-    clientRef: params.get("client_ref"),
-    sessionId: params.get("session_id"),
-    req,
-  });
+  const access = await resolvePaidAccess({ req });
 
   const cappedDistance = clampDistance(
     Number.isFinite(distance) ? distance : undefined,
@@ -48,6 +45,12 @@ export async function GET(req: Request) {
         "",
       userAgent: req.headers.get("user-agent") || "",
     },
+    // Personal deck is part of the plan. Interest ids only, validated against the list.
+    prefer: access.paid ? readPreferParam(params.get("prefer")) : [],
+    // Subscribers see every ad and every kind of place, ranked on their device,
+    // plus ads up to 10 of their own unit (km or mi) past their distance.
+    everything: access.paid,
+    beyondKm: access.paid && unit ? toKm(10, unit) : 0,
   });
 
   const all = payload.jobs;
@@ -75,5 +78,6 @@ export async function GET(req: Request) {
     lockedPlaces: hidden.filter((job) => job.localPlace).length,
     paid: access.paid,
     plan: access.plan,
+    beyond: access.paid ? (payload.beyond ?? []) : [],
   });
 }
