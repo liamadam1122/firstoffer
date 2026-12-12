@@ -1,6 +1,7 @@
 "use client";
 
 import { FACETS, LANGUAGES, type Facet, type Lang } from "@/lib/taste";
+import { PAYWALL_ON } from "@/lib/paywall";
 
 function toggle<T>(list: T[], id: T): T[] {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
@@ -26,7 +27,7 @@ export function TastePicker({
         What are you into?
       </p>
       <p className="mt-1 text-sm text-[var(--muted)]">
-        Pick as many as you like. Subscribers get these places first.
+        {PAYWALL_ON ? "Pick as many as you like. Subscribers get these places first." : "Pick as many as you like. We’ll put these places first."}
       </p>
       <div className="chip-row mt-3" role="group" aria-labelledby={`${idPrefix}-into`}>
         {FACETS.map((facet) => {

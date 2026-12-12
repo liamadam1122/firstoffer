@@ -6,7 +6,7 @@ import {
   PAID_NEARBY_RADIUS_KM,
 } from "@/lib/entitlements";
 import { loadFirstJobs } from "@/lib/first-jobs";
-import { resolvePaidAccess } from "@/lib/paid-access";
+import { resolveAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
 
 function clampDistance(
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "I need a location to look nearby." }, { status: 400 });
   }
 
-  const access = await resolvePaidAccess({ req });
+  const access = await resolveAccess({ req });
 
   const maxKm = access.paid ? PAID_NEARBY_RADIUS_KM : FREE_NEARBY_RADIUS_KM;
   const cappedDistance = clampDistance(

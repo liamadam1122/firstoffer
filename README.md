@@ -9,7 +9,7 @@ too lazy to start searching? **firstoffer** is a deck of first jobs — supermar
 3. **Swipe** — paid in-person first jobs (cafe, retail, server, similar) and matching help-wanted posts within the miles or kilometers they set, from wherever they are
 4. **Email** — Want this one? writes a formal application with only experience that fits that job, plus bracket blanks to fill. Open in your email sends it from their signed-in account. The “to” address comes from the posting or company site when one is public
 5. **Saved** — jobs you saved, with a status for each
-6. **Paid-only** — one plan, €5/month via Stripe Checkout. Without it you get a 3-card preview from the far edge of your distance and a count of the rest
+6. **Free for everyone** — every card, the personal deck and email lookup, no account needed (an account only syncs your list across devices). The old €5/month plan, Stripe Checkout and the 3-card preview paywall are still in the code, switched off: set `NEXT_PUBLIC_PAYWALL=on` in Vercel and redeploy to bring them back
 7. **Fresh ads only** — job ads older than 30 days are dropped; this week's ads come first and each card says when it was posted. Job boards are re-checked every 30–60 minutes, and the deck reloads when you come back to it after 30 minutes away
 8. **Where ads come from** — Adzuna (UK, US, Canada, Brazil, Mexico and 10 European countries) and Careerjet (the rest of Western and Northern Europe, Poland, Czechia, Slovakia, Hungary, Ukraine and Latin America), plus Craigslist in North America. Each needs its free key in Vercel
 9. **Never an empty deck** — when job ads are thin, nearby cafés, bars, restaurants, shops and hotels from OpenStreetMap (Overpass) fill it, labeled as places that may be hiring, never as job ads
@@ -38,7 +38,9 @@ open [http://localhost:3000](http://localhost:3000)
 
 Installable on iPhone (home screen), Android, Mac, Windows and Linux. Publishing a GitHub release builds and attaches the app files automatically. Setup, signing and App Store notes: [APPS.md](APPS.md).
 
-## Stripe
+## Stripe (off while the app is free)
+
+Only used when `NEXT_PUBLIC_PAYWALL=on`. With the paywall off, checkout refuses new charges and anyone still on an old plan can cancel it from Plan and billing.
 
 One recurring Price: **€5.00 EUR / month, tax included** (checkout refuses any other amount or currency).
 Full dashboard + Vercel steps, tax choice (Managed Payments vs Stripe Tax), webhook events and key permissions: [STRIPE.md](STRIPE.md).

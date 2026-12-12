@@ -13,6 +13,7 @@ import { setAccount, signOut, useAccount, type Account } from "@/lib/auth/accoun
 import { isPwnedPassword } from "@/lib/auth/pwned";
 import { useStripeBilling } from "@/lib/billing-sync";
 import { PLAN_COPY } from "@/lib/entitlements";
+import { PAYWALL_ON } from "@/lib/paywall";
 import { readAppState, resetAppState, setBilling, useAppState } from "@/lib/store";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -120,6 +121,8 @@ function PlanSection() {
         ? PLAN_COPY.weekly.amountLabel
         : PLAN_COPY.monthly.amountLabel
       : "No plan yet";
+  // Free for everyone: only someone still on an old paid plan needs this, to cancel it.
+  if (!PAYWALL_ON && !(billing.active && !billing.dev)) return null;
   return (
     <Section title="Plan" eyebrow="billing">
       <div className="settings-row">
@@ -305,6 +308,7 @@ function DeleteSection({ user }: { user: Account }) {
   const [error, setError] = useState<string | null>(null);
   const armed = typed.trim().toUpperCase() === "DELETE";
   const google = user.provider === "google.com";
+  const { billing } = useAppState();
 
   function cleanUp() {
     setAccount(null);
@@ -348,8 +352,9 @@ function DeleteSection({ user }: { user: Account }) {
   return (
     <Section title="Delete account" eyebrow="danger zone" tone="danger">
       <p className="text-sm text-[var(--ink-soft)]">
-        Cancels your plan straight away (no more charges), deletes your account, and clears your saved
-        jobs and details. This can’t be undone.
+        {PAYWALL_ON || billing.active
+          ? "Cancels your plan straight away (no more charges), deletes your account, and clears your saved jobs and details. This can’t be undone."
+          : "Deletes your account and clears your saved jobs and details. This can’t be undone."}
       </p>
       {!open ? (
         <button type="button" className="btn-danger mt-4" onClick={() => setOpen(true)}>

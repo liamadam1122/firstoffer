@@ -9,6 +9,7 @@ import { AccountCard } from "@/components/auth/AccountCard";
 import { useStripeBilling } from "@/lib/billing-sync";
 import { PLAN_COPY, PLAN_PRICE_LABEL } from "@/lib/entitlements";
 import { fetchRetry } from "@/lib/net";
+import { PAYWALL_ON } from "@/lib/paywall";
 import { readAppState, setBilling, useAppState, useHasHydrated } from "@/lib/store";
 
 function formatDay(unixSeconds: number): string {
@@ -119,6 +120,28 @@ function BillingInner() {
   const active = state.billing.active;
   const dev = active && state.billing.dev === true;
   const endsAt = active && !dev ? state.billing.endsAt : undefined;
+
+  // Free for everyone. Only someone still on an old paid plan sees the plan, to cancel it.
+  if (!PAYWALL_ON && !(active && !dev)) {
+    return (
+      <AppShell>
+        <div className="mx-auto w-full max-w-lg">
+          <p className="eyebrow">your plan</p>
+          <h1 className="page-title mt-2">
+            There’s nothing <em>to pay</em>.
+          </h1>
+          <p className="page-lede mt-4">
+            firstoffer is free. Every job near you and every application email, no plan and no card.
+          </p>
+          <div className="btn-row mt-8 flex flex-wrap gap-3">
+            <Link href="/stack" className="btn-primary">
+              Go to my jobs
+            </Link>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
 
   async function lockDevice() {
     setCanceling(true);

@@ -9,6 +9,7 @@ import { firebaseAuth, firebaseClientConfigured, friendlyAuthError } from "@/lib
 import { isPwnedPassword } from "@/lib/auth/pwned";
 import { IconArrowRight, IconLock } from "@/components/Icons";
 import { useAccount, type Account } from "@/lib/auth/account";
+import { PAYWALL_ON } from "@/lib/paywall";
 
 type Mode = "signin" | "signup" | "reset";
 type Stage =
@@ -220,8 +221,8 @@ export function LoginPanel({ context, next, onIdToken, onSignedIn, initialMode =
                   {mode === "reset"
                     ? "We can’t email reset links yet. If you’re still signed in on another device (your phone, laptop or the app), open Account settings there and pick a new password."
                     : mode === "signup"
-                      ? "Your plan and saved jobs follow your account to your phone, laptop and the app. Your name and email sign your applications, so use the real ones."
-                      : "Sign in to pick up your plan and your saved jobs on this device."}
+                      ? `${PAYWALL_ON ? "Your plan and saved jobs follow" : "Your saved jobs and details follow"} your account to your phone, laptop and the app. Your name and email sign your applications, so use the real ones.`
+                      : PAYWALL_ON ? "Sign in to pick up your plan and your saved jobs on this device." : "Sign in to pick up your saved jobs on this device."}
                 </p>
 
                 {!configured && (

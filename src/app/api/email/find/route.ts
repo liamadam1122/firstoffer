@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeClientRef } from "@/lib/billing-auth";
 import { findPublicEmails } from "@/lib/find-public-email";
-import { clientIp, resolvePaidAccess } from "@/lib/paid-access";
+import { clientIp, resolveAccess } from "@/lib/paid-access";
 import { takeToken } from "@/lib/rate-limit";
 
 const NONE = "I couldn’t find a public email on the posting or their site.";
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ to: "", foundOn: "", message: SLOW }, { status: 429 });
   }
 
-  const access = await resolvePaidAccess({ req });
+  const access = await resolveAccess({ req });
   if (!access.paid) {
     return NextResponse.json(
       { to: "", foundOn: "", message: "Email lookup comes with the plan." },

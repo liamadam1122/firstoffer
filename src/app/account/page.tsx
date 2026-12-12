@@ -25,6 +25,7 @@ import {
 import { fetchRetry } from "@/lib/net";
 import { knownCity } from "@/lib/places";
 import { setProfile, useAppState, useHasHydrated } from "@/lib/store";
+import { PAYWALL_ON } from "@/lib/paywall";
 import type { Facet, Lang } from "@/lib/taste";
 import { profileReady, type Profile } from "@/lib/types";
 import { HOBBY_COOLDOWN_DAYS, formatDay, nextHobbyChange } from "@/lib/profile-lock";
@@ -796,9 +797,11 @@ export default function AccountPage() {
         </div>
         {alreadyReady && (
           <div className="account-section mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-            <Link href="/billing" className="btn-text">
-              Plan and billing
-            </Link>
+            {PAYWALL_ON && (
+              <Link href="/billing" className="btn-text">
+                Plan and billing
+              </Link>
+            )}
             <Link href="/download" className="btn-text">
               Get the app
             </Link>
