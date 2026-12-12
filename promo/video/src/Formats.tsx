@@ -152,7 +152,7 @@ export const Study: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: "#0f1714" }}>
       <Audio src={staticFile("concepts/S.wav")} />
-      <AbsoluteFill style={{ transform: `scale(${interpolate(f, [0, 360], [1.18, 1.05])}) translateY(${interpolate(f, [0, 360], [60, -40])}px)` }}>
+      <AbsoluteFill style={{ transform: `scale(${interpolate(f, [0, 530], [1.18, 1.05])}) translateY(${interpolate(f, [0, 530], [60, -40])}px)` }}>
         <OffthreadVideo src={staticFile("footage/email.mp4")} startFrom={s2f(1.4)} muted style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%" }} />
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "rgba(0,0,0,.28)" }} />
@@ -161,9 +161,9 @@ export const Study: React.FC = () => {
         <TextBox f={f} at={4} size={58} lines={["teens who send their first", "job application before", "January are 87% more likely", "to be the main character"]} />
       </div>
       <div style={{ position: "absolute", top: 760, left: 60, right: 60 }}>
-        <TextBox f={f} at={s2f(1.6)} size={40} lines={["according to a study I just made up"]} />
+        <TextBox f={f} at={s2f(6.7)} size={40} lines={["according to a study I just made up"]} />
       </div>
-      <EndCard from={s2f(6.0)} sub="It writes the email for you. Free." />
+      <EndCard from={s2f(8.8)} sub="It writes the email for you. Free." />
     </AbsoluteFill>
   );
 };
@@ -171,11 +171,11 @@ export const Study: React.FC = () => {
 /* ---------- 3. Where my money came from (taps) ---------- */
 
 const TAPS = [
-  { at: 1.6, place: "Café Brasa", role: "Weekend barista", meta: "SAT–SUN MORNINGS" },
-  { at: 2.6, place: "Cine Avenida", role: "Cinema usher", meta: "FRI + SAT NIGHTS" },
-  { at: 3.6, place: "Moda Norte", role: "Shop assistant", meta: "SATURDAYS" },
-  { at: 4.6, place: "Hostal Lumbre", role: "Reception helper", meta: "WEEKEND MORNINGS" },
-  { at: 5.6, place: "Campamento", role: "Summer camp", meta: "JULY" },
+  { at: 2.9, place: "Café Brasa", role: "Weekend barista", meta: "SAT–SUN MORNINGS" },
+  { at: 3.9, place: "Cine Avenida", role: "Cinema usher", meta: "FRI + SAT NIGHTS" },
+  { at: 4.9, place: "Moda Norte", role: "Shop assistant", meta: "SATURDAYS" },
+  { at: 5.9, place: "Hostal Lumbre", role: "Reception helper", meta: "WEEKEND MORNINGS" },
+  { at: 6.9, place: "Campamento", role: "Summer camp", meta: "JULY" },
 ];
 
 function Terminal({ f, tapAt }: { f: number; tapAt: number }) {
@@ -191,7 +191,7 @@ function Terminal({ f, tapAt }: { f: number; tapAt: number }) {
 export const MoneyTaps: React.FC = () => {
   const f = useCurrentFrame();
   const t = f / FPS;
-  const idx = TAPS.findIndex((x, i) => t >= x.at - 0.75 && (i === TAPS.length - 1 ? t < 7.1 : t < TAPS[i + 1].at - 0.75));
+  const idx = TAPS.findIndex((x, i) => t >= x.at - 0.75 && (i === TAPS.length - 1 ? t < 8.4 : t < TAPS[i + 1].at - 0.75));
   const last = [...TAPS].reverse().find((x) => t >= x.at - 0.75) ?? TAPS[0];
   return (
     <AbsoluteFill style={{ background: "#7a1f1f" }}>
@@ -215,8 +215,8 @@ export const MoneyTaps: React.FC = () => {
         );
       })()}
       <Terminal f={f} tapAt={last.at} />
-      <div style={{ position: "absolute", top: 560, left: 0, right: 0, textAlign: "center", ...mono, fontSize: 34, color: "rgba(255,255,255,.85)" }}>{t > 1.0 && t < 7.1 ? `${Math.min(5, TAPS.filter((x) => t >= x.at).length)} / 5 jobs saved` : ""}</div>
-      <EndCard from={s2f(7.1)} sub="Find first jobs near you. Free." />
+      <div style={{ position: "absolute", top: 560, left: 0, right: 0, textAlign: "center", ...mono, fontSize: 34, color: "rgba(255,255,255,.85)" }}>{t > 2.2 && t < 8.4 ? `${Math.min(5, TAPS.filter((x) => t >= x.at).length)} / 5 jobs saved` : ""}</div>
+      <EndCard from={s2f(8.4)} sub="Find first jobs near you. Free." />
     </AbsoluteFill>
   );
 };

@@ -10,8 +10,8 @@ export const Root = () => (
     <Composition id="Offi" component={OffiReel} durationInFrames={630} fps={60} width={1080} height={1920} />
     <Composition id="KineticES" component={KineticES} durationInFrames={630} fps={60} width={1080} height={1920} />
     <Composition id="TierList" component={TierList} durationInFrames={960} fps={60} width={1080} height={1920} />
-    <Composition id="Study" component={Study} durationInFrames={480} fps={60} width={1080} height={1920} />
-    <Composition id="MoneyTaps" component={MoneyTaps} durationInFrames={600} fps={60} width={1080} height={1920} />
+    <Composition id="Study" component={Study} durationInFrames={720} fps={60} width={1080} height={1920} />
+    <Composition id="MoneyTaps" component={MoneyTaps} durationInFrames={660} fps={60} width={1080} height={1920} />
     <Composition id="NotesFix" component={NotesFix} durationInFrames={750} fps={60} width={1080} height={1920} />
   </>
 );

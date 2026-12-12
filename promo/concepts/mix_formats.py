@@ -44,17 +44,20 @@ for n,at in TIER: place(vo,load(VO+n+".wav"),at)
 for at in [4.3,6.0,8.15,10.55,12.6]: place(fx,thud(),at)
 place(fx,whoosh(),13.0); place(fx,whoosh(),15.5)
 finish("T",vo,fx,music(100,0.2,15.5,16))
-# Made-up study
-N=int(SR*8); fx=np.zeros(N); place(fx,whoosh(),5.9); finish("S",np.zeros(N),fx,music(124,0.0,6.0,8),mg=0.55,duck=False)
-# Money taps (original jingle)
-N=int(SR*10); fx=np.zeros(N); m=np.zeros(N)
+# Made-up study (girl voice)
+N=int(SR*12); vo=np.zeros(N); fx=np.zeros(N)
+for n,at in [("st_0",0.2),("st_1",6.7),("st_2",9.0)]: place(vo,load(VO+n+".wav"),at)
+place(fx,whoosh(),8.7); finish("S",vo,fx,music(124,0.0,8.8,12),mg=0.4)
+# Money taps (original jingle, girl voice)
+N=int(SR*11); fx=np.zeros(N); m=np.zeros(N); vo=np.zeros(N)
 mel=[(0,659),(.25,659),(.5,659),(1,659),(1.25,659),(1.5,659),(2,659),(2.25,784),(2.5,523),(2.75,587),(3,659)]
 for rep in range(3):
-    for t0,f in mel: place(m,bell(f),0.2+rep*3.2+t0)
-place(m,sleigh(10),0)
-for at in [1.6,2.6,3.6,4.6,5.6]: place(fx,beep(),at); place(fx,beep(2349),at+0.13)
-place(fx,whoosh(),7.1)
-finish("M",np.zeros(N),fx,m/np.abs(m).max(),mg=0.55,duck=False)
+    for t0,f in mel: place(m,bell(f),0.2+rep*3.4+t0)
+place(m,sleigh(11),0)
+for at in [2.9,3.9,4.9,5.9,6.9]: place(fx,beep(),at); place(fx,beep(2349),at+0.13)
+place(fx,whoosh(),8.4)
+for n,at in [("mo_0",0.15),("mo_1",3.2),("mo_2",8.7)]: place(vo,load(VO+n+".wav"),at)
+finish("M",vo,fx,m/np.abs(m).max(),mg=0.4)
 # Notes problem-solution
 N=int(SR*12.5); fx=np.zeros(N)
 for a,b in [(0.6,2.9),(3.9,5.4)]:
@@ -62,4 +65,6 @@ for a,b in [(0.6,2.9),(3.9,5.4)]:
 for a,b in [(3.0,3.6),(5.5,5.95)]:
     for at in np.arange(a,b,0.05): place(fx,key(),at,0.5)
 place(fx,whoosh(),6.9); place(fx,beep(1320),8.2); place(fx,whoosh(),10.3)
-finish("N",np.zeros(N),fx,music(84,6.9,10.3,12.5),mg=0.35,duck=False)
+vo=np.zeros(N)
+for n,at in [("no_0",0.4),("no_1",6.1),("no_2",7.1),("no_3",10.5)]: place(vo,load(VO+n+".wav"),at)
+finish("N",vo,fx*0.8,music(84,6.9,10.3,12.5),mg=0.3)
