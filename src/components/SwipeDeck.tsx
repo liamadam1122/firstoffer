@@ -9,6 +9,7 @@ import {
 } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Job } from "@/lib/job";
+import { isNew } from "@/lib/rank";
 import { fallbackUrl, lookupParams, type MapsTarget } from "@/lib/maps-link";
 import { outOfTen, type CardScore } from "@/lib/score";
 import {
@@ -521,9 +522,15 @@ export function JobCardStatic({
               {job.effort}
             </p>
           )}
-          {postedLabel(job.postedAt) && (
-            <p className="font-mono text-[0.8rem] uppercase tracking-[0.06em] text-[var(--muted)]">
+          {(postedLabel(job.postedAt) || (!job.localPlace && job.sourceName)) && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.8rem] uppercase tracking-[0.06em] text-[var(--muted)]">
+              {isNew(job) && <span className="new-stamp">new</span>}
               {postedLabel(job.postedAt)}
+              {!job.localPlace && job.sourceName && (
+                <span className="normal-case tracking-normal">
+                  {postedLabel(job.postedAt) ? "· " : ""}via {job.sourceName}
+                </span>
+              )}
             </p>
           )}
         </div>

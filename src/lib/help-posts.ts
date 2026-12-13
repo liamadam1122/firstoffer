@@ -16,38 +16,6 @@ type ClData = {
   decode?: { locationDescriptions?: unknown[] };
 };
 
-let socialChecked = false;
-
-/** Facebook and Instagram. If the page isn't a public post we can read, skip it. */
-async function skipBlockedSocial(): Promise<void> {
-  if (socialChecked) return;
-  socialChecked = true;
-  await Promise.all(
-    [
-      "https://www.facebook.com/search/posts/?q=help%20wanted",
-      "https://www.instagram.com/explore/tags/helpwanted/",
-    ].map(async (url) => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3500);
-      try {
-        const res = await fetch(url, {
-          redirect: "follow",
-          signal: ctrl.signal,
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; FirstOffer/0.1)" },
-        });
-        if (!res.ok || /login|checkpoint/i.test(res.url)) return;
-        const text = (await res.text()).slice(0, 4000);
-        if (/log in|login/i.test(text) && !/help[\s-]?wanted/i.test(text)) return;
-        // A login wall or a page without a post we can place is not a source.
-      } catch {
-        // Blocked, timed out, or unreachable. Skip.
-      } finally {
-        clearTimeout(timer);
-      }
-    }),
-  );
-}
-
 function pinFrom(raw: string): Pin | null {
   const match = raw.match(/~(-?\d+(?:\.\d+)?)~(-?\d+(?:\.\d+)?)/);
   if (!match) return null;
@@ -190,8 +158,9 @@ export async function loadHelpPosts(opts: {
   place: string;
 }): Promise<Job[]> {
   const miles = Math.min(100, Math.max(1, Math.ceil(opts.maxKm / 1.609344)));
-  const [posts] = await Promise.all([
-    opts.countryCode
+  // Facebook, Instagram and X are not searched: their terms forbid scraping and
+  // none of them offers a public API to search posts by place.
+  const posts = await (opts.countryCode
       ? Promise.all(
           QUERIES.map((query) =>
             searchCraigslist(opts.origin, miles, opts.countryCode as string, query).catch(
@@ -199,9 +168,7 @@ export async function loadHelpPosts(opts: {
             ),
           ),
         ).then((groups) => groups.flat())
-      : Promise.resolve([] as Job[]),
-    skipBlockedSocial(),
-  ]);
+      : Promise.resolve([] as Job[]));
 
   const seen = new Set<string>();
   const unique = posts.filter((job) => {
