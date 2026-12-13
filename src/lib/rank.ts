@@ -98,6 +98,8 @@ const SOURCE_TRUST: Record<string, number> = {
   Greenhouse: 3,
   SmartRecruiters: 3,
   Reed: 2,
+  "Instagram ad": 2,
+  "Facebook ad": 2,
   Adzuna: 1,
   Careerjet: 1,
   Jooble: 1,

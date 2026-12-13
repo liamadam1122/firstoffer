@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppShell } from "@/components/AppShell";
 import { IconArrowRight, IconLock, IconMail, IconTune } from "@/components/Icons";
 import { Paywall } from "@/components/Paywall";
@@ -12,6 +12,7 @@ import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
 import { companyKey, feedBoost, varied } from "@/lib/rank";
+import { deckShowSnapshot, setDeckShow, subscribeDeckShow, type DeckShow } from "@/lib/deck-show";
 import { cardScore } from "@/lib/score";
 import {
   buildTaste,
@@ -536,34 +537,56 @@ export function StackScreen() {
   // Swiped through the ones outside the range: back to the normal deck by itself.
   const peeking = peek && beyondOpen.length > 0;
 
+  const show = useSyncExternalStore(subscribeDeckShow, deckShowSnapshot, () => "both" as DeckShow);
+  const openCounts = useMemo(() => {
+    let hiring = 0;
+    let places = 0;
+    let everHiring = 0;
+    for (const job of jobs) {
+      if (!job.localPlace) everHiring++;
+      if (seen.has(job.id)) continue;
+      if (job.localPlace) places++;
+      else hiring++;
+    }
+    return { hiring, places, everHiring };
+  }, [jobs, seen]);
+
   const ranked = useMemo(() => {
     if (!profile || !scoreFor) return [];
-    const open = (peeking ? beyond : jobs).filter((job) => !seen.has(job.id));
-    if (taste) {
-      // Stable input order so ties keep the server's order (fresh ads first).
-      return varied(
-        open.map((job) => {
-          const score = scoreFor(job);
-          // Real, fresh, complete ads rise; a "may be hiring" place only wins on fit.
-          return {
-            item: job,
-            score: score.total + feedBoost(job),
-            kind: score.kind,
-            group: job.localPlace ? null : companyKey(job.company),
-          };
-        }),
-      );
-    }
-    const likeCount = (job: Job) =>
-      job.tags.reduce((count, tag) => count + (likedTags.has(tag) ? 1 : 0), 0);
-    return [...open].sort((a, b) => {
-      const liked = likeCount(b) - likeCount(a);
-      if (liked) return liked;
-      const diff = scoreFor(b).total + feedBoost(b) - (scoreFor(a).total + feedBoost(a));
-      if (diff) return diff;
-      return a.id < b.id ? -1 : 1;
-    });
-  }, [jobs, beyond, peeking, seen, profile, likedTags, taste, scoreFor]);
+    const open = (peeking ? beyond : jobs).filter(
+      (job) => !seen.has(job.id) && (show === "both" || !job.localPlace),
+    );
+    const order = (list: Job[]): Job[] => {
+      if (taste) {
+        // Stable input order so ties keep the server's order (fresh ads first).
+        return varied(
+          list.map((job) => {
+            const score = scoreFor(job);
+            return {
+              item: job,
+              score: score.total + feedBoost(job),
+              kind: score.kind,
+              group: job.localPlace ? null : companyKey(job.company),
+            };
+          }),
+        );
+      }
+      const likeCount = (job: Job) =>
+        job.tags.reduce((count, tag) => count + (likedTags.has(tag) ? 1 : 0), 0);
+      return [...list].sort((a, b) => {
+        const liked = likeCount(b) - likeCount(a);
+        if (liked) return liked;
+        const diff = scoreFor(b).total + feedBoost(b) - (scoreFor(a).total + feedBoost(a));
+        if (diff) return diff;
+        return a.id < b.id ? -1 : 1;
+      });
+    };
+    // Every real hiring post comes before any place that only might hire.
+    return [
+      ...order(open.filter((job) => !job.localPlace)),
+      ...order(open.filter((job) => job.localPlace)),
+    ];
+  }, [jobs, beyond, peeking, seen, profile, likedTags, taste, scoreFor, show]);
 
   // An undone card goes back on top, wherever the ranking would put it.
   const queue = useMemo(() => {
@@ -988,17 +1011,55 @@ export function StackScreen() {
               }}
             />
           ) : (
+          <>
+          <div
+            className="show-switch mx-auto mb-3 w-full max-w-md"
+            role="radiogroup"
+            aria-label="What to show"
+          >
+            {(
+              [
+                ["hiring", "Hiring now", openCounts.hiring],
+                ["both", "Both", openCounts.hiring + openCounts.places],
+              ] as const
+            ).map(([id, label, count]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={show === id}
+                className="show-switch-option"
+                onClick={() => {
+                  setPinnedId(null);
+                  setDeckShow(id);
+                }}
+              >
+                {show === id && (
+                  <motion.span
+                    layoutId="show-switch-pill"
+                    className="show-switch-pill"
+                    transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                  />
+                )}
+                <span className="relative">{label}</span>
+                <span className="show-switch-count relative">{count}</span>
+              </button>
+            ))}
+          </div>
           <div className="mx-auto mb-3 flex w-full max-w-md items-center justify-between gap-3 sm:mb-4">
             <p className="font-mono text-[0.78rem] uppercase tracking-[0.08em] text-[var(--muted)]">
-              {taste && (taste.signals.size > 0 || taste.learned.size > 0)
-                ? "Ranked for you"
-                : "Tell it what you like"}
+              {show === "both"
+                ? "Hiring posts first"
+                : taste && (taste.signals.size > 0 || taste.learned.size > 0)
+                  ? "Ranked for you"
+                  : "Only real hiring posts"}
             </p>
             <button type="button" className="tune-btn" onClick={() => setTuneOpen(true)}>
               <IconTune size={16} />
               Tune my deck
             </button>
           </div>
+          </>
           )}
           <SwipeDeck
             key={peeking ? "beyond" : "deck"}
@@ -1021,12 +1082,28 @@ export function StackScreen() {
             }}
             keyboard={tab === "swipe"}
             remaining={queue.length}
-            emptyTitle="That’s every job near you"
-            emptyBody="Places post new jobs all the time. Meanwhile, send an application to the ones you saved."
+            emptyTitle={
+              show === "hiring" && openCounts.places > 0
+                ? openCounts.everHiring === 0
+                  ? "No one near you is advertising right now"
+                  : "That’s every hiring post near you"
+                : "That’s every job near you"
+            }
+            emptyBody={
+              show === "hiring" && openCounts.places > 0
+                ? `${plural(openCounts.places, "nearby place")} could still be hiring without posting it. Switch to “Both” to see them.`
+                : "Places post new jobs all the time. Meanwhile, send an application to the ones you saved."
+            }
             emptyAction={
-              <Link href="/tracker" className="btn-primary">
-                See my saved jobs
-              </Link>
+              show === "hiring" && openCounts.places > 0 ? (
+                <button type="button" className="btn-primary" onClick={() => setDeckShow("both")}>
+                  Show places that may hire
+                </button>
+              ) : (
+                <Link href="/tracker" className="btn-primary">
+                  See my saved jobs
+                </Link>
+              )
             }
           />
         </>

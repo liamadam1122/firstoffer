@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { joobleConfigured } from "@/lib/sources/jooble";
 import { reedConfigured } from "@/lib/sources/reed";
+import { metaAdsConfigured } from "@/lib/sources/meta-ads";
 
 /**
  * Which job feeds are switched on. Yes/no only, never a key.
@@ -20,6 +21,7 @@ export function GET() {
       careerjet: on(process.env.CAREERJET_API_KEY),
       jooble: joobleConfigured(),
       reed: reedConfigured(),
+      metaAdLibrary: metaAdsConfigured(),
     },
   });
 }

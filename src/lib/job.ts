@@ -121,3 +121,11 @@ export function isFirstJobTitle(title: string, company = ""): boolean {
   if (NOT_TEEN_HOURS.test(title)) return false;
   return FLOOR_JOB.test(title) || FLOOR_JOB_INTL.test(title);
 }
+
+/** The first first-job role a piece of text names ("camarero", "Verkäufer"…), or null. */
+export function firstJobRole(text: string): string | null {
+  const hit = text.match(FLOOR_JOB) || text.match(FLOOR_JOB_INTL);
+  if (!hit) return null;
+  const word = hit[0].trim();
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+}

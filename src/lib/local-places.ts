@@ -70,7 +70,7 @@ async function searchKind(
   viewbox: string,
 ): Promise<{ hit: NominatimHit; kind: Kind }[]> {
   const url =
-    `https://nominatim.openstreetmap.org/search?format=json&limit=12&bounded=1` +
+    `https://nominatim.openstreetmap.org/search?format=json&limit=40&bounded=1` +
     `&viewbox=${encodeURIComponent(viewbox)}&${kind.query}`;
   try {
     const res = await fetchRetry(
@@ -95,6 +95,7 @@ async function loadFromNominatim(
   origin: Pin,
   maxKm: number,
   unit: DistanceUnit = "km",
+  max = MAX_PLACES,
 ): Promise<Job[]> {
   const radius = Math.min(Math.max(maxKm, 5), 100);
   const viewbox = viewboxFor(origin, radius);
@@ -160,13 +161,13 @@ async function loadFromNominatim(
 
   return jobs
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-    .slice(0, MAX_PLACES);
+    .slice(0, max);
 }
 
 /** Most places we return. Enough for a full deck, small enough to stay fast. */
 export const MAX_PLACES = 30;
 /** Subscribers: more places, every kind, ranked on the device. */
-export const MAX_PLACES_PAID = 60;
+export const MAX_PLACES_PAID = 160;
 /**
  * Overpass caps how many results it returns and doesn't sort them by distance,
  * so in a dense city a big radius could drop the closest places. A second,
@@ -347,28 +348,38 @@ async function loadFromOverpass(
   if (!keys.length) return [];
   const radiusKm = Math.min(Math.max(maxKm, 1), OVERPASS_MAX_KM);
   // OVERPASS_URL lets you point at another Overpass instance (or a mirror) if the main one is busy.
-  const endpoint = process.env.OVERPASS_URL || "https://overpass-api.de/api/interpreter";
-  const url = `${endpoint}?data=${encodeURIComponent(
-    overpassQuery(origin, radiusKm * 1000, keys),
-  )}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 13000);
-  let elements: OverpassElement[];
-  try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": UA, Accept: "application/json" },
-      signal: ctrl.signal,
-      next: { revalidate: 60 * 60 * 12 },
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { elements?: OverpassElement[] };
-    if (!Array.isArray(data.elements)) return null;
-    elements = data.elements;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+  // Public instances that allow app use (OSM wiki, 2026-12): private.coffee and
+  // VK Maps first; the main FOSSGIS server discourages apps, so it is the last try.
+  const endpoints = process.env.OVERPASS_URL
+    ? [process.env.OVERPASS_URL]
+    : [
+        "https://overpass.private.coffee/api/interpreter",
+        "https://maps.vk.com/osm/tools/overpass/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+      ];
+  const query = encodeURIComponent(overpassQuery(origin, radiusKm * 1000, keys));
+  let elements: OverpassElement[] | null = null;
+  for (const endpoint of endpoints) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const res = await fetch(`${endpoint}?data=${query}`, {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+        signal: ctrl.signal,
+        next: { revalidate: 60 * 60 * 12 },
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { elements?: OverpassElement[] };
+      if (!Array.isArray(data.elements)) continue;
+      elements = data.elements;
+      break;
+    } catch {
+      // Busy or down: next mirror.
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  if (!elements) return null;
 
   const seen = new Set<string>();
   const jobs: Job[] = [];
@@ -504,5 +515,5 @@ export async function loadLocalPlaces(
     : [...Object.keys(PLACE_KINDS), ...extraKindKeys(prefer)];
   const found = await loadFromOverpass(origin, maxKm, unit, keys);
   if (found && found.length) return pickPlaces(found, prefer, max);
-  return pickPlaces(await loadFromNominatim(origin, maxKm, unit), prefer, max);
+  return pickPlaces(await loadFromNominatim(origin, maxKm, unit, max), prefer, max);
 }
