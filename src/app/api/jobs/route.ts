@@ -6,6 +6,9 @@ import { resolveAccess } from "@/lib/paid-access";
 import { readCoordPair } from "@/lib/query-coords";
 import { readPreferParam } from "@/lib/taste";
 
+/** Many feeds plus the map in one request: give slow public servers room. */
+export const maxDuration = 60;
+
 /** Swipe search respects the account distance (up to paid max). Free still caps card count. */
 function clampDistance(
   distance: number | undefined,

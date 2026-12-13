@@ -349,35 +349,39 @@ async function loadFromOverpass(
   const radiusKm = Math.min(Math.max(maxKm, 1), OVERPASS_MAX_KM);
   // OVERPASS_URL lets you point at another Overpass instance (or a mirror) if the main one is busy.
   // Public instances that allow app use (OSM wiki, 2026-12): private.coffee and
-  // VK Maps first; the main FOSSGIS server discourages apps, so it is the last try.
+  // VK Maps. The main FOSSGIS server discourages app traffic, so it's left out
+  // unless OVERPASS_URL points at it.
   const endpoints = process.env.OVERPASS_URL
     ? [process.env.OVERPASS_URL]
     : [
         "https://overpass.private.coffee/api/interpreter",
         "https://maps.vk.com/osm/tools/overpass/api/interpreter",
-        "https://overpass-api.de/api/interpreter",
       ];
   const query = encodeURIComponent(overpassQuery(origin, radiusKm * 1000, keys));
+  // Ask every instance at once and take the first good answer (busy ones are
+  // slow, not wrong), so a busy server never adds its timeout to the wait.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 11000);
   let elements: OverpassElement[] | null = null;
-  for (const endpoint of endpoints) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
-    try {
-      const res = await fetch(`${endpoint}?data=${query}`, {
-        headers: { "User-Agent": UA, Accept: "application/json" },
-        signal: ctrl.signal,
-        next: { revalidate: 60 * 60 * 12 },
-      });
-      if (!res.ok) continue;
-      const data = (await res.json()) as { elements?: OverpassElement[] };
-      if (!Array.isArray(data.elements)) continue;
-      elements = data.elements;
-      break;
-    } catch {
-      // Busy or down: next mirror.
-    } finally {
-      clearTimeout(timer);
-    }
+  try {
+    elements = await Promise.any(
+      endpoints.map(async (endpoint) => {
+        const res = await fetch(`${endpoint}?data=${query}`, {
+          headers: { "User-Agent": UA, Accept: "application/json" },
+          signal: ctrl.signal,
+          next: { revalidate: 60 * 60 * 12 },
+        });
+        if (!res.ok) throw new Error(`overpass ${res.status}`);
+        const data = (await res.json()) as { elements?: OverpassElement[] };
+        if (!Array.isArray(data.elements)) throw new Error("overpass: no elements");
+        return data.elements;
+      }),
+    );
+  } catch {
+    elements = null;
+  } finally {
+    clearTimeout(timer);
+    ctrl.abort();
   }
   if (!elements) return null;
 
