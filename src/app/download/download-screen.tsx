@@ -7,12 +7,17 @@ import { IconDownload, IconExternal, IconPlusSquare, IconShare } from "@/compone
 import {
   APP_FILES,
   RELEASES_PAGE,
+  chromeIntentUrl,
+  detectInAppBrowser,
   detectPlatform,
+  iosBrowserName,
+  safariUrl,
   downloadUrl,
   fetchLatestRelease,
   formatSize,
   runningInstalled,
   type AppPlatform,
+  type InAppBrowser,
   type ReleaseInfo,
 } from "@/lib/app-downloads";
 import { canPromptInstall, promptInstall, subscribeInstallPrompt } from "@/lib/install-prompt";
@@ -31,8 +36,10 @@ const NAMES: Record<AppPlatform, string> = {
 
 type ReleaseState = { status: "loading" } | { status: "done"; release: ReleaseInfo | null };
 
-export function DownloadScreen() {
+/** `bio`: the short link from Instagram and other bios (/get). Same installs, a warmer hello. */
+export function DownloadScreen({ bio = false }: { bio?: boolean }) {
   const platform = useSyncExternalStore(noop, detectPlatform, () => null);
+  const inApp = useSyncExternalStore(noop, detectInAppBrowser, () => null);
   const installed = useSyncExternalStore(noop, runningInstalled, () => false);
   const canInstall = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall, () => false);
   const [release, setRelease] = useState<ReleaseState>({ status: "loading" });
@@ -50,14 +57,27 @@ export function DownloadScreen() {
   return (
     <AppShell>
       <section className="mx-auto w-full max-w-lg">
-        <p className="eyebrow">get the app</p>
+        <p className="eyebrow">{bio ? "firstoffer · free" : "get the app"}</p>
         <h1 className="page-title mt-2">
-          Keep it <em>one tap away.</em>
+          {bio ? (
+            <>
+              Your first job, <em>one tap away.</em>
+            </>
+          ) : (
+            <>
+              Keep it <em>one tap away.</em>
+            </>
+          )}
         </h1>
         <p className="page-lede mt-3">
-          Same deck, same saved jobs. It gets its own icon, opens full screen and
-          skips the browser bar.
+          {bio
+            ? "Swipe real jobs near you and send a short note in a minute. Free, no card. Install it below, it takes 20 seconds."
+            : "Same deck, same saved jobs. It gets its own icon, opens full screen and skips the browser bar."}
         </p>
+
+        {inApp && (platform === "ios" || platform === "android") && !installed && (
+          <LeaveInAppBrowser app={inApp} platform={platform} />
+        )}
 
         {installed && (
           <p className="notice mt-6" role="status">
@@ -87,9 +107,15 @@ export function DownloadScreen() {
             our GitHub releases
           </a>
           .{" "}
-          <Link href="/account" className="btn-text text-sm">
-            Back to account
-          </Link>
+          {bio ? (
+            <Link href="/" className="btn-text text-sm">
+              Or just use it in the browser
+            </Link>
+          ) : (
+            <Link href="/account" className="btn-text text-sm">
+              Back to account
+            </Link>
+          )}
         </p>
       </section>
     </AppShell>
@@ -132,24 +158,68 @@ function PlatformTicket({
 }
 
 function IosSteps() {
+  const browser = useSyncExternalStore(noop, iosBrowserName, () => null);
+  const notSafari = browser && browser !== "Safari";
   return (
     <>
       <ol className="app-steps">
         <li>
-          Open <b>firstoffer</b> in Safari.
+          {notSafari ? (
+            <>
+              In <b>{browser}</b>, tap <IconShare size={18} className="app-steps-icon" />{" "}
+              <b>Share</b> (top right or bottom).
+            </>
+          ) : (
+            <>
+              In <b>Safari</b>, tap <IconShare size={18} className="app-steps-icon" />{" "}
+              <b>Share</b>. On iOS 26, tap <b>•••</b> first.
+            </>
+          )}
         </li>
         <li>
-          Tap <IconShare size={18} className="app-steps-icon" /> <b>Share</b>.
+          Scroll and tap <IconPlusSquare size={18} className="app-steps-icon" />{" "}
+          <b>Add to Home Screen</b>.
         </li>
         <li>
-          Tap <IconPlusSquare size={18} className="app-steps-icon" /> <b>Add to Home Screen</b>,
-          then <b>Add</b>.
+          Keep <b>Open as Web App</b> on, then tap <b>Add</b>. firstoffer is on your Home Screen.
         </li>
       </ol>
       <p className="mt-3 text-sm text-[var(--muted)]">
-        No App Store needed. It updates by itself.
+        No App Store, no account needed. It opens full screen and updates by itself.
       </p>
     </>
+  );
+}
+
+const IN_APP_MENU: Record<InAppBrowser, string> = {
+  Instagram: "tap ••• (top right), then “Open in external browser”",
+  Threads: "tap ••• (top right), then “Open in browser”",
+  Facebook: "tap ••• (top right), then “Open in external browser”",
+  TikTok: "tap ••• (top right), then “Open in browser”",
+  Snapchat: "tap ••• (top right), then “Open in browser”",
+  LinkedIn: "tap ••• (top right), then “Open in browser”",
+  X: "tap the share icon, then “Open in browser”",
+};
+
+/**
+ * Inside Instagram (or TikTok, Facebook…) the page runs in their mini browser,
+ * where iPhones can't add to Home Screen. One tap hands it to Safari or Chrome.
+ */
+function LeaveInAppBrowser({ app, platform }: { app: InAppBrowser; platform: "ios" | "android" }) {
+  const here = typeof window === "undefined" ? "" : window.location.href.split("#")[0];
+  const href = here ? (platform === "ios" ? safariUrl(here) : chromeIntentUrl(here)) : "#";
+  const target = platform === "ios" ? "Safari" : "Chrome";
+  return (
+    <div className="leave-in-app mt-6" role="note">
+      <p className="font-semibold text-[var(--ink)]">
+        You’re in {app}’s built-in browser. Open this page in {target} to install.
+      </p>
+      <a className="btn-primary mt-3 w-full" href={href}>
+        <IconExternal size={18} />
+        Open in {target}
+      </a>
+      <p className="mt-3 text-sm text-[var(--muted)]">Didn’t open? In {app}, {IN_APP_MENU[app]}.</p>
+    </div>
   );
 }
 

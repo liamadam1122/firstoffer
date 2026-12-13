@@ -80,3 +80,47 @@ export async function fetchLatestRelease(signal?: AbortSignal): Promise<ReleaseI
 export function formatSize(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 }
+
+/** The short link for bios and posts. Opens the right install for the device. */
+export const GET_PATH = "/get";
+
+export type InAppBrowser = "Instagram" | "Facebook" | "TikTok" | "Snapchat" | "Threads" | "LinkedIn" | "X";
+
+/**
+ * Social apps open links in their own built-in browser. From there an iPhone
+ * can't "Add to Home Screen" and Android downloads often fail, so we spot it.
+ */
+export function detectInAppBrowser(): InAppBrowser | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent;
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/Barcelona/i.test(ua)) return "Threads";
+  if (/\bFBAN\/|\bFBAV\/|\bFB_IAB\/|FBIOS/i.test(ua)) return "Facebook";
+  if (/musical_ly|BytedanceWebview|TikTok|trill_/i.test(ua)) return "TikTok";
+  if (/Snapchat/i.test(ua)) return "Snapchat";
+  if (/LinkedInApp/i.test(ua)) return "LinkedIn";
+  if (/Twitter for|TwitterAndroid/i.test(ua)) return "X";
+  return null;
+}
+
+/** iOS opens this in Safari from any in-app browser (iOS 17+). */
+export function safariUrl(httpsUrl: string): string {
+  return httpsUrl.startsWith("https://") ? `x-safari-${httpsUrl}` : httpsUrl;
+}
+
+/** Android: hand the page to Chrome; falls back to the same page if Chrome is missing. */
+export function chromeIntentUrl(httpsUrl: string): string {
+  const u = new URL(httpsUrl);
+  return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(httpsUrl)};end`;
+}
+
+/** iPhone browsers other than Safari (Chrome, Firefox, Edge) can still add to Home Screen on iOS 16.4+. */
+export function iosBrowserName(): "Safari" | "Chrome" | "Firefox" | "Edge" | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent;
+  if (/CriOS/.test(ua)) return "Chrome";
+  if (/FxiOS/.test(ua)) return "Firefox";
+  if (/EdgiOS/.test(ua)) return "Edge";
+  if (/Safari/.test(ua)) return "Safari";
+  return null;
+}

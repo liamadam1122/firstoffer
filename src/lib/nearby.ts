@@ -24,7 +24,7 @@ export async function reverseGeocode(
   lng: number,
 ): Promise<{ city?: string; region?: string; countryCode?: string; label: string }> {
   try {
-    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`;
+    const url = `${process.env.REVERSE_GEOCODE_BASE || "https://api.bigdatacloud.net"}/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`;
     const res = await fetchRetry(
       url,
       {
@@ -99,7 +99,7 @@ function pickHit(bias: string, hits: GeoHit[]): Pin | null {
 
 async function fetchHits(query: string): Promise<GeoHit[]> {
   const url =
-    "https://geocoding-api.open-meteo.com/v1/search" +
+    `${process.env.GEOCODE_BASE || "https://geocoding-api.open-meteo.com"}/v1/search` +
     `?name=${encodeURIComponent(query)}&count=5&language=en&format=json`;
   const res = await fetchRetry(
     url,

@@ -11,10 +11,10 @@ import { SwipeDeck } from "@/components/SwipeDeck";
 import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
+import { companyKey, feedBoost, varied } from "@/lib/rank";
 import { cardScore } from "@/lib/score";
 import {
   buildTaste,
-  diversify,
   preferParam,
   preferredFacets,
   profileSignals,
@@ -541,11 +541,16 @@ export function StackScreen() {
     const open = (peeking ? beyond : jobs).filter((job) => !seen.has(job.id));
     if (taste) {
       // Stable input order so ties keep the server's order (fresh ads first).
-      return diversify(
+      return varied(
         open.map((job) => {
           const score = scoreFor(job);
-          // A real posting edges out a "may be hiring" place at the same fit.
-          return { item: job, score: score.total + (job.localPlace ? 0 : 6), kind: score.kind };
+          // Real, fresh, complete ads rise; a "may be hiring" place only wins on fit.
+          return {
+            item: job,
+            score: score.total + feedBoost(job),
+            kind: score.kind,
+            group: job.localPlace ? null : companyKey(job.company),
+          };
         }),
       );
     }
@@ -554,7 +559,7 @@ export function StackScreen() {
     return [...open].sort((a, b) => {
       const liked = likeCount(b) - likeCount(a);
       if (liked) return liked;
-      const diff = scoreFor(b).total - scoreFor(a).total;
+      const diff = scoreFor(b).total + feedBoost(b) - (scoreFor(a).total + feedBoost(a));
       if (diff) return diff;
       return a.id < b.id ? -1 : 1;
     });

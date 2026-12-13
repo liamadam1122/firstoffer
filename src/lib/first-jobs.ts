@@ -17,6 +17,11 @@ import { fetchRetry } from "@/lib/net";
 import { extractListItems, extractStatedPay, stripHtml } from "@/lib/pay";
 import { knownCity } from "@/lib/places";
 import { isHelpPosting } from "@/lib/score";
+import { adScore, companyKey, mergeDuplicates, varied } from "@/lib/rank";
+import { loadArbeitsagentur } from "@/lib/sources/arbeitsagentur";
+import { loadJobtech } from "@/lib/sources/jobtech";
+import { loadJooble } from "@/lib/sources/jooble";
+import { loadReed } from "@/lib/sources/reed";
 
 const GREENHOUSE_BOARDS = ["blankstreet"] as const;
 
@@ -314,9 +319,14 @@ function labelDistance(job: Job, unit: DistanceUnit): Job | null {
   if (typeof job.distanceKm !== "number" || !Number.isFinite(job.distanceKm)) {
     return null;
   }
-  // A city name pinned on the city center is not a measured trip — leave it out.
+  // An ad that only names your own town was pinned on the town center: that's not
+  // a measured trip, so the card says the town instead of a made-up distance.
+  // (These used to be dropped, which hid most aggregator ads in big cities.)
   const cityOnly = !/\d/.test(job.location);
-  if (cityOnly && job.distanceKm < 2) return null;
+  if (cityOnly && job.distanceKm < 2) {
+    const town = job.location.split(",")[0].trim();
+    return { ...job, travelLabel: town.length <= 18 ? `in ${town}` : "in town" };
+  }
   return { ...job, travelLabel: formatDistance(job.distanceKm, unit) };
 }
 
@@ -339,18 +349,6 @@ function inPerson(job: Job): boolean {
   if (/\bremote\b/i.test(job.title) || /\bremote\b/i.test(job.location)) return false;
   if (/\bonline\b/i.test(job.title)) return false;
   return !ONLINE_ONLY.test(`${job.title}\n${job.location}\n${job.snippet.slice(0, 500)}`);
-}
-
-function dedupe(jobs: Job[]): Job[] {
-  const seen = new Set<string>();
-  const out: Job[] = [];
-  for (const job of jobs) {
-    const key = `${job.company}|${job.title}`.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(job);
-  }
-  return out;
 }
 
 async function placeSaved(origin: Pin, maxKm: number): Promise<Job[]> {
@@ -437,7 +435,7 @@ export async function loadFirstJobs(opts: {
     typeof opts.beyondKm === "number" && opts.beyondKm > 0 ? Math.min(opts.beyondKm, 20) : 0;
   // Ads are searched a little wider; places stay inside their distance.
   const searchKm = maxKm + beyondKm;
-  const [gh, coolblue, help, saved, adzuna, careerjet] = await Promise.all([
+  const [gh, coolblue, help, saved, adzuna, careerjet, ba, jobtech, jooble, reed] = await Promise.all([
     loadGreenhouse(origin, searchKm),
     loadCoolblue(origin, searchKm),
     loadHelpPosts({ origin, maxKm: searchKm, countryCode, place }),
@@ -451,14 +449,22 @@ export async function loadFirstJobs(opts: {
       client: opts.client,
       limit: opts.everything ? 150 : 60,
     }),
+    loadArbeitsagentur({ origin, maxKm: searchKm, place, countryCode }),
+    loadJobtech({ origin, maxKm: searchKm, countryCode }),
+    loadJooble({ origin, maxKm: searchKm, place, countryCode }),
+    loadReed({ origin, maxKm: searchKm, place, countryCode }),
   ]);
   if (gh.length) sources.push("Greenhouse");
   if (coolblue.length) sources.push("SmartRecruiters");
   if (help.length) sources.push("Craigslist");
   if (adzuna.length) sources.push("Adzuna");
   if (careerjet.length) sources.push("Careerjet");
+  if (ba.length) sources.push("Arbeitsagentur");
+  if (jobtech.length) sources.push("Platsbanken");
+  if (jooble.length) sources.push("Jooble");
+  if (reed.length) sources.push("Reed");
 
-  const live = [...gh, ...coolblue, ...help, ...adzuna, ...careerjet];
+  const live = [...gh, ...coolblue, ...help, ...ba, ...jobtech, ...reed, ...adzuna, ...careerjet, ...jooble];
   const savedById = new Map(saved.map((job) => [job.id, job]));
   const filled = live.map((job) => {
     const prior = savedById.get(job.id);
@@ -474,7 +480,8 @@ export async function loadFirstJobs(opts: {
     };
   });
   const liveIds = new Set(filled.map((job) => job.id));
-  const found = dedupe([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
+  // The same job on two boards becomes one card (the richest copy).
+  const found = mergeDuplicates([...filled, ...saved.filter((job) => !liveIds.has(job.id))])
     .filter(inPerson)
     .filter(fresh)
     .filter((job) => isFirstJobTitle(job.title, job.company))
@@ -508,12 +515,15 @@ export async function loadFirstJobs(opts: {
   const localExtra = local
     .filter((job) => !postedIds.has(job.id))
     .slice(0, opts.everything ? undefined : Math.max(0, PLACES_TARGET - posted.length) + 10);
-  // Real postings first: this week's ads nearest first, then older ones; then places.
-  const thisWeek = (job: Job) => ageDays(job) <= 7;
-  const postedOrder = [
-    ...posted.filter(thisWeek).sort(byDistance),
-    ...posted.filter((job) => !thisWeek(job)).sort(byDistance),
-  ];
+  // Real postings first, best first: near, fresh and complete, with no run of
+  // one employer. Then the places from the map.
+  const postedOrder = varied(
+    posted.map((job) => ({
+      item: job,
+      score: adScore(job, maxKm),
+      group: companyKey(job.company),
+    })),
+  );
   const jobs = [...postedOrder, ...localExtra.sort(byDistance)].slice(
     0,
     opts.everything ? 240 : 40,
