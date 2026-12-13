@@ -748,7 +748,7 @@ kbd,
   margin: 0;
   padding: 0;
   list-style: none;
-  width: max-content;
+  width: auto;
   max-width: 100%;
   color: var(--ink);
   font-size: 0.92rem;
@@ -2220,4 +2220,51 @@ kbd,
   background: var(--panel);
   padding: 1rem 1.1rem 1.1rem;
   box-shadow: 0 3px 0 var(--ink);
+}
+
+/* Deck filter: only real hiring posts, or those plus places that may hire. */
+.show-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.show-switch-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.6rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.1;
+  isolation: isolate;
+}
+.show-switch-option[aria-checked="true"] {
+  color: var(--paper, #f3efe6);
+}
+.show-switch-option:focus-visible {
+  outline: 2.5px solid var(--pop-deep);
+  outline-offset: 2px;
+}
+.show-switch-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.show-switch-count {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.75;
 }

@@ -9,7 +9,16 @@ import { statedWage } from "@/lib/pay";
 import { geocodePlace, haversineKm, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
 
-const QUERIES = ["barista", "server", "cashier", "supermarket", "grocery", "crew member"];
+const QUERIES = [
+  "help wanted",
+  "now hiring",
+  "barista",
+  "server",
+  "cashier",
+  "supermarket",
+  "grocery",
+  "crew member",
+];
 
 type ClData = {
   items?: unknown[];
@@ -195,5 +204,5 @@ export async function loadHelpPosts(opts: {
     .filter((job): job is Job => Boolean(job))
     .filter((job) => typeof job.distanceKm === "number" && Number.isFinite(job.distanceKm))
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
-    .slice(0, 8);
+    .slice(0, 40);
 }

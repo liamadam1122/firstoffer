@@ -23,15 +23,32 @@ Check what's switched on: `https://firstoffer.vercel.app/api/sources` (yes/no on
 | Careerjet | Europe and the Americas (30+ countries) | careerjet.com/partners (free) | `CAREERJET_API_KEY` |
 | Jooble | Europe and the Americas | jooble.org/api/about, one key per country site (es.jooble.org, uk.jooble.org…) | `JOOBLE_API_KEYS="es:KEY,gb:KEY,us:KEY"` (or `JOOBLE_API_KEY` for all) |
 | Reed | UK | reed.co.uk/developers/jobseeker | `REED_API_KEY` |
+| Meta Ad Library ("we're hiring" ads on Instagram and Facebook) | EU + UK | see below | `META_AD_LIBRARY_TOKEN` |
 
 Spain, the UK and the US get real job ads only once at least one of these keys is set.
 
-## Why not Instagram, Facebook or X?
+## Instagram and Facebook hiring ads (Meta Ad Library)
 
-Their terms forbid scraping, and none of them has a public API to search posts by
-place: Meta shut down Facebook Jobs, Instagram's hashtag search needs Meta app review
-and has no location, and X search is a paid API. Most real "we're hiring" posts from
-shops also land on the boards above.
+Under the EU Digital Services Act, Meta publishes every ad shown in the EU in its
+Ad Library and lets you search it by words and country through an official API.
+We search phrases like "estamos contratando" / "we're hiring" in your country,
+keep ads that name a first job (camarero, cashier…) and target your city, and link
+each card to Meta's public Ad Library page for that ad. Ads aimed at a whole
+country are skipped (not "near you").
+
+Setup (once, by the account owner):
+1. Confirm your identity at facebook.com/ID (government ID; can take a few days).
+2. developers.facebook.com → My Apps → Create app (any type).
+3. Graph API Explorer → pick the app → Generate Access Token. Then open the Access
+   Token Debugger and press "Extend Access Token" (lasts ~60 days).
+4. Vercel → Environment Variables → `META_AD_LIBRARY_TOKEN` = that token → redeploy.
+5. Every ~60 days, repeat step 3 and paste the new token.
+
+## Why not scrape Instagram, Facebook or X posts?
+
+Their terms forbid scraping, and none of them has a public API to search normal
+posts by place (X search is a paid API with no place filter). Paid ads are the
+exception above, because Meta is required to publish them.
 
 ## How the deck is ordered
 

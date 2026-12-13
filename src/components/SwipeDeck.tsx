@@ -538,9 +538,16 @@ export function JobCardStatic({
         {score && total != null && (
           <div>
             <div className="flex items-center gap-3">
-              <p className="score-num text-[1.15rem]" data-score={total}>
-                {total}/10
-              </p>
+              {job.localPlace ? (
+                <p className="font-mono text-[0.78rem] font-semibold uppercase leading-tight tracking-[0.06em] text-[var(--ink-soft)]">
+                  Fit {total}/10
+                  <span className="block text-[var(--muted)]">hiring: unknown</span>
+                </p>
+              ) : (
+                <p className="score-num text-[1.15rem]" data-score={total}>
+                  {total}/10
+                </p>
+              )}
               <ScoreMeter value={total} />
               <button
                 type="button"
@@ -566,8 +573,23 @@ export function JobCardStatic({
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <li className="pt-2">Fits what you like: {outOfTen(score.fit)}/10</li>
-                  <li>Pay: {score.pay == null ? "not listed" : `${outOfTen(score.pay)}/10`}</li>
+                  {job.localPlace && (
+                    <li className="pt-2">
+                      Hiring: unknown. We found no job ad or hiring post from them, so this
+                      number is not a chance of getting hired.
+                    </li>
+                  )}
+                  <li className={job.localPlace ? "" : "pt-2"}>
+                    Fits what you like: {outOfTen(score.fit)}/10
+                  </li>
+                  <li>
+                    Pay:{" "}
+                    {score.pay == null
+                      ? job.localPlace
+                        ? "unknown"
+                        : "not listed"
+                      : `${outOfTen(score.pay)}/10`}
+                  </li>
                   <li>
                     Distance: {score.distance == null ? "unknown" : `${outOfTen(score.distance)}/10`}
                   </li>

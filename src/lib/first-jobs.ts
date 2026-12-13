@@ -22,8 +22,9 @@ import { loadArbeitsagentur } from "@/lib/sources/arbeitsagentur";
 import { loadJobtech } from "@/lib/sources/jobtech";
 import { loadJooble } from "@/lib/sources/jooble";
 import { loadReed } from "@/lib/sources/reed";
+import { loadMetaAds } from "@/lib/sources/meta-ads";
 
-const GREENHOUSE_BOARDS = ["blankstreet"] as const;
+const GREENHOUSE_BOARDS = ["blankstreet", "sweetgreen", "lush", "everlane"] as const;
 
 export type JobsPayload = {
   jobs: Job[];
@@ -435,7 +436,7 @@ export async function loadFirstJobs(opts: {
     typeof opts.beyondKm === "number" && opts.beyondKm > 0 ? Math.min(opts.beyondKm, 20) : 0;
   // Ads are searched a little wider; places stay inside their distance.
   const searchKm = maxKm + beyondKm;
-  const [gh, coolblue, help, saved, adzuna, careerjet, ba, jobtech, jooble, reed] = await Promise.all([
+  const [gh, coolblue, help, saved, adzuna, careerjet, ba, jobtech, jooble, reed, meta] = await Promise.all([
     loadGreenhouse(origin, searchKm),
     loadCoolblue(origin, searchKm),
     loadHelpPosts({ origin, maxKm: searchKm, countryCode, place }),
@@ -453,6 +454,7 @@ export async function loadFirstJobs(opts: {
     loadJobtech({ origin, maxKm: searchKm, countryCode }),
     loadJooble({ origin, maxKm: searchKm, place, countryCode }),
     loadReed({ origin, maxKm: searchKm, place, countryCode }),
+    loadMetaAds({ origin, maxKm: searchKm, countryCode }),
   ]);
   if (gh.length) sources.push("Greenhouse");
   if (coolblue.length) sources.push("SmartRecruiters");
@@ -463,8 +465,9 @@ export async function loadFirstJobs(opts: {
   if (jobtech.length) sources.push("Platsbanken");
   if (jooble.length) sources.push("Jooble");
   if (reed.length) sources.push("Reed");
+  if (meta.length) sources.push("Meta Ad Library");
 
-  const live = [...gh, ...coolblue, ...help, ...ba, ...jobtech, ...reed, ...adzuna, ...careerjet, ...jooble];
+  const live = [...gh, ...coolblue, ...help, ...ba, ...jobtech, ...reed, ...meta, ...adzuna, ...careerjet, ...jooble];
   const savedById = new Map(saved.map((job) => [job.id, job]));
   const filled = live.map((job) => {
     const prior = savedById.get(job.id);
@@ -526,7 +529,7 @@ export async function loadFirstJobs(opts: {
   );
   const jobs = [...postedOrder, ...localExtra.sort(byDistance)].slice(
     0,
-    opts.everything ? 240 : 40,
+    opts.everything ? 400 : 40,
   );
 
   if (!jobs.length) {
