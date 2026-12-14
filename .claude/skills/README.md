@@ -27,3 +27,10 @@ Claude Code asks once before using these.
 - **context7** (Upstash): current docs for the exact library versions we use
   (Motion, Firebase, Stripe, Tauri, Capacitor). No key needed. Cloud sessions need
   `mcp.context7.com` allowed in the environment's network settings.
+
+## Writing
+
+| Skill | Use it for | Source |
+| --- | --- | --- |
+| humanizer | Making app copy, captions and release notes read like a person, not an AI | blader/humanizer @ a7d8ee0 (MIT, LICENSE.txt inside) |
+| story-loop | Scripts and captions for Reels and promo videos: stakes, big question, head fake, re-hook | Written for firstoffer from a storytelling Reel liam sent (2026-12-14) |
