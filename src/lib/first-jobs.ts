@@ -361,6 +361,28 @@ async function placeSaved(origin: Pin, maxKm: number): Promise<Job[]> {
   return placed.filter(defined);
 }
 
+/**
+ * One slow feed must never hold the whole deck: each gets a deadline and counts
+ * as empty if it misses it. Timings go to the server log to find slow feeds.
+ */
+async function inTime<T>(name: string, work: Promise<T>, ms: number, empty: T): Promise<T> {
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`[jobs] ${name} missed its ${ms} ms deadline`);
+      resolve(empty);
+    }, ms);
+  });
+  try {
+    return await Promise.race([work.catch(() => empty), late]);
+  } finally {
+    clearTimeout(timer);
+    const took = Date.now() - started;
+    if (took > 4000) console.info(`[jobs] ${name} took ${took} ms`);
+  }
+}
+
 /** Top the deck up with nearby places until it holds at least this many cards. */
 const PLACES_TARGET = 20;
 
@@ -436,25 +458,46 @@ export async function loadFirstJobs(opts: {
     typeof opts.beyondKm === "number" && opts.beyondKm > 0 ? Math.min(opts.beyondKm, 20) : 0;
   // Ads are searched a little wider; places stay inside their distance.
   const searchKm = maxKm + beyondKm;
+  const FEED_MS = 16000;
+  const none: Job[] = [];
+  const loadPlaces = () =>
+    inTime(
+      "places",
+      loadLocalPlaces(origin, maxKm, unit, opts.prefer ?? [], Boolean(opts.everything)),
+      22000,
+      none,
+    );
+  // Everyone gets places now, so start the map lookup alongside the job feeds.
+  const earlyPlaces = opts.everything ? loadPlaces() : null;
   const [gh, coolblue, help, saved, adzuna, careerjet, ba, jobtech, jooble, reed, meta] = await Promise.all([
-    loadGreenhouse(origin, searchKm),
-    loadCoolblue(origin, searchKm),
-    loadHelpPosts({ origin, maxKm: searchKm, countryCode, place }),
-    placeSaved(origin, searchKm),
-    loadAdzuna({ origin, maxKm: searchKm, place, countryCode, pages: opts.everything ? 2 : 1 }),
-    loadCareerjet({
-      origin,
-      maxKm: searchKm,
-      place,
-      countryCode,
-      client: opts.client,
-      limit: opts.everything ? 150 : 60,
-    }),
-    loadArbeitsagentur({ origin, maxKm: searchKm, place, countryCode }),
-    loadJobtech({ origin, maxKm: searchKm, countryCode }),
-    loadJooble({ origin, maxKm: searchKm, place, countryCode }),
-    loadReed({ origin, maxKm: searchKm, place, countryCode }),
-    loadMetaAds({ origin, maxKm: searchKm, countryCode }),
+    inTime("greenhouse", loadGreenhouse(origin, searchKm), FEED_MS, none),
+    inTime("smartrecruiters", loadCoolblue(origin, searchKm), FEED_MS, none),
+    inTime("craigslist", loadHelpPosts({ origin, maxKm: searchKm, countryCode, place }), FEED_MS, none),
+    inTime("saved", placeSaved(origin, searchKm), FEED_MS, none),
+    inTime(
+      "adzuna",
+      loadAdzuna({ origin, maxKm: searchKm, place, countryCode, pages: opts.everything ? 2 : 1 }),
+      FEED_MS,
+      none,
+    ),
+    inTime(
+      "careerjet",
+      loadCareerjet({
+        origin,
+        maxKm: searchKm,
+        place,
+        countryCode,
+        client: opts.client,
+        limit: opts.everything ? 150 : 60,
+      }),
+      FEED_MS,
+      none,
+    ),
+    inTime("arbeitsagentur", loadArbeitsagentur({ origin, maxKm: searchKm, place, countryCode }), FEED_MS, none),
+    inTime("jobtech", loadJobtech({ origin, maxKm: searchKm, countryCode }), FEED_MS, none),
+    inTime("jooble", loadJooble({ origin, maxKm: searchKm, place, countryCode }), FEED_MS, none),
+    inTime("reed", loadReed({ origin, maxKm: searchKm, place, countryCode }), FEED_MS, none),
+    inTime("meta", loadMetaAds({ origin, maxKm: searchKm, countryCode }), FEED_MS, none),
   ]);
   if (gh.length) sources.push("Greenhouse");
   if (coolblue.length) sources.push("SmartRecruiters");
@@ -508,7 +551,7 @@ export async function loadFirstJobs(opts: {
   // and shops around them from OpenStreetMap, labeled as places that may hire.
   const local =
     opts.everything || posted.length < PLACES_TARGET
-      ? await loadLocalPlaces(origin, maxKm, unit, opts.prefer ?? [], Boolean(opts.everything))
+      ? await (earlyPlaces ?? loadPlaces())
       : [];
   if (local.length) sources.push("OpenStreetMap");
 
