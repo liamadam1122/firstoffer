@@ -34,3 +34,14 @@ Claude Code asks once before using these.
 | --- | --- | --- |
 | humanizer | Making app copy, captions and release notes read like a person, not an AI | blader/humanizer @ a7d8ee0 (MIT, LICENSE.txt inside) |
 | story-loop | Scripts and captions for Reels and promo videos: stakes, big question, head fake, re-hook | Written for firstoffer from a storytelling Reel liam sent (2026-12-14) |
+
+## 3D (`sculta` in `.mcp.json`)
+
+- **sculta** (wrong-nebula/sculta, GPL-3.0, pinned to npm `sculta-3d@0.4.7`): a tiny 3D modelling
+  engine for AI. Claude writes a short shape script and gets back a watertight model plus a preview
+  image. Exports `.glb` (web, Three.js, Remotion), `.stl`/`.3mf` (3D printing), `.step`, `.svg` blueprints.
+  Checked on 2026-12-14: no install scripts, no dependencies, the engine is a WebAssembly file with no
+  network or file access of its own, and the server makes no network calls. `--root .` limits reads and
+  writes to the project folder (tested: a write to /tmp was refused). The GPL covers the tool,
+  not the models you make with it. Only 1 week old when added, so keep the version pinned and
+  re-check before bumping.
