@@ -11,6 +11,7 @@
     "app:desktop": "tauri build"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "firebase": "^13.5.0",
     "framer-motion": "^14.14.0",
     "jose": "^6.3.1",
