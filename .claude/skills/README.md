@@ -1,0 +1,29 @@
+# Claude Code skills for firstoffer
+
+Claude loads only each skill's one-line description at startup and reads the
+full file when a task matches, so these cost little until they're used.
+Copied as plain files (no scripts, hooks or downloads) and checked on 2026-12-14.
+
+| Skill | Use it for | Source |
+| --- | --- | --- |
+| frontend-design | New screens or a redesign that shouldn't look templated | anthropics/skills @ c82f95b (Apache-2.0, LICENSE.txt inside) |
+| animate, choreograph, gestures, interrupt-ui | Building motion: swipe deck, sheets, staggered entrances, drag that tracks the finger | emilkowalski/skills @ 8660ace (MIT) |
+| review-animations, improve-animations, find-animation-opportunities, animation-performance | Auditing motion, finding jank and dead spots | emilkowalski/skills |
+| emil-design-eng, apple-design, mobile-native | Polish, press states, making the web app feel native on a phone | emilkowalski/skills |
+| fix-layout-shift, break-ui, prototype, learn-taste | Layout jumps, worst-case data, several UI variants side by side, saving design corrections as rules | emilkowalski/skills |
+| vercel-react-best-practices, vercel-react-view-transitions, web-design-guidelines | Next.js/React performance, page transitions, UI/accessibility audit | vercel-labs/agent-skills @ 18e8440 (MIT) |
+
+Emil Kowalski's MIT license: `LICENSE-emilkowalski-MIT.txt`.
+
+To update: re-copy the skill folders from the upstream repos and bump the commits above.
+
+## MCP servers (`.mcp.json`)
+
+Claude Code asks once before using these.
+
+- **chrome-devtools** (Google's official server, pinned to 1.16.0): lets Claude open the app in
+  Chrome, take screenshots, read the console and network, and record performance traces to
+  find dropped animation frames. Runs with `--isolated` (never touches your own Chrome profile) and with Google's usage statistics off.
+- **context7** (Upstash): current docs for the exact library versions we use
+  (Motion, Firebase, Stripe, Tauri, Capacitor). No key needed. Cloud sessions need
+  `mcp.context7.com` allowed in the environment's network settings.
