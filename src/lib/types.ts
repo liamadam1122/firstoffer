@@ -1,3 +1,4 @@
+import type { Channel } from "@/lib/contact";
 import type { Job } from "@/lib/job";
 import type { Facet, Lang } from "@/lib/taste";
 
@@ -116,6 +117,12 @@ export type WantedEmail = {
   foundOn?: string;
   /** Set only after their mail server accepts the letter. */
   sentAt?: string;
+  /** How it goes out. Email when absent (older drafts). */
+  channel?: Channel;
+  /** Their public phone, international form, for WhatsApp or SMS. */
+  phone?: string;
+  /** The short version for WhatsApp or SMS. */
+  message?: string;
 };
 
 export type BillingState = {

@@ -252,6 +252,21 @@ function asSentAt(value: unknown): string | undefined {
   return value.slice(0, 40);
 }
 
+/** Channel, phone and short message of a draft, kept only when well formed. */
+function messageFields(entry: Partial<WantedEmail>): Partial<WantedEmail> {
+  const out: Partial<WantedEmail> = {};
+  if (entry.channel === "email" || entry.channel === "whatsapp" || entry.channel === "sms") {
+    out.channel = entry.channel;
+  }
+  if (typeof entry.phone === "string" && /^\+[1-9]\d{7,14}$/.test(entry.phone)) {
+    out.phone = entry.phone;
+  }
+  if (typeof entry.message === "string" && entry.message) {
+    out.message = entry.message.slice(0, 4000);
+  }
+  return out;
+}
+
 function sanitizeWanted(value: unknown): WantedEmail[] {
   if (!Array.isArray(value)) return [];
   const emails: WantedEmail[] = [];
@@ -266,6 +281,7 @@ function sanitizeWanted(value: unknown): WantedEmail[] {
       body: asString(entry.body).slice(0, 8000),
       foundOn: asFoundOn(entry.foundOn),
       sentAt: asSentAt(entry.sentAt),
+      ...messageFields(entry),
     });
   }
   return emails;
@@ -556,6 +572,7 @@ export function saveWantedEmail(entry: WantedEmail, job?: Job) {
       body: asString(entry.body).slice(0, 8000),
       foundOn: asFoundOn(entry.foundOn),
       sentAt: asSentAt(entry.sentAt),
+      ...messageFields(entry),
     };
     return {
       ...latest,

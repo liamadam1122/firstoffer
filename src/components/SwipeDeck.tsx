@@ -13,6 +13,7 @@ import { isNew } from "@/lib/rank";
 import { fallbackUrl, lookupParams, type MapsTarget } from "@/lib/maps-link";
 import { outOfTen, type CardScore } from "@/lib/score";
 import {
+  IconChat,
   IconClock,
   IconExternal,
   IconHeart,
@@ -516,6 +517,18 @@ export function JobCardStatic({
               <span className="pay-stamp break-anywhere">{job.payBand}</span>
             </p>
           ) : null}
+          {job.contact?.email || job.contact?.phone ? (
+            <p className="inline-flex items-center gap-2 text-[0.92rem] font-semibold leading-snug text-[var(--ink)]">
+              {job.contact.email ? (
+                <IconMail size={18} className="shrink-0 text-[var(--muted)]" />
+              ) : (
+                <IconChat size={18} className="shrink-0 text-[var(--muted)]" />
+              )}
+              {job.contact.email
+                ? "Email listed: apply straight from the app"
+                : "Phone listed: message them from the app"}
+            </p>
+          ) : null}
           {job.effort && (
             <p className="break-anywhere inline-flex items-start gap-2 text-[0.98rem] font-semibold leading-snug text-[var(--ink)]">
               <IconClock size={18} className="mt-0.5 shrink-0 text-[var(--muted)]" />
@@ -610,8 +623,17 @@ export function JobCardStatic({
                 onWant();
               }}
             >
-              <IconMail size={18} />
-              {wanted ? "Open your email" : "Write my application"}
+              {job.contact?.phone && !job.contact.email ? (
+                <>
+                  <IconChat size={18} />
+                  {wanted ? "Open your message" : "Write my message"}
+                </>
+              ) : (
+                <>
+                  <IconMail size={18} />
+                  {wanted ? "Open your email" : "Write my application"}
+                </>
+              )}
             </button>
           )}
         </div>

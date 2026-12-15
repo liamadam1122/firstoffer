@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppShell } from "@/components/AppShell";
-import { IconArrowRight, IconLock, IconMail, IconTune } from "@/components/Icons";
+import { IconArrowRight, IconChat, IconLock, IconMail, IconTune } from "@/components/Icons";
 import { Paywall } from "@/components/Paywall";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { serverNowISO } from "@/lib/clock";
 import type { Job } from "@/lib/job";
 import { fetchRetry } from "@/lib/net";
 import { companyKey, feedBoost, varied } from "@/lib/rank";
+import { bestChannel, canReach, gmailHref, smsHref, telHref, whatsappHref, type Channel } from "@/lib/contact";
 import { deckShowSnapshot, setDeckShow, subscribeDeckShow, type DeckShow } from "@/lib/deck-show";
 import { cardScore } from "@/lib/score";
 import {
@@ -36,11 +37,13 @@ import {
 import { isEmail, tidyEmail } from "@/lib/email";
 import {
   LETTER_BLANKS,
+  MESSAGE_BLANKS,
   contactFromBody,
   mailtoHref,
   openBlanks,
   withEmailInBody,
   writeLetter,
+  writeMessage,
 } from "@/lib/letter";
 import {
   profileReady,
@@ -89,13 +92,41 @@ function emptyFields(profile: Profile): string[] {
 
 function writeEmail(profile: Profile, job: Job): WantedEmail {
   const letter = writeLetter(profile, job);
+  const contact = job.contact;
   return {
     jobId: job.id,
-    to: "",
+    to: contact?.email || "",
     subject: letter.subject,
     body: letter.body,
+    foundOn: contact?.email && /^https:/.test(job.sourceUrl) ? job.sourceUrl : undefined,
+    channel: bestChannel(contact),
+    phone: contact?.phone,
+    message: writeMessage(profile, job),
   };
 }
+
+/** A draft written before the job had contact details gets them now. */
+function withContact(draft: WantedEmail, profile: Profile, job: Job): WantedEmail {
+  const contact = job.contact;
+  let next = draft;
+  if (!next.message) next = { ...next, message: writeMessage(profile, job) };
+  if (!contact || next.sentAt) return next;
+  if (contact.email && !next.to) next = { ...next, to: contact.email };
+  if (contact.phone && !next.phone) next = { ...next, phone: contact.phone };
+  if (!next.channel) next = { ...next, channel: bestChannel(contact) };
+  return next;
+}
+
+function isApple(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+}
+
+const CHANNELS: { id: Channel; label: string }[] = [
+  { id: "email", label: "Email" },
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "sms", label: "SMS" },
+];
 
 function EmailForm({
   draft,
@@ -103,6 +134,7 @@ function EmailForm({
   looking,
   sending,
   note,
+  contactFrom,
   onChange,
   onFromEmail,
   onSend,
@@ -110,6 +142,7 @@ function EmailForm({
 }: {
   draft: WantedEmail | null;
   profile: Profile | null;
+  contactFrom?: "posting" | "map";
   looking: boolean;
   sending: boolean;
   note: string | null;
@@ -123,7 +156,6 @@ function EmailForm({
     setFromEmail(profile?.email || "");
   }, [profile?.email]);
   const missing = profile ? emptyFields(profile) : [];
-  const blanks = draft ? openBlanks(draft.body) : [];
 
   if (!draft) {
     return (
@@ -143,8 +175,13 @@ function EmailForm({
     );
   }
 
-  const totalBlanks = LETTER_BLANKS.length;
-  const filled = LETTER_BLANKS.filter((blank) => !draft.body.includes(blank.token)).length;
+  const channel: Channel = draft.channel ?? "email";
+  const byPhone = channel !== "email" && Boolean(draft.phone);
+  const text = byPhone ? (draft.message ?? "") : draft.body;
+  const guide = byPhone ? MESSAGE_BLANKS : LETTER_BLANKS;
+  const openNow = openBlanks(text);
+  const totalBlanks = guide.length;
+  const filled = guide.filter((blank) => !text.includes(blank.token)).length;
 
   return (
     <form
@@ -153,10 +190,40 @@ function EmailForm({
     >
       <div>
         <p className="page-lede">
+          {byPhone
+            ? "They list a phone number, so this goes straight to them as a message. "
+            : draft.to && contactFrom
+              ? "They list an email, so this goes straight to them. "
+              : ""}
           We only kept the experience that fits this job. Fill in each{" "}
-          <span className="blank-mark">[bracket]</span>, then send it from your own email.
+          <span className="blank-mark">[bracket]</span>, then send it from your own{" "}
+          {byPhone ? "phone" : "email"}.
         </p>
       </div>
+
+      {draft.phone && (
+        <div className="show-switch w-full" role="radiogroup" aria-label="Send it by">
+          {CHANNELS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={channel === id}
+              className="show-switch-option"
+              onClick={() => onChange({ ...draft, channel: id, sentAt: undefined })}
+            >
+              {channel === id && (
+                <motion.span
+                  layoutId="send-by-pill"
+                  className="show-switch-pill"
+                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                />
+              )}
+              <span className="relative">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {missing.length > 0 && (
         <p className="notice">
@@ -182,8 +249,8 @@ function EmailForm({
           />
         </div>
         <ul className="mt-3 space-y-2.5">
-          {LETTER_BLANKS.map((blank) => {
-            const open = draft.body.includes(blank.token);
+          {guide.map((blank) => {
+            const open = text.includes(blank.token);
             return (
               <li key={blank.token} className="text-sm leading-snug text-[var(--ink-soft)]">
                 <span className={open ? "blank-mark" : "blank-done"}>
@@ -196,10 +263,50 @@ function EmailForm({
             );
           })}
         </ul>
-        {blanks.length > 0 && (
-          <p className="mt-3 text-sm text-[var(--muted)]">Still open: {blanks.join(", ")}.</p>
+        {openNow.length > 0 && (
+          <p className="mt-3 text-sm text-[var(--muted)]">Still open: {openNow.join(", ")}.</p>
         )}
       </div>
+
+      {byPhone && draft.phone ? (
+        <>
+          <div>
+            <p className="field-label">To</p>
+            <p className="mt-2 font-mono text-base font-semibold text-[var(--ink)]">
+              {draft.phone}
+            </p>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              {contactFrom === "posting" ? "From the job ad" : "From their public map listing"}.{" "}
+              {channel === "whatsapp"
+                ? "If WhatsApp says the number isn’t on WhatsApp, switch to SMS or "
+                : "Prefer talking? "}
+              <a href={telHref(draft.phone)} className="underline underline-offset-2">
+                call them
+              </a>
+              .
+            </p>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="message-body">
+              Message
+            </label>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Shorter than the email, so it reads well on a phone. Swap each{" "}
+              <span className="blank-mark">[bracket]</span> for your own words.
+            </p>
+            <textarea
+              id="message-body"
+              className="field mt-2 min-h-64 font-[450]"
+              style={{ height: emailBoxHeight(text) }}
+              value={text}
+              onChange={(event) =>
+                onChange({ ...draft, message: event.target.value, sentAt: undefined })
+              }
+            />
+          </div>
+        </>
+      ) : (
+        <>
 
       <div>
         <label className="field-label" htmlFor="email-from">
@@ -256,7 +363,11 @@ function EmailForm({
               rel="noopener noreferrer"
               className="underline underline-offset-2"
             >
-              their website
+              {contactFrom === "map"
+                ? "their map listing"
+                : contactFrom === "posting"
+                  ? "the job ad"
+                  : "their website"}
             </a>
             .
           </p>
@@ -294,6 +405,8 @@ function EmailForm({
           }
         />
       </div>
+        </>
+      )}
       {note && (
         <p className="notice" role="status">
           {note}
@@ -307,15 +420,37 @@ function EmailForm({
           onClick={onSend}
         >
           {sending ? (
-            "Opening your email…"
+            byPhone ? "Opening…" : "Opening your email…"
+          ) : byPhone ? (
+            <>
+              <IconChat size={18} />
+              {channel === "whatsapp"
+                ? draft.sentAt
+                  ? "Open in WhatsApp again"
+                  : "Send on WhatsApp"
+                : draft.sentAt
+                  ? "Open in Messages again"
+                  : "Send as a text"}
+              <IconArrowRight size={18} className="btn-arrow" />
+            </>
           ) : (
             <>
               <IconMail size={18} />
-              {draft.sentAt ? "Open in my email again" : "Open in my email"}
+              {draft.sentAt ? "Send again from my email" : "Send from my email"}
               <IconArrowRight size={18} className="btn-arrow" />
             </>
           )}
         </button>
+        {!byPhone && !looking && openNow.length === 0 && (
+          <a
+            className="mt-3 block text-sm text-[var(--ink-soft)] underline underline-offset-2 sm:ml-4 sm:mt-0 sm:inline-block"
+            href={gmailHref({ to: draft.to, subject: draft.subject, body: draft.body })}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            No mail app? Open it in Gmail
+          </a>
+        )}
       </div>
     </form>
   );
@@ -537,24 +672,30 @@ export function StackScreen() {
   // Swiped through the ones outside the range: back to the normal deck by itself.
   const peeking = peek && beyondOpen.length > 0;
 
-  const show = useSyncExternalStore(subscribeDeckShow, deckShowSnapshot, () => "both" as DeckShow);
+  const show = useSyncExternalStore(subscribeDeckShow, deckShowSnapshot, () => "reach" as DeckShow);
   const openCounts = useMemo(() => {
     let hiring = 0;
     let places = 0;
     let everHiring = 0;
+    let reach = 0;
+    let everReach = 0;
     for (const job of jobs) {
       if (!job.localPlace) everHiring++;
+      if (canReach(job)) everReach++;
       if (seen.has(job.id)) continue;
+      if (canReach(job)) reach++;
       if (job.localPlace) places++;
       else hiring++;
     }
-    return { hiring, places, everHiring };
+    return { hiring, places, everHiring, reach, everReach };
   }, [jobs, seen]);
 
   const ranked = useMemo(() => {
     if (!profile || !scoreFor) return [];
     const open = (peeking ? beyond : jobs).filter(
-      (job) => !seen.has(job.id) && (show === "both" || !job.localPlace),
+      (job) =>
+        !seen.has(job.id) &&
+        (show === "both" || (show === "hiring" ? !job.localPlace : canReach(job))),
     );
     const order = (list: Job[]): Job[] => {
       if (taste) {
@@ -633,7 +774,7 @@ export function StackScreen() {
       rightSwipeJob(job.id, likeDocs(filled, job), job);
     }
     const existing = state.wanted.find((item) => item.jobId === job.id);
-    let draft = existing ?? writeEmail(filled, job);
+    let draft = existing ? withContact(existing, filled, job) : writeEmail(filled, job);
     if (!existing && filled.email) {
       draft = { ...draft, body: withEmailInBody(draft.body, filled.email) };
     } else if (existing && filled.email && draft.body.includes("[your email address]")) {
@@ -644,6 +785,17 @@ export function StackScreen() {
     setTab("email");
     toDirty.current = false;
     setMailNote(draft.sentAt ? "It’s sent." : null);
+    // Email or phone already public: nothing to look up.
+    if (draft.to || draft.phone) {
+      ++lookupGen.current;
+      setLooking(false);
+      return;
+    }
+    lookUpEmail(job);
+  }
+
+  /** Look for a public email on the posting and their website. */
+  function lookUpEmail(job: Job) {
     const gen = ++lookupGen.current;
     setLooking(true);
     void (async () => {
@@ -744,6 +896,32 @@ export function StackScreen() {
       readAppState().wanted.find((item) => item.jobId === openDraft?.jobId) ?? openDraft;
     if (!draft || !emailJob || !profile) return;
     setMailNote(null);
+    const channel = draft.channel ?? "email";
+    if (channel !== "email" && draft.phone) {
+      const text = draft.message ?? writeMessage(profile, emailJob);
+      const open = openBlanks(text);
+      if (open.length) {
+        setMailNote(`Fill in the brackets first: ${open.join(", ")}.`);
+        return;
+      }
+      const href =
+        channel === "whatsapp"
+          ? whatsappHref(draft.phone, text)
+          : smsHref(draft.phone, text, isApple());
+      if (channel === "whatsapp") {
+        const tab = window.open(href, "_blank", "noopener,noreferrer");
+        if (!tab) window.location.href = href;
+      } else {
+        window.location.href = href;
+      }
+      saveWantedEmail({ ...draft, message: text, sentAt: serverNowISO() }, emailJob);
+      setMailNote(
+        channel === "whatsapp"
+          ? "WhatsApp should open with your message ready. Tap send there."
+          : "Your messages app should open with the text ready. Tap send there.",
+      );
+      return;
+    }
     if (!isEmail(profile.email || "")) {
       setMailNote("Add your email in the “From” box first.");
       return;
@@ -860,6 +1038,7 @@ export function StackScreen() {
         <EmailForm
           draft={openDraft}
           profile={profile}
+          contactFrom={emailJob?.contact?.from}
           looking={looking}
           sending={sending}
           note={mailNote}
@@ -872,6 +1051,8 @@ export function StackScreen() {
               previous &&
               (previous.subject !== next.subject ||
                 previous.body !== next.body ||
+                previous.message !== next.message ||
+                previous.channel !== next.channel ||
                 tidyEmail(previous.to) !== tidyEmail(next.to))
             ) {
               setMailNote(null);
@@ -880,6 +1061,15 @@ export function StackScreen() {
               rememberFilledContacts(next.body);
             }
             saveWantedEmail(next, emailJob ?? undefined);
+            if (
+              emailJob &&
+              previous?.channel !== "email" &&
+              next.channel === "email" &&
+              !tidyEmail(next.to) &&
+              !looking
+            ) {
+              lookUpEmail(emailJob);
+            }
           }}
           onFromEmail={saveFromEmail}
           onSend={() => void sendOpenLetter()}
@@ -1019,8 +1209,9 @@ export function StackScreen() {
           >
             {(
               [
+                ["reach", "Can message", openCounts.reach],
                 ["hiring", "Hiring now", openCounts.hiring],
-                ["both", "Both", openCounts.hiring + openCounts.places],
+                ["both", "All", openCounts.hiring + openCounts.places],
               ] as const
             ).map(([id, label, count]) => (
               <button
@@ -1048,7 +1239,9 @@ export function StackScreen() {
           </div>
           <div className="mx-auto mb-3 flex w-full max-w-md items-center justify-between gap-3 sm:mb-4">
             <p className="font-mono text-[0.78rem] uppercase tracking-[0.08em] text-[var(--muted)]">
-              {show === "both"
+              {show === "reach"
+                ? "Email or phone known"
+                : show === "both"
                 ? "Hiring posts first"
                 : taste && (taste.signals.size > 0 || taste.learned.size > 0)
                   ? "Ranked for you"
@@ -1083,19 +1276,29 @@ export function StackScreen() {
             keyboard={tab === "swipe"}
             remaining={queue.length}
             emptyTitle={
-              show === "hiring" && openCounts.places > 0
+              show === "reach"
+                ? openCounts.everReach === 0
+                  ? "No one near you lists an email or phone yet"
+                  : "That’s everyone you can message directly"
+                : show === "hiring" && openCounts.places > 0
                 ? openCounts.everHiring === 0
                   ? "No one near you is advertising right now"
                   : "That’s every hiring post near you"
                 : "That’s every job near you"
             }
             emptyBody={
-              show === "hiring" && openCounts.places > 0
+              show === "reach"
+                ? `${plural(openCounts.hiring + openCounts.places, "more job")} near you ${openCounts.hiring + openCounts.places === 1 ? "has" : "have"} no public email or phone. We look for one when you write to them.`
+                : show === "hiring" && openCounts.places > 0
                 ? `${plural(openCounts.places, "nearby place")} could still be hiring without posting it. Switch to “Both” to see them.`
                 : "Places post new jobs all the time. Meanwhile, send an application to the ones you saved."
             }
             emptyAction={
-              show === "hiring" && openCounts.places > 0 ? (
+              show === "reach" && openCounts.hiring + openCounts.places > 0 ? (
+                <button type="button" className="btn-primary" onClick={() => setDeckShow("both")}>
+                  Show all jobs
+                </button>
+              ) : show === "hiring" && openCounts.places > 0 ? (
                 <button type="button" className="btn-primary" onClick={() => setDeckShow("both")}>
                   Show places that may hire
                 </button>

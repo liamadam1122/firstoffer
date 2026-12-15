@@ -1,5 +1,6 @@
 import { unitWord } from "@/lib/distance";
 import type { Job } from "@/lib/job";
+import { LANGUAGES } from "@/lib/taste";
 import type { Profile } from "@/lib/types";
 
 /** Bracket blanks the person fills before sending from their own email. */
@@ -199,16 +200,65 @@ export function withEmailInBody(body: string, email: string): string {
     .replaceAll("[your email address]", mail);
 }
 
-/**
- * A formal application email.
- * Only job-related experience goes in. Unrelated hobbies are left out.
- * Bracket blanks are for the person to fill before they send from their own account.
- */
-export function writeLetter(
-  profile: Profile,
-  job: Pick<Job, "title" | "company" | "location" | "tags" | "snippet">,
-): { subject: string; body: string } {
+type Lane = "food" | "shop" | "delivery" | "care" | "outdoors" | "people" | "office";
+
+const CARE = /\b(babysit|childcare|nanny|au pair|tutor|tutoring|teaching|camp|counselor|monitor)\b/i;
+const FRONT = /\b(host|hostess|reception|receptionist|front desk|hotel|guest|customer|promoter|ticket)\b/i;
+
+/** The kind of workplace, so the middle paragraph talks about the right work. */
+function laneFor(jobText: string): Lane {
+  if (BIKES.test(jobText)) return "delivery";
+  if (CARE.test(jobText)) return "care";
+  if (FOOD.test(jobText)) return "food";
+  if (SHOPS.test(jobText)) return "shop";
+  if (OUTDOORS.test(jobText)) return "outdoors";
+  if (FRONT.test(jobText)) return "people";
+  return "office";
+}
+
+/** What they can promise to do, written as plans, never as experience they may not have. */
+const LANE_PROMISE: Record<Lane, string> = {
+  food:
+    "I know a busy service comes in waves, and the quiet moments in between are for clearing tables, restocking and washing up. I'm happy to do all of that, and to learn the menu and the till properly before I'm left on my own.",
+  shop:
+    "I'd like to be useful from the first day, so I'm happy to start with stocking shelves, tidying up and helping customers find what they need while I learn the till and how you like things done.",
+  delivery:
+    "I'd take care to get every order there on time and in good shape, and I'd let you know straight away if anything held me up.",
+  care:
+    "I take looking after people seriously. I would stick to the routines and rules you set, and tell you after each session how it went.",
+  outdoors:
+    "I'm happy working outside and doing physical work, and I'd follow your routines carefully until I know them well.",
+  people:
+    "I'm comfortable talking to people I haven't met before, and when a guest needs something I'm not sure about, I'll ask instead of guessing.",
+  office:
+    "I write things down when I learn something new, and when I'm unsure about something I ask instead of guessing.",
+};
+
+const HOURS_PHRASE: Record<string, string> = {
+  few: "a few hours a week",
+  shifts: "a couple of shifts a week",
+  part: "part-time hours",
+};
+
+function listWords(words: string[]): string {
+  if (words.length <= 1) return words[0] ?? "";
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+function firstNameOf(name: string): string {
+  return name.split(/\s+/)[0] ?? "";
+}
+
+type LetterJob = Pick<Job, "title" | "company" | "location" | "tags" | "snippet"> &
+  Partial<Pick<Job, "type" | "localPlace">>;
+
+/** Blanks used in a WhatsApp or SMS message: no phone (they are texting from it). */
+export const MESSAGE_BLANKS = [LETTER_BLANKS[2], LETTER_BLANKS[1]] as const;
+
+/** Names, place and the kind of work, shared by the email and the short message. */
+function letterFacts(profile: Profile, job: LetterJob) {
   const name = oneLine(profile.name);
+  const first = firstNameOf(name);
   const company = oneLine(job.company);
   const title = shortTitle(oneLine(job.title), company);
   const city = cityName(oneLine(profile.locationPref));
@@ -225,63 +275,155 @@ export function writeLetter(
     companyKey !== rawTitleKey.replace(/^(?:now\s+)?hiring\s+/i, "").trim() &&
     company.toLowerCase() !== place &&
     company.toLowerCase() !== jobPlace;
+  // A café from the map has no advertised job: ask whether they need anyone.
+  const openAsk = Boolean(job.localPlace) && Boolean(company);
+  const lane = laneFor(jobLens(job));
+  return { name, first, company, title, city, namedEmployer, openAsk, lane };
+}
 
+/**
+ * The application email.
+ * Written to sound like a real person: short sentences, plain words, no claims
+ * the profile does not back up. Only job-related experience goes in; unrelated
+ * hobbies are left out. Bracket blanks are for the person to fill before they
+ * send from their own account. The Phone/Email/Availability lines are parsed
+ * back by contactFromBody, so keep their labels.
+ */
+export function writeLetter(
+  profile: Profile,
+  job: LetterJob,
+): { subject: string; body: string } {
+  const { name, first, company, title, city, namedEmployer, openAsk, lane } = letterFacts(
+    profile,
+    job,
+  );
   const related = relatedLines(profile, job);
-  const lines: string[] = ["Dear Hiring Manager,", ""];
+  const lines: string[] = [];
 
-  if (namedEmployer) {
+  // Greeting
+  lines.push(namedEmployer ? `Dear ${company} team,` : "Dear Hiring Manager,", "");
+
+  // Who they are, what they want, and why this place.
+  const intro = first ? `My name is ${first}, and I'd like to apply for` : "I'd like to apply for";
+  const noun = lane === "office" ? "role" : "job";
+  const roleLine = openAsk
+    ? `${first ? `My name is ${first}, and I'm` : "I'm"} writing to ask whether ${company} is looking for any help at the moment. If you are, I'd like to apply.`
+    : namedEmployer
+      ? `${intro} the ${title} ${noun} at ${company}.`
+      : `${intro} the ${title} ${noun} you advertised.`;
+  lines.push(`${roleLine} ${LETTER_BLANKS[2].token}.`, "");
+
+  // What they bring: real related experience first, then what they will do.
+  const done = [...related.experience, ...related.hobbies];
+  if (done.length) {
+    lines.push(`${done.join(" ")} ${LANE_PROMISE[lane]}`, "");
+  } else {
     lines.push(
-      `I am writing to apply for the ${title} position at ${company}.`,
+      `I haven't done this exact job before, but I'm happy to be shown how you do things and to put in the effort to get them right. ${LANE_PROMISE[lane]}`,
       "",
     );
-  } else {
-    lines.push(`I am writing to apply for the ${title} position.`, "");
   }
 
-  if (related.hobbies.length || related.experience.length) {
-    for (const line of related.hobbies) lines.push(line);
-    for (const line of related.experience) lines.push(line);
-    lines.push("");
-  }
-  lines.push(`${LETTER_BLANKS[2].token}.`, "");
-
+  // Practical details an employer checks first: getting there, hours, languages.
+  const practical: string[] = [];
   const distance =
     typeof profile.maxDistance === "number" && profile.maxDistance > 0
       ? profile.maxDistance
       : null;
   const unit = profile.distanceUnit;
   if (city && distance && unit) {
-    lines.push(
-      `I live in ${city} and can travel up to ${distance} ${unitWord(distance, unit)} for this role.`,
-      "",
+    practical.push(
+      `I live in ${city} and can travel up to ${distance} ${unitWord(distance, unit)}, so getting to work on time won't be a problem.`,
     );
   } else if (city) {
-    lines.push(`I live in ${city}.`, "");
+    practical.push(`I live in ${city}, so getting to work on time won't be a problem.`);
   }
+  const hours = profile.hoursWanted ? HOURS_PHRASE[profile.hoursWanted] : "";
+  if (hours) practical.push(`I'm looking for ${hours}, and my availability is below.`);
+  const spoken = (profile.languages || [])
+    .map((id) => LANGUAGES.find((lang) => lang.id === id)?.label)
+    .filter((label): label is string => Boolean(label));
+  if (spoken.length >= 2 || (spoken.length === 1 && spoken[0] !== "English")) {
+    practical.push(`I speak ${listWords(spoken)}.`);
+  }
+  if (practical.length) lines.push(practical.join(" "), "");
 
-  lines.push("You can reach me here:");
+  // A concrete next step, then contact details.
+  const meet =
+    lane === "food" || lane === "shop" || lane === "delivery" || lane === "outdoors"
+      ? "a short chat or a trial shift"
+      : "a short chat or an interview";
+  lines.push(
+    `I'd be glad to come in for ${meet}, whenever suits you, and I can send my CV or references if you'd like to see them. You can reply to this email or call me:`,
+    "",
+  );
   const phone = oneLine(profile.phone || "");
   lines.push(phone ? `Phone: ${phone}` : `Phone: ${LETTER_BLANKS[0].token}`);
   const mail = oneLine(profile.email || "");
   lines.push(mail ? `Email: ${mail}` : "Email: [your email address]");
-  const hours = oneLine(profile.availability || "");
-  lines.push(
-    hours ? `Availability: ${hours}` : `Availability: ${LETTER_BLANKS[1].token}`,
-  );
+  const avail = oneLine(profile.availability || "");
+  lines.push(avail ? `Availability: ${avail}` : `Availability: ${LETTER_BLANKS[1].token}`);
   lines.push("");
-  lines.push("Thank you for your time and consideration.");
+  lines.push("Thank you for reading, and I hope to hear from you.");
   lines.push("");
-  lines.push("Sincerely,");
+  lines.push("Kind regards,");
   lines.push(name || "[your name]");
 
-  const subject = (
-    namedEmployer ? `Application for ${title} at ${company}` : `Application for ${title}`
-  ).slice(0, 140);
+  const role = openAsk ? `a job at ${company}` : namedEmployer ? `${title} at ${company}` : title;
+  const subject = (name ? `Application for ${role}: ${name}` : `Application for ${role}`).slice(
+    0,
+    140,
+  );
 
   return {
     subject,
     body: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
   };
+}
+
+/**
+ * The short version for WhatsApp or SMS: still polite and complete, but small
+ * enough to read on a phone. Same facts as the email, no phone line (they are
+ * texting from it).
+ */
+export function writeMessage(profile: Profile, job: LetterJob): string {
+  const { name, company, title, city, namedEmployer, openAsk, lane } = letterFacts(
+    profile,
+    job,
+  );
+  const lines: string[] = [];
+  lines.push(namedEmployer || openAsk ? `Hello ${company},` : "Hello,", "");
+
+  const opener = name ? `My name is ${name}, and I'm` : "I'm";
+  const ask = openAsk
+    ? `${opener} writing to ask whether you're looking for any help at the moment.`
+    : `${opener} writing to apply for the ${title} ${lane === "office" ? "role" : "job"}${namedEmployer ? "" : " you advertised"}.`;
+  lines.push(`${ask} ${LETTER_BLANKS[2].token}.`, "");
+
+  const related = relatedLines(profile, job);
+  const done = [...related.experience, ...related.hobbies].slice(0, 2);
+  if (done.length) lines.push(done.join(" "), "");
+
+  const avail = oneLine(profile.availability || "");
+  const facts: string[] = [];
+  if (city) facts.push(`I live in ${city}`);
+  const hours = profile.hoursWanted ? HOURS_PHRASE[profile.hoursWanted] : "";
+  if (hours) facts.push(`I'm looking for ${hours}`);
+  facts.push(`I'm available ${avail || LETTER_BLANKS[1].token}`);
+  lines.push(`${listWords(facts)}.`, "");
+
+  const meet =
+    lane === "office" || lane === "care" || lane === "people"
+      ? "a short chat or an interview"
+      : "a short chat or a trial shift";
+  const mail = oneLine(profile.email || "");
+  lines.push(
+    `Could I come in for ${meet}? I can also send you my CV${mail ? ` from ${mail}` : " by email"}.`,
+    "",
+  );
+  lines.push("Thank you very much,");
+  lines.push(name || "[your name]");
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** Build a mailto: link so the letter opens in their own email account. */
