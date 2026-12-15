@@ -1,3 +1,4 @@
+import { canReach, contactFromTags } from "@/lib/contact";
 import { formatDistance, type DistanceUnit } from "@/lib/distance";
 import { companyAccent, type Job } from "@/lib/job";
 import { haversineKm, type Pin } from "@/lib/nearby";
@@ -344,6 +345,7 @@ async function loadFromOverpass(
   maxKm: number,
   unit: DistanceUnit,
   keys: string[] = Object.keys(PLACE_KINDS),
+  countryCode?: string,
 ): Promise<Job[] | null> {
   if (!keys.length) return [];
   const radiusKm = Math.min(Math.max(maxKm, 1), OVERPASS_MAX_KM);
@@ -404,6 +406,7 @@ async function loadFromOverpass(
 
     const map = `https://www.openstreetmap.org/${el.type || "node"}/${el.id}`;
     const site = webOf(tags);
+    const contact = contactFromTags(tags, countryCode);
     jobs.push({
       id: `osm-${el.type || "node"}-${el.id}`,
       company,
@@ -429,6 +432,7 @@ async function loadFromOverpass(
       distanceKm: Math.round(distanceKm * 10) / 10,
       travelLabel: formatDistance(distanceKm, unit),
       localPlace: true,
+      ...(contact ? { contact } : {}),
     });
   }
 
@@ -512,12 +516,26 @@ export async function loadLocalPlaces(
   prefer: string[] = [],
   /** Subscribers: every kind of place, more of them. Ranking happens on the device. */
   everyKind = false,
+  /** ISO country, so local phone numbers can be written with their country code. */
+  countryCode?: string,
 ): Promise<Job[]> {
   const max = everyKind ? MAX_PLACES_PAID : MAX_PLACES;
   const keys = everyKind
     ? Object.keys(ALL_KINDS)
     : [...Object.keys(PLACE_KINDS), ...extraKindKeys(prefer)];
-  const found = await loadFromOverpass(origin, maxKm, unit, keys);
-  if (found && found.length) return pickPlaces(found, prefer, max);
+  const found = await loadFromOverpass(origin, maxKm, unit, keys, countryCode);
+  if (found && found.length) {
+    // Places that list an email or phone can be messaged straight from the app,
+    // so they get the seats first; the rest fill up what's left.
+    const reachable = pickPlaces(found.filter(canReach), prefer, max);
+    if (reachable.length >= max) return reachable;
+    const taken = new Set(reachable.map((job) => job.id));
+    const rest = pickPlaces(
+      found.filter((job) => !taken.has(job.id)),
+      prefer,
+      max - reachable.length,
+    );
+    return [...reachable, ...rest];
+  }
   return pickPlaces(await loadFromNominatim(origin, maxKm, unit, max), prefer, max);
 }

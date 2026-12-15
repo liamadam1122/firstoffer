@@ -11,6 +11,7 @@ import {
 } from "@/lib/job";
 import { loadAdzuna } from "@/lib/adzuna";
 import { loadCareerjet } from "@/lib/careerjet";
+import { contactFromText } from "@/lib/contact";
 import { loadLocalPlaces } from "@/lib/local-places";
 import { closestPin, geocodePlace, reverseGeocode, type Pin } from "@/lib/nearby";
 import { fetchRetry } from "@/lib/net";
@@ -463,7 +464,14 @@ export async function loadFirstJobs(opts: {
   const loadPlaces = () =>
     inTime(
       "places",
-      loadLocalPlaces(origin, maxKm, unit, opts.prefer ?? [], Boolean(opts.everything)),
+      loadLocalPlaces(
+        origin,
+        maxKm,
+        unit,
+        opts.prefer ?? [],
+        Boolean(opts.everything),
+        countryCode,
+      ),
       22000,
       none,
     );
@@ -538,7 +546,16 @@ export async function loadFirstJobs(opts: {
         job.distanceKm <= searchKm,
     )
     .map((job) => labelDistance(job, unit))
-    .filter(defined);
+    .filter(defined)
+    .map((job) => {
+      if (job.contact) return job;
+      // An email or phone written in the ad itself means they can be messaged directly.
+      const contact = contactFromText(
+        [job.snippet, ...(job.requirements || [])].join("\n"),
+        countryCode,
+      );
+      return contact ? { ...job, contact } : job;
+    });
   const posted = found.filter((job) => (job.distanceKm ?? 0) <= maxKm);
   const beyond = beyondKm
     ? found

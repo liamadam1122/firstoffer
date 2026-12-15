@@ -249,19 +249,14 @@ function firstNameOf(name: string): string {
   return name.split(/\s+/)[0] ?? "";
 }
 
-/**
- * The application email.
- * Written to sound like a real person: short sentences, plain words, no claims
- * the profile does not back up. Only job-related experience goes in; unrelated
- * hobbies are left out. Bracket blanks are for the person to fill before they
- * send from their own account. The Phone/Email/Availability lines are parsed
- * back by contactFromBody, so keep their labels.
- */
-export function writeLetter(
-  profile: Profile,
-  job: Pick<Job, "title" | "company" | "location" | "tags" | "snippet"> &
-    Partial<Pick<Job, "type">>,
-): { subject: string; body: string } {
+type LetterJob = Pick<Job, "title" | "company" | "location" | "tags" | "snippet"> &
+  Partial<Pick<Job, "type" | "localPlace">>;
+
+/** Blanks used in a WhatsApp or SMS message: no phone (they are texting from it). */
+export const MESSAGE_BLANKS = [LETTER_BLANKS[2], LETTER_BLANKS[1]] as const;
+
+/** Names, place and the kind of work, shared by the email and the short message. */
+function letterFacts(profile: Profile, job: LetterJob) {
   const name = oneLine(profile.name);
   const first = firstNameOf(name);
   const company = oneLine(job.company);
@@ -280,9 +275,28 @@ export function writeLetter(
     companyKey !== rawTitleKey.replace(/^(?:now\s+)?hiring\s+/i, "").trim() &&
     company.toLowerCase() !== place &&
     company.toLowerCase() !== jobPlace;
+  // A café from the map has no advertised job: ask whether they need anyone.
+  const openAsk = Boolean(job.localPlace) && Boolean(company);
+  const lane = laneFor(jobLens(job));
+  return { name, first, company, title, city, namedEmployer, openAsk, lane };
+}
 
-  const lens = jobLens(job);
-  const lane = laneFor(lens);
+/**
+ * The application email.
+ * Written to sound like a real person: short sentences, plain words, no claims
+ * the profile does not back up. Only job-related experience goes in; unrelated
+ * hobbies are left out. Bracket blanks are for the person to fill before they
+ * send from their own account. The Phone/Email/Availability lines are parsed
+ * back by contactFromBody, so keep their labels.
+ */
+export function writeLetter(
+  profile: Profile,
+  job: LetterJob,
+): { subject: string; body: string } {
+  const { name, first, company, title, city, namedEmployer, openAsk, lane } = letterFacts(
+    profile,
+    job,
+  );
   const related = relatedLines(profile, job);
   const lines: string[] = [];
 
@@ -292,9 +306,11 @@ export function writeLetter(
   // Who they are, what they want, and why this place.
   const intro = first ? `My name is ${first}, and I'd like to apply for` : "I'd like to apply for";
   const noun = lane === "office" ? "role" : "job";
-  const roleLine = namedEmployer
-    ? `${intro} the ${title} ${noun} at ${company}.`
-    : `${intro} the ${title} ${noun} you advertised.`;
+  const roleLine = openAsk
+    ? `${first ? `My name is ${first}, and I'm` : "I'm"} writing to ask whether ${company} is looking for any help at the moment. If you are, I'd like to apply.`
+    : namedEmployer
+      ? `${intro} the ${title} ${noun} at ${company}.`
+      : `${intro} the ${title} ${noun} you advertised.`;
   lines.push(`${roleLine} ${LETTER_BLANKS[2].token}.`, "");
 
   // What they bring: real related experience first, then what they will do.
@@ -338,7 +354,7 @@ export function writeLetter(
       ? "a short chat or a trial shift"
       : "a short chat or an interview";
   lines.push(
-    `I'd be glad to come in for ${meet}, whenever suits you. You can reply to this email or call me:`,
+    `I'd be glad to come in for ${meet}, whenever suits you, and I can send my CV or references if you'd like to see them. You can reply to this email or call me:`,
     "",
   );
   const phone = oneLine(profile.phone || "");
@@ -353,7 +369,7 @@ export function writeLetter(
   lines.push("Kind regards,");
   lines.push(name || "[your name]");
 
-  const role = namedEmployer ? `${title} at ${company}` : title;
+  const role = openAsk ? `a job at ${company}` : namedEmployer ? `${title} at ${company}` : title;
   const subject = (name ? `Application for ${role}: ${name}` : `Application for ${role}`).slice(
     0,
     140,
@@ -363,6 +379,51 @@ export function writeLetter(
     subject,
     body: lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
   };
+}
+
+/**
+ * The short version for WhatsApp or SMS: still polite and complete, but small
+ * enough to read on a phone. Same facts as the email, no phone line (they are
+ * texting from it).
+ */
+export function writeMessage(profile: Profile, job: LetterJob): string {
+  const { name, company, title, city, namedEmployer, openAsk, lane } = letterFacts(
+    profile,
+    job,
+  );
+  const lines: string[] = [];
+  lines.push(namedEmployer || openAsk ? `Hello ${company},` : "Hello,", "");
+
+  const opener = name ? `My name is ${name}, and I'm` : "I'm";
+  const ask = openAsk
+    ? `${opener} writing to ask whether you're looking for any help at the moment.`
+    : `${opener} writing to apply for the ${title} ${lane === "office" ? "role" : "job"}${namedEmployer ? "" : " you advertised"}.`;
+  lines.push(`${ask} ${LETTER_BLANKS[2].token}.`, "");
+
+  const related = relatedLines(profile, job);
+  const done = [...related.experience, ...related.hobbies].slice(0, 2);
+  if (done.length) lines.push(done.join(" "), "");
+
+  const avail = oneLine(profile.availability || "");
+  const facts: string[] = [];
+  if (city) facts.push(`I live in ${city}`);
+  const hours = profile.hoursWanted ? HOURS_PHRASE[profile.hoursWanted] : "";
+  if (hours) facts.push(`I'm looking for ${hours}`);
+  facts.push(`I'm available ${avail || LETTER_BLANKS[1].token}`);
+  lines.push(`${listWords(facts)}.`, "");
+
+  const meet =
+    lane === "office" || lane === "care" || lane === "people"
+      ? "a short chat or an interview"
+      : "a short chat or a trial shift";
+  const mail = oneLine(profile.email || "");
+  lines.push(
+    `Could I come in for ${meet}? I can also send you my CV${mail ? ` from ${mail}` : " by email"}.`,
+    "",
+  );
+  lines.push("Thank you very much,");
+  lines.push(name || "[your name]");
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** Build a mailto: link so the letter opens in their own email account. */

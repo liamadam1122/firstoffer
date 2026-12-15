@@ -174,3 +174,11 @@ export function IconTune(props: IconProps) {
     </Svg>
   );
 }
+
+export function IconChat(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 18.5l1.2-3.3A7.5 7.5 0 1 1 9 18.1L5 18.5z" />
+    </Svg>
+  );
+}

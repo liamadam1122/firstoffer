@@ -1,3 +1,4 @@
+import type { JobContact } from "@/lib/contact";
 export type JobKind = "role" | "help-wanted" | "volunteer";
 
 export type JobType = "internship" | "new-grad" | "entry" | "help";
@@ -41,6 +42,8 @@ export type Job = {
    * Cards must show the no-public-poster disclaimer.
    */
   localPlace?: boolean;
+  /** Public email or phone to apply to directly, from the posting or the map. */
+  contact?: JobContact;
 };
 
 export function companyAccent(name: string): string {
