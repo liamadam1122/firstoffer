@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.16.0",
+        "--isolated",
+        "--no-usage-statistics"
+      ]
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "sculta": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "sculta-3d@0.4.7",
+        "sculta-mcp",
+        "--root",
+        "."
+      ]
+    }
+  }
+}
