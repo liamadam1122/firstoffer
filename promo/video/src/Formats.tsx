@@ -93,24 +93,33 @@ const DROPS = [
 ];
 const PREVIEW = [2.5, 4.8, 6.5, 8.65, 11.05];
 
-export const TierList: React.FC = () => {
+const DROPS_ES = [
+  { ...DROPS[0], role: "Acomodador de cine", quip: "pelis gratis 🍿" },
+  { ...DROPS[1], role: "Barista de finde", quip: "café gratis ☕" },
+  { ...DROPS[2], role: "Monitor de campamento", quip: "todo el día fuera ☀️" },
+  { ...DROPS[3], role: "Dependienta", quip: "¡descuentos! 🛍️" },
+  { ...DROPS[4], role: "Reparto en bici", quip: "¿con lluvia? 🌧️" },
+];
+
+export const TierList: React.FC<{ es?: boolean }> = ({ es = false }) => {
   const f = useCurrentFrame();
+  const DROPS_ = es ? DROPS_ES : DROPS;
   const t = f / FPS;
   const rowH = 250, top = 470;
-  const current = DROPS.findIndex((d, i) => t >= PREVIEW[i] && t < d.at + 0.05);
+  const current = DROPS_.findIndex((d, i) => t >= PREVIEW[i] && t < d.at + 0.05);
   return (
     <AbsoluteFill style={{ background: "#14211d" }}>
-      <Audio src={staticFile("concepts/T.wav")} />
-      <Label text="EXAMPLE LISTINGS" color="rgba(243,239,230,.5)" />
+      <Audio src={staticFile(es ? "concepts/TES.wav" : "concepts/T.wav")} />
+      <Label text={es ? "EMPLEOS DE EJEMPLO" : "EXAMPLE LISTINGS"} color="rgba(243,239,230,.5)" />
       <div style={{ position: "absolute", top: 150, left: 0, right: 0, textAlign: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 84, color: PAPER, lineHeight: 1.0, transform: `scale(${0.9 + 0.1 * sp(f, 8)})` }}>
-        ranking first jobs<br /><span style={{ color: POP, fontStyle: "italic" }}>you can get at 16</span>
+        {es ? "ranking de trabajos" : "ranking first jobs"}<br /><span style={{ color: POP, fontStyle: "italic" }}>{es ? "que puedes tener con 16" : "you can get at 16"}</span>
       </div>
       {TIERS.map((tr, i) => (
         <div key={tr.t} style={{ position: "absolute", left: 40, right: 40, top: top + i * (rowH + 14), height: rowH, display: "flex", borderRadius: 18, overflow: "hidden", background: "rgba(243,239,230,.07)", transform: `translateX(${(1 - sp(f, 10 + i * 6)) * -1100}px)` }}>
           <div style={{ width: 170, background: tr.c, display: "grid", placeItems: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 130, color: INK }}>{tr.t}</div>
         </div>
       ))}
-      {DROPS.map((d, i) => {
+      {DROPS_.map((d, i) => {
         const appear = s2f(PREVIEW[i]);
         if (f < appear) return null;
         const land = sp(f, s2f(d.at), 11, 260);
@@ -132,15 +141,15 @@ export const TierList: React.FC = () => {
       )}
       {current >= 0 && (
         <div style={{ position: "absolute", top: 1600, left: 600, transform: `rotate(-4deg) scale(${sp(f, s2f(PREVIEW[current]) + 20, 11, 220)})` }}>
-          <span style={{ whiteSpace: "nowrap", background: POP, color: "#fff", fontFamily: "Manrope", fontWeight: 800, fontSize: 40, padding: "12px 24px", borderRadius: 14, border: `3px solid ${INK}` }}>{DROPS[current].quip}</span>
+          <span style={{ whiteSpace: "nowrap", background: POP, color: "#fff", fontFamily: "Manrope", fontWeight: 800, fontSize: 40, padding: "12px 24px", borderRadius: 14, border: `3px solid ${INK}` }}>{DROPS_[current].quip}</span>
         </div>
       )}
       {t >= 13.1 && (
         <div style={{ position: "absolute", top: 1640, left: 0, right: 0, textAlign: "center", opacity: sp(f, s2f(13.1)) }}>
-          <TextBox f={f} at={s2f(13.1)} lines={["find them near you 👇"]} size={56} />
+          <TextBox f={f} at={s2f(13.1)} lines={[es ? "búscalos cerca de ti 👇" : "find them near you 👇"]} size={56} />
         </div>
       )}
-      <EndCard from={s2f(15.5)} />
+      <EndCard from={s2f(15.5)} {...(es ? { sub: "Gratis · sin tarjeta", note: "link en la bio" } : {})} />
     </AbsoluteFill>
   );
 };
