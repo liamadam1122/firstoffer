@@ -291,3 +291,60 @@ export const NotesFix: React.FC = () => {
     </AbsoluteFill>
   );
 };
+
+/* ---------- 5. Countdown: first jobs ranked worst to best ---------- */
+
+const COUNT = [
+  { n: 5, at: 2.95, place: "Rueda Express", role: "Bike delivery", meta: "LAVAPIÉS", quip: "in the rain? 🌧️", c: "#b9c9b2" },
+  { n: 4, at: 5.45, place: "Moda Norte", role: "Shop assistant", meta: "CHAMBERÍ", quip: "staff discount 🛍️", c: "#e8cf7d" },
+  { n: 3, at: 8.15, place: "Campamento", role: "Summer camp", meta: "SIERRA", quip: "outside all day ☀️", c: "#f2c38e" },
+  { n: 2, at: 10.55, place: "Café Brasa", role: "Weekend barista", meta: "MALASAÑA", quip: "free coffee ☕", c: "#f2a65e" },
+  { n: 1, at: 13.55, place: "Cine Avenida", role: "Cinema usher", meta: "GRAN VÍA", quip: "free movies 🍿", c: "#ee7a3a" },
+];
+
+export const Countdown: React.FC = () => {
+  const f = useCurrentFrame();
+  const t = f / FPS;
+  const cur = [...COUNT].reverse().find((x) => t >= x.at);
+  return (
+    <AbsoluteFill style={{ background: "#14211d" }}>
+      <Audio src={staticFile("concepts/CD.wav")} />
+      <Label text="EXAMPLE LISTINGS" color="rgba(243,239,230,.5)" />
+      <div style={{ position: "absolute", top: 150, left: 0, right: 0, textAlign: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 84, color: PAPER, lineHeight: 1.0, transform: `scale(${0.9 + 0.1 * sp(f, 4)})` }}>
+        first jobs at 16<br /><span style={{ color: POP, fontStyle: "italic" }}>ranked worst → best</span>
+      </div>
+      {!cur && (
+        <>
+          <div style={{ position: "absolute", top: 470, left: 0, right: 0, textAlign: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 420, lineHeight: 1, color: POP, transform: `scale(${(0.6 + 0.4 * sp(f, 2, 9, 200)) * (1 + 0.04 * Math.sin(f / 6))}) rotate(${Math.sin(f / 11) * 4}deg)` }}>#?</div>
+          <div style={{ position: "absolute", top: 1080, left: 60, right: 60 }}><TextBox f={f} at={30} size={58} lines={["guess what's #1 👀"]} /></div>
+        </>
+      )}
+      {cur && (() => {
+        const a = sp(f, s2f(cur.at), 10, 240);
+        const b = sp(f, s2f(cur.at) + 12, 12, 200);
+        const big = cur.n === 1;
+        return (
+          <>
+            <div style={{ position: "absolute", top: 470, left: 0, right: 0, textAlign: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: big ? 460 : 400, lineHeight: 1, color: cur.c, transform: `scale(${interpolate(a, [0, 1], [2.2, 1])})`, opacity: Math.min(1, a * 2) }}>
+              #{cur.n}
+            </div>
+            <div style={{ position: "absolute", top: 1010, left: 540 - 230, transform: `translateY(${(1 - b) * 500}px) rotate(${interpolate(b, [0, 1], [8, -2])}deg)` }}>
+              <JobCard place={cur.place} role={cur.role} meta={cur.meta} w={460} />
+            </div>
+            <div style={{ position: "absolute", top: 1430, left: 0, right: 0, textAlign: "center", transform: `rotate(-3deg) scale(${sp(f, s2f(cur.at) + 24, 11, 220)})` }}>
+              <span style={{ whiteSpace: "nowrap", background: POP, color: "#fff", fontFamily: "Manrope", fontWeight: 800, fontSize: 52, padding: "14px 30px", borderRadius: 16, border: `3px solid ${INK}` }}>{cur.quip}</span>
+            </div>
+          </>
+        );
+      })()}
+      <div style={{ position: "absolute", bottom: 90, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 18 }}>
+        {[5, 4, 3, 2, 1].map((n) => {
+          const done = COUNT.find((x) => x.n === n)!;
+          const on = t >= done.at;
+          return <div key={n} style={{ width: 70, height: 70, borderRadius: 999, display: "grid", placeItems: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 36, background: on ? done.c : "rgba(243,239,230,.08)", color: on ? INK : "rgba(243,239,230,.3)" }}>{n}</div>;
+        })}
+      </div>
+      <EndCard from={s2f(16.5)} />
+    </AbsoluteFill>
+  );
+};

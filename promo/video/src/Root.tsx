@@ -1,7 +1,7 @@
 import { Composition } from "remotion";
 import { Promo, TOTAL } from "./Promo";
 import { ChatSkit, OffiReel, KineticES } from "./Concepts";
-import { TierList, Study, MoneyTaps, NotesFix } from "./Formats";
+import { TierList, Study, MoneyTaps, NotesFix, Countdown } from "./Formats";
 export const Root = () => (
   <>
     <Composition id="Promo" component={Promo} durationInFrames={TOTAL} fps={60} width={1080} height={1920} />
@@ -11,6 +11,7 @@ export const Root = () => (
     <Composition id="KineticES" component={KineticES} durationInFrames={630} fps={60} width={1080} height={1920} />
     <Composition id="TierList" component={TierList} durationInFrames={960} fps={60} width={1080} height={1920} />
     <Composition id="TierListES" component={TierList} defaultProps={{ es: true }} durationInFrames={960} fps={60} width={1080} height={1920} />
+    <Composition id="Countdown" component={Countdown} durationInFrames={1140} fps={60} width={1080} height={1920} />
     <Composition id="Study" component={Study} durationInFrames={720} fps={60} width={1080} height={1920} />
     <Composition id="MoneyTaps" component={MoneyTaps} durationInFrames={660} fps={60} width={1080} height={1920} />
     <Composition id="NotesFix" component={NotesFix} durationInFrames={750} fps={60} width={1080} height={1920} />
