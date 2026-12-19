@@ -302,21 +302,30 @@ const COUNT = [
   { n: 1, at: 13.55, place: "Cine Avenida", role: "Cinema usher", meta: "GRAN VÍA", quip: "free movies 🍿", c: "#ee7a3a" },
 ];
 
-export const Countdown: React.FC = () => {
+const COUNT_ES = [
+  { ...COUNT[0], role: "Reparto en bici", quip: "¿con lluvia? 🌧️" },
+  { ...COUNT[1], role: "Dependienta", quip: "¡descuentos! 🛍️" },
+  { ...COUNT[2], role: "Monitor de campamento", quip: "todo el día fuera ☀️" },
+  { ...COUNT[3], role: "Barista de finde", quip: "café gratis ☕" },
+  { ...COUNT[4], role: "Acomodador de cine", quip: "pelis gratis 🍿" },
+];
+
+export const Countdown: React.FC<{ es?: boolean }> = ({ es = false }) => {
   const f = useCurrentFrame();
   const t = f / FPS;
-  const cur = [...COUNT].reverse().find((x) => t >= x.at);
+  const COUNT_ = es ? COUNT_ES : COUNT;
+  const cur = [...COUNT_].reverse().find((x) => t >= x.at);
   return (
     <AbsoluteFill style={{ background: "#14211d" }}>
-      <Audio src={staticFile("concepts/CD.wav")} />
-      <Label text="EXAMPLE LISTINGS" color="rgba(243,239,230,.5)" />
+      <Audio src={staticFile(es ? "concepts/CDES.wav" : "concepts/CD.wav")} />
+      <Label text={es ? "EMPLEOS DE EJEMPLO" : "EXAMPLE LISTINGS"} color="rgba(243,239,230,.5)" />
       <div style={{ position: "absolute", top: 150, left: 0, right: 0, textAlign: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 84, color: PAPER, lineHeight: 1.0, transform: `scale(${0.9 + 0.1 * sp(f, 4)})` }}>
-        first jobs at 16<br /><span style={{ color: POP, fontStyle: "italic" }}>ranked worst → best</span>
+        {es ? "trabajos con 16" : "first jobs at 16"}<br /><span style={{ color: POP, fontStyle: "italic" }}>{es ? "del peor al mejor" : "ranked worst → best"}</span>
       </div>
       {!cur && (
         <>
           <div style={{ position: "absolute", top: 470, left: 0, right: 0, textAlign: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 420, lineHeight: 1, color: POP, transform: `scale(${(0.6 + 0.4 * sp(f, 2, 9, 200)) * (1 + 0.04 * Math.sin(f / 6))}) rotate(${Math.sin(f / 11) * 4}deg)` }}>#?</div>
-          <div style={{ position: "absolute", top: 1080, left: 60, right: 60 }}><TextBox f={f} at={30} size={58} lines={["guess what's #1 👀"]} /></div>
+          <div style={{ position: "absolute", top: 1080, left: 60, right: 60 }}><TextBox f={f} at={30} size={58} lines={[es ? "¿adivinas el #1? 👀" : "guess what's #1 👀"]} /></div>
         </>
       )}
       {cur && (() => {
@@ -339,12 +348,12 @@ export const Countdown: React.FC = () => {
       })()}
       <div style={{ position: "absolute", bottom: 90, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 18 }}>
         {[5, 4, 3, 2, 1].map((n) => {
-          const done = COUNT.find((x) => x.n === n)!;
+          const done = COUNT_.find((x) => x.n === n)!;
           const on = t >= done.at;
           return <div key={n} style={{ width: 70, height: 70, borderRadius: 999, display: "grid", placeItems: "center", fontFamily: "Fraunces", fontWeight: 800, fontSize: 36, background: on ? done.c : "rgba(243,239,230,.08)", color: on ? INK : "rgba(243,239,230,.3)" }}>{n}</div>;
         })}
       </div>
-      <EndCard from={s2f(16.5)} />
+      <EndCard from={s2f(16.5)} {...(es ? { sub: "Gratis · sin tarjeta", note: "link en la bio" } : {})} />
     </AbsoluteFill>
   );
 };
