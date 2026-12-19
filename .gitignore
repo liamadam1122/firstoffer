@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# graphify: only the shared map is committed
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md
+!graphify-out/graph.json
