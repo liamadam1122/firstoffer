@@ -46,6 +46,8 @@ def build(name, dur, vos, fx_events=(), bpm=104, drop=0.15, end=None, mg=0.28):
     m = music(bpm, drop, end or dur - 2.5, dur)
     env = np.convolve(np.abs(vo), np.ones(2400) / 2400, "same"); d = 1 - 0.65 * np.clip(env / (env.max() + 1e-9) * 4, 0, 1)
     vo = vo / (np.abs(vo).max() + 1e-9) * 0.9
+    hop = SR // 60; rms = [float(np.sqrt(np.mean(vo[k:k + hop] ** 2))) for k in range(0, N, hop)]
+    mx = max(rms) or 1; json.dump([round(r / mx, 3) for r in rms], open(OUT + name + "_rms.json", "w"))
     mix = vo + fx + m[:N] * mg * d
     fade = int(SR * 0.5); mix[-fade:] *= np.linspace(1, 0, fade)
     mix = mix / max(1, np.abs(mix).max() / 0.95)

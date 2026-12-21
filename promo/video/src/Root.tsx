@@ -1,4 +1,5 @@
 import { Composition } from "remotion";
+import { Lucia } from "./Story";
 import { Promo, TOTAL } from "./Promo";
 import { ChatSkit, OffiReel, KineticES } from "./Concepts";
 import { TierList, Study, MoneyTaps, NotesFix, Countdown } from "./Formats";
@@ -13,6 +14,7 @@ export const Root = () => (
     <Composition id="TierListES" component={TierList} defaultProps={{ es: true }} durationInFrames={960} fps={60} width={1080} height={1920} />
     <Composition id="Countdown" component={Countdown} durationInFrames={1140} fps={60} width={1080} height={1920} />
     <Composition id="CountdownES" component={Countdown} defaultProps={{ es: true }} durationInFrames={1140} fps={60} width={1080} height={1920} />
+    <Composition id="Lucia" component={Lucia} durationInFrames={1020} fps={60} width={1080} height={1920} />
     <Composition id="Study" component={Study} durationInFrames={720} fps={60} width={1080} height={1920} />
     <Composition id="MoneyTaps" component={MoneyTaps} durationInFrames={660} fps={60} width={1080} height={1920} />
     <Composition id="NotesFix" component={NotesFix} durationInFrames={750} fps={60} width={1080} height={1920} />
