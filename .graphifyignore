@@ -1,0 +1,4 @@
+# Not app code: keeps the graphify map about firstoffer itself
+.claude/
+.cursor/
+.nexus/

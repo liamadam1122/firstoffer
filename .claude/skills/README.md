@@ -17,6 +17,28 @@ Emil Kowalski's MIT license: `LICENSE-emilkowalski-MIT.txt`.
 
 To update: re-copy the skill folders from the upstream repos and bump the commits above.
 
+## ECC (skills here, agents in `.claude/agents`)
+
+A hand-picked part of affaan-m/ECC @ e742e24 (v2.2.3, MIT, `LICENSE-ecc-MIT.txt`), added 2026-12-23.
+The full plugin is 428 skills and commands, 72 agents and 31 hooks, and Claude Code estimates it adds about
+35,000 tokens to every session. Most of it covers other stacks (Django, Kotlin, homelab networking).
+
+| Part | Use it for |
+| --- | --- |
+| verification-loop | Build, types, lint, secrets and diff check before a PR |
+| browser-qa | Clicking through the running app at phone, tablet and desktop size |
+| click-path-audit | Buttons that "do nothing" because one state change undoes another |
+| production-audit | "What would break in production?" before a launch |
+| e2e-testing | Writing Playwright tests |
+| error-handling | Typed errors, retries, error messages people see |
+| seo | Titles, structured data, sitemap, search visibility |
+| Agents: code-reviewer, security-reviewer, react-reviewer, silent-failure-hunter | Ask by name, e.g. "use the security-reviewer on the login code" |
+
+Changed from upstream: agent descriptions say "when the user asks" (upstream says "MUST BE USED for all code
+changes", which would start an extra paid agent on every edit), and links to ECC parts that aren't here were removed.
+No hooks or scripts were copied. Everything not copied can be added the same way from the ECC repo.
+Don't also install the full plugin on top, or these load twice.
+
 ## MCP servers (`.mcp.json`)
 
 Claude Code asks once before using these.
