@@ -20,7 +20,7 @@ To update: re-copy the skill folders from the upstream repos and bump the commit
 ## ECC (skills here, agents in `.claude/agents`)
 
 A hand-picked part of affaan-m/ECC @ e742e24 (v2.2.3, MIT, `LICENSE-ecc-MIT.txt`), added 2026-12-23.
-The full plugin is 428 skills and commands, 72 agents and 30 hooks, and Claude Code estimates it adds about
+The full plugin is 428 skills and commands, 72 agents and 31 hooks, and Claude Code estimates it adds about
 35,000 tokens to every session. Most of it covers other stacks (Django, Kotlin, homelab networking).
 
 | Part | Use it for |
