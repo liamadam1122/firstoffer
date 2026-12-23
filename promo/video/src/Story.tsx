@@ -15,7 +15,9 @@ const sp = (f: number, at: number, damping = 13, stiffness = 200) => spring({ fr
 type Mood = "talk" | "happy" | "wow";
 
 /** Illustrated teen (Lucia). Mouth follows voice loudness; blinks; mood changes eyes/brows. */
-export function Teen({ f, level, mood = "talk", look = 0 }: { f: number; level: number; mood?: Mood; look?: number }) {
+export type Style = { hair?: string; hoodie?: string; skin?: string; short?: boolean; cap?: string; glasses?: boolean; earrings?: boolean };
+export function Teen({ f, level, mood = "talk", look = 0, st = {} }: { f: number; level: number; mood?: Mood; look?: number; st?: Style }) {
+  const HAIR = st.hair ?? "#3b2418", HOOD = st.hoodie ?? "#5d8f7c", SKIN = st.skin ?? "#f0bd98";
   const blink = f % 210 > 202 || (f % 470 > 463);
   const open = Math.min(1, level * 1.4);
   const bob = Math.sin(f / 14) * 4 + open * 6;
@@ -27,26 +29,28 @@ export function Teen({ f, level, mood = "talk", look = 0 }: { f: number; level: 
     <svg width={760} height={1000} viewBox="0 0 760 1000" style={{ overflow: "visible" }}>
       <g transform={`translate(0 ${bob})`}>
         {/* back hair */}
-        <path d="M150 360 C130 170 300 90 390 92 C520 95 640 190 610 380 L640 640 C560 690 220 690 130 640 Z" fill="#3b2418" />
+        {!st.short && <path d="M150 360 C130 170 300 90 390 92 C520 95 640 190 610 380 L640 640 C560 690 220 690 130 640 Z" fill={HAIR} />}
         {/* hoodie */}
-        <path d="M120 1000 C120 800 230 700 380 700 C530 700 640 800 640 1000 Z" fill="#5d8f7c" />
-        <path d="M300 700 C320 770 440 770 460 700" fill="none" stroke="#3f6f5e" strokeWidth={14} strokeLinecap="round" />
+        <path d="M120 1000 C120 800 230 700 380 700 C530 700 640 800 640 1000 Z" fill={HOOD} />
+        <path d="M300 700 C320 770 440 770 460 700" fill="none" stroke="rgba(0,0,0,.22)" strokeWidth={14} strokeLinecap="round" />
         <line x1={345} y1={745} x2={335} y2={860} stroke={PAPER} strokeWidth={8} strokeLinecap="round" />
         <line x1={415} y1={745} x2={425} y2={860} stroke={PAPER} strokeWidth={8} strokeLinecap="round" />
         {/* neck */}
-        <rect x={335} y={590} width={90} height={130} rx={40} fill="#e2a884" />
+        <rect x={335} y={590} width={90} height={130} rx={40} fill={SKIN} /><rect x={335} y={590} width={90} height={130} rx={40} fill="#000" opacity={0.08} />
         {/* face */}
-        <ellipse cx={380} cy={400} rx={200} ry={225} fill="#f0bd98" />
+        <ellipse cx={380} cy={400} rx={200} ry={225} fill={SKIN} />
         {/* ears + earrings */}
-        <ellipse cx={182} cy={410} rx={26} ry={40} fill="#e8ad88" />
-        <ellipse cx={578} cy={410} rx={26} ry={40} fill="#e8ad88" />
-        <circle cx={180} cy={458} r={9} fill={POP} />
-        <circle cx={580} cy={458} r={9} fill={POP} />
+        <ellipse cx={182} cy={410} rx={26} ry={40} fill={SKIN} stroke="rgba(0,0,0,.06)" strokeWidth={6} />
+        <ellipse cx={578} cy={410} rx={26} ry={40} fill={SKIN} stroke="rgba(0,0,0,.06)" strokeWidth={6} />
+        {st.earrings !== false && !st.short && <><circle cx={180} cy={458} r={9} fill={POP} /><circle cx={580} cy={458} r={9} fill={POP} /></>}
         {/* fringe */}
-        <path d="M180 330 C200 190 330 150 420 160 C530 170 600 250 590 340 C520 270 430 240 330 260 C270 270 220 300 180 330 Z" fill="#3b2418" />
+        {st.short
+          ? <path d="M178 360 C160 200 300 150 390 152 C500 155 610 210 584 360 C560 290 520 250 470 240 C400 262 300 250 230 280 C200 300 186 330 178 360 Z" fill={HAIR} />
+          : <path d="M180 330 C200 190 330 150 420 160 C530 170 600 250 590 340 C520 270 430 240 330 260 C270 270 220 300 180 330 Z" fill={HAIR} />}
+        {st.cap && <g><path d="M165 312 C140 100 620 100 595 312 Z" fill={st.cap} /><path d="M380 290 C470 270 600 270 660 300 C600 318 470 312 380 300 Z" fill={st.cap} stroke="rgba(0,0,0,.25)" strokeWidth={6} /></g>}
         {/* brows */}
-        <path d={`M262 ${wow ? 292 : 305} Q300 ${wow ? 272 : 290} 338 ${wow ? 292 : 303}`} stroke="#3b2418" strokeWidth={13} fill="none" strokeLinecap="round" />
-        <path d={`M422 ${wow ? 292 : 303} Q460 ${wow ? 272 : 290} 498 ${wow ? 292 : 305}`} stroke="#3b2418" strokeWidth={13} fill="none" strokeLinecap="round" />
+        <path d={`M262 ${wow ? 292 : 305} Q300 ${wow ? 272 : 290} 338 ${wow ? 292 : 303}`} stroke={HAIR} strokeWidth={13} fill="none" strokeLinecap="round" />
+        <path d={`M422 ${wow ? 292 : 303} Q460 ${wow ? 272 : 290} 498 ${wow ? 292 : 305}`} stroke={HAIR} strokeWidth={13} fill="none" strokeLinecap="round" />
         {/* eyes */}
         {happy ? (
           <>
@@ -68,6 +72,7 @@ export function Teen({ f, level, mood = "talk", look = 0 }: { f: number; level: 
             <circle cx={467 + ex} cy={eyeY - 4} r={6} fill="#fff" />
           </>
         )}
+        {st.glasses && <g fill="none" stroke={INK} strokeWidth={9}><rect x={248} y={325} width={108} height={84} rx={30} /><rect x={404} y={325} width={108} height={84} rx={30} /><line x1={356} y1={360} x2={404} y2={360} /></g>}
         {/* cheeks + freckles */}
         <ellipse cx={252} cy={455} rx={34} ry={20} fill="#ee9a8a" opacity={0.55} />
         <ellipse cx={508} cy={455} rx={34} ry={20} fill="#ee9a8a" opacity={0.55} />
@@ -88,7 +93,7 @@ export function Teen({ f, level, mood = "talk", look = 0 }: { f: number; level: 
   );
 }
 
-function Phone({ children, w = 400 }: { children: React.ReactNode; w?: number }) {
+export function Phone({ children, w = 400 }: { children: React.ReactNode; w?: number }) {
   return (
     <div style={{ width: w, height: w * 2.05, borderRadius: w * 0.13, background: "#0d1210", padding: w * 0.035, boxShadow: "0 40px 90px rgba(0,0,0,.35)" }}>
       <div style={{ width: "100%", height: "100%", borderRadius: w * 0.1, overflow: "hidden", background: "#000", position: "relative" }}>{children}</div>
@@ -96,7 +101,7 @@ function Phone({ children, w = 400 }: { children: React.ReactNode; w?: number })
   );
 }
 
-function Chip({ text, f, at, bg = "#fff", color = INK, size = 34 }: { text: string; f: number; at: number; bg?: string; color?: string; size?: number }) {
+export function Chip({ text, f, at, bg = "#fff", color = INK, size = 34 }: { text: string; f: number; at: number; bg?: string; color?: string; size?: number }) {
   if (f < at) return null;
   const a = sp(f, at, 12, 220);
   return (
