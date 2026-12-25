@@ -2,6 +2,7 @@ import { Composition } from "remotion";
 import { Lucia } from "./Story";
 import { StreetInterview } from "./Street";
 import { MumChat } from "./Mum";
+import { RealPeople } from "./Real";
 import { Promo, TOTAL } from "./Promo";
 import { ChatSkit, OffiReel, KineticES } from "./Concepts";
 import { TierList, Study, MoneyTaps, NotesFix, Countdown } from "./Formats";
@@ -16,6 +17,7 @@ export const Root = () => (
     <Composition id="TierListES" component={TierList} defaultProps={{ es: true }} durationInFrames={960} fps={60} width={1080} height={1920} />
     <Composition id="Countdown" component={Countdown} durationInFrames={1140} fps={60} width={1080} height={1920} />
     <Composition id="CountdownES" component={Countdown} defaultProps={{ es: true }} durationInFrames={1140} fps={60} width={1080} height={1920} />
+    <Composition id="RealPeople" component={RealPeople} durationInFrames={1050} fps={60} width={1080} height={1920} />
     <Composition id="MumChat" component={MumChat} durationInFrames={1170} fps={60} width={1080} height={1920} />
     <Composition id="StreetInterview" component={StreetInterview} durationInFrames={1200} fps={60} width={1080} height={1920} />
     <Composition id="Lucia" component={Lucia} durationInFrames={1020} fps={60} width={1080} height={1920} />
